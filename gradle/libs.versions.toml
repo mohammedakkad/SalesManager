@@ -56,6 +56,7 @@ androidx-core-ktx             = { group = "androidx.core",            name = "co
 androidx-lifecycle-runtime    = { group = "androidx.lifecycle",       name = "lifecycle-runtime-ktx",        version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel  = { group = "androidx.lifecycle",       name = "lifecycle-viewmodel-compose",  version.ref = "lifecycle" }
 androidx-activity-compose     = { group = "androidx.activity",        name = "activity-compose",             version.ref = "activityCompose" }
+androidx-datastore-core       = { group = "androidx.datastore",       name = "datastore-preferences-core",   version.ref = "datastore" }
 androidx-datastore            = { group = "androidx.datastore",       name = "datastore-preferences",        version.ref = "datastore" }
 compose-bom                   = { group = "androidx.compose",         name = "compose-bom",                  version.ref = "composeBom" }
 compose-ui                    = { group = "androidx.compose.ui",      name = "ui" }

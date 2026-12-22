@@ -39,9 +39,13 @@ kotlin {
             api(project(":shared:core-model"))
             api(libs.coroutines.core)
             api(libs.room.runtime)
+            api(libs.androidx.datastore.core)
             implementation(libs.cmp.runtime)
         }
-        androidMain.dependencies { api(libs.room.ktx) }
+        androidMain.dependencies {
+            api(libs.room.ktx)
+            api(libs.androidx.datastore) // Context.preferencesDataStore
+        }
         val desktopMain by getting
         desktopMain.dependencies { implementation(libs.androidx.sqlite.bundled) }
         commonTest.dependencies { implementation(libs.test.kotlin) }
