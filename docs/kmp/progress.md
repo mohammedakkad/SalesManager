@@ -154,6 +154,8 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 
 ## Post-migration backlog (do not touch during KMP)
 
+- **Chat key mismatch (read from code, not verified at runtime):** the seller uses `chat/{activationCode}` (`ChatViewModel.loadChat`), the admin uses `chat/{merchant.id}` (`ChatListScreen`, `ChatListViewModel`), and profile ids differ from codes. Needs the owner's test and approval before any change; it affects the Firebase data shape.
+
 Declared but not imported anywhere in `src/main` (verified by grep on 2026-11-23). Removal needs owner approval and is **not part of the KMP work**.
 
 - `com.google.firebase:firebase-analytics` (`:app`, `api`). **Caution:** the Analytics SDK initialises itself without any import (content provider and manifest merge), so removing it changes behaviour (events and device data collection stop). Treat it as a product decision, not a cleanup.

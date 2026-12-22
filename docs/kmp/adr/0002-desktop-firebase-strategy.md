@@ -181,6 +181,17 @@ Conditions to attach to an approval:
 4. Is **App Check** enforced on the Realtime Database or Firestore?
 5. Is the Firebase **API key restricted** to the Android app, and may a separate app and key be registered for the desktop?
 
+### Owner inputs received (2026-12-22)
+
+Inputs 2 to 5 were answered in the working session. Console settings are deliberately not recorded in this public repository.
+
+**Merchant keying, as the current code does it** [code], which desktop follows unchanged:
+
+- Merchant data (RTDB `merchants/`, `activation_codes/`, `subscription_requests/`; Firestore products, units, stock movements,
+  invoice items) is keyed by the **activation code**.
+- The merchant profile document in Firestore has an **automatic id** and an `activationCode` field (`MerchantAdminService.addMerchant`).
+  The owner reports that no profile document id equals its code.
+
 ## Appendix: essential spike code
 
 The spike was a separate, uncommitted Gradle build.
