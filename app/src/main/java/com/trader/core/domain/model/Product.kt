@@ -81,10 +81,6 @@ data class ProductWithUnits(
         units.any { it.stockLevel == StockLevel.LOW || it.stockLevel == StockLevel.OUT }
 }
 
-enum class UnitType {
-    PIECE, CARTON, WEIGHT
-}
-
 /** وحدات الوزن — الكميات تُخزّن دائماً بالكيلو ثم تُحوَّل للعرض */
 enum class WeightUnit(val label: String, val kgFactor: Double) {
     KG ("كيلو", 1.0),
