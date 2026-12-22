@@ -1,0 +1,42 @@
+# Platform matrix (task K0.5)
+
+Based on the capability map in section 3 of the [master prompt](KMP-MASTER-PROMPT.md). Keep it current: update a row in the commit that changes it.
+Paths were checked by grep on commit `264b942`. "Target" names describe intent; no interface below has been designed unless the text says it exists.
+
+Path prefixes: `core/` = `app/src/main/java/com/trader/core/`, `sm/` = `salesmanager/src/main/java/com/trader/salesmanager/`.
+
+**Status values:** *Not started* = direction fixed by the master prompt, no code yet. *Undecided* = waits for an ADR; nothing may assume an outcome.
+No desktop code is on this branch at this commit, so every desktop entry is a plan.
+
+| Capability | Android today | Desktop (Windows) target | Target abstraction | Task | Status |
+|---|---|---|---|---|---|
+| UI | Jetpack Compose in `sm/ui`; RTL forced by `sm/ui/locale/AppLocale.kt` and `sm/ui/theme/Theme.kt` | Compose Multiplatform Desktop, Arabic and RTL | Shared screens in `:shared:seller-ui` | K0.4 (check), K5.2, K7 | Not started |
+| Navigation | `sm/ui/navigation/AppNavigation.kt` (androidx, Android-only) | Multiplatform navigation | Shared graph in `:shared:seller-ui` | K5.4 | Not started |
+| Database | Room, `core/data/local/db/AppDatabase.kt`: version 25, file `sales_manager.db` | Room KMP with `BundledSQLiteDriver`, `%APPDATA%\SalesManager\salesmanager.db` | Shared entities and DAOs; driver and path per platform | K3.1 to K3.3 | Not started |
+| Preferences | DataStore `settings`, `core/data/local/DataStoreProvider.kt` | DataStore KMP with a file path | Shared `DataStore<Preferences>`; path per platform | K3.4 | Not started |
+| Dependency injection | Koin, `sm/di/SalesManagerModule.kt` | Koin | Shared modules plus one platform module per app | K1.4 onwards | Not started |
+| Firebase Realtime Database and Firestore | Firebase Android SDK: `core/data/remote`, `core/data/repository`, `sm/sales/outbox/FirebaseOutboxTransport.kt`, `sm/ui/settings/sessions/SessionsViewModel.kt` | Undecided | Remote interfaces in `:shared:core-remote` | K1.3, K4.1 to K4.4 | **Undecided** (ADR-0002) |
+| Firebase Auth | Not used by the seller; only `admin/src/main/java/com/trader/admin/ui/auth/AuthViewModel.kt` | Undecided | Activation interface | K1.3, K4.3 | **Undecided** (ADR-0002) |
+| Push messages | FCM, `sm/ChatNotificationService.kt` | No push; realtime listeners while open, plus tray notifications | Notification interface | K8.3 | Not started; the listener part depends on K1.3 |
+| Local notifications | `sm/service/NotificationService.kt`, `core/util/ExpiryNotificationHelper.kt`, workers | Tray notifications while the app runs | Notification interface | K8.3 | Not started |
+| Background work | WorkManager: `core/worker/StatusCheckWorker.kt`, `sm/sales/outbox/SaleOutboxWork.kt`, `sm/worker/LowStockCheckWorker.kt`, `sm/worker/UnpaidDebtWorker.kt`, `sm/update/BackgroundUpdateWorker.kt` | Coroutine scheduler while the app runs | Scheduler interface; shared job logic | K4.5 | Not started |
+| Network state | `core/util/NetworkMonitor.kt` (`ConnectivityManager`) | Not specified in the master prompt | Network monitor interface | None assigned (needed by K4.5) | Gap |
+| Device identity | `core/device/DeviceFingerprintProvider.kt`; no other Kotlin file references it | Not specified in the master prompt | Fingerprint interface, if the class is kept | None assigned | Gap |
+| Barcode | CameraX and ML Kit, `sm/ui/scanner/BarcodeScannerScreen.kt` | USB/HID scanner as keyboard input; camera deferred | Barcode source interface | K7, K8.2 | Not started |
+| PDF | `sm/util/pdf`; sink `sm/util/pdf/core/AndroidPdfPageSink.kt` uses `PdfDocument` | Undecided; Arabic shaping is the main risk | `PdfPageSink` exists but exposes `android.graphics.Canvas`; text measurement needs its own abstraction | K6.1 to K6.4 | **Undecided** (ADR-0004) |
+| Charts | Vico 1.15, `sm/ui/home/AnalyticsDashboard.kt` | Undecided | Shared chart component | K5.5 | **Undecided** (ADR-0003) |
+| Share | Intents: `sm/util/InvoiceSharer.kt`, `sm/util/export/ExportManager.kt` | Open the file or its folder | Share/print interface | K6.3, K7 | Not started |
+| Print | `PrintManager`, `sm/util/pdf/PdfPrintManager.kt` | System print dialog | Share/print interface | K7 | Not started |
+| Backup encryption | `javax.crypto` and BouncyCastle, `sm/ui/settings/backup/BackupCrypto.kt` | Same code and same archive format | None needed: `jvmShared` | K3.6 | Not started |
+| Crash reporting | Crashlytics, enabled in `sm/SalesManagerApp.kt` | Local log file in `%APPDATA%\SalesManager\logs`, no remote service | Crash/log interface | K8.5 | Not started; ADR planned |
+| App update | GitHub Releases check in `sm/update/AppUpdateChecker.kt`; APK download and install in `sm/update/AppUpdateDownloader.kt` | GitHub Releases: notify and open the download page | Update interface | K7, K9.4 | Not started; ADR planned |
+
+## Notes
+
+- **Firebase offline cache:** `sm/SalesManagerApp.kt` calls `FirebaseDatabase.setPersistenceEnabled(true)`. Whether desktop can match it is not verified; it is a K1.3 criterion.
+- **Security rules:** the repository holds no Firebase rules, so what the server allows an unauthenticated client to do is not verified.
+- **Database file names differ** (`sales_manager.db` on Android, `salesmanager.db` in K3.3). The files are never shared, so this is harmless, but it should be deliberate.
+- **Update feed:** the Android checker reads `releases/latest` and returns no update when that release has no `salesmanager-release.apk`. If K9.3 publishes
+  a `desktop-v*` release that GitHub marks as latest, Android users stop seeing updates. Resolve this in K9.3 or the update ADR.
+- **Gaps:** network state and device identity have no desktop entry in the master prompt. Network state needs a task before K4.5. Device identity needs one only if the unused class is kept.
+- **Admin app:** its own platform code (`AdminMessagingService.kt`, `AdminAlertsWorker.kt`, Firebase Auth sign-in) is planned in K10.1.

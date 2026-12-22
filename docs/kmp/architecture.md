@@ -1,0 +1,139 @@
+# Architecture (task K0.5)
+
+The target comes from section 3 of the [master prompt](KMP-MASTER-PROMPT.md). Module and plugin decisions, including any change to
+this layout, belong to [ADR-0001](adr/0001-module-layout-and-plugins.md). Statements about today's code were checked by grep on commit `264b942`.
+
+## Today and target
+
+**Today** `settings.gradle.kts` includes three modules, all Android-only. `:salesmanager` and `:admin` depend on `:app`.
+
+| Module | Role | Files in `src/main` |
+|---|---|---:|
+| `:app` | Android library, package `com.trader.core`: domain, Room, DataStore, Firebase | 116 |
+| `:salesmanager` | Seller Android application | 132 |
+| `:admin` | Admin Android application | 29 |
+
+**Target** (none of these exist at this commit, except `:salesmanager` and `:admin` in their current form):
+
+| Module | Type | Contents | First task |
+|---|---|---|---|
+| `:shared:core-model` | KMP | Domain models and value types | K1.2 |
+| `:shared:core-domain` | KMP | Repository interfaces, use cases, `MerchantContext`, pure parts of `AppNumberFormat` | K2.4, K2.5 |
+| `:shared:core-data` | KMP | Room entities, DAOs, repository implementations, DataStore, backup crypto | K3.1 |
+| `:shared:core-remote` | KMP | Remote interfaces; Firebase on Android; desktop implementation undecided (K1.3) | K4.1 |
+| `:shared:core-pdf` | KMP | PDF layout engine and `PdfPageSink`; desktop sink undecided (K6.1) | K6.2 |
+| `:shared:seller-ui` | KMP | Compose Multiplatform screens, view models, navigation, theme, resources | K5.1 |
+| `:salesmanager` | Android application, thin | `Application`, `MainActivity`, FCM, WorkManager, CameraX, Android DI | shrinks from K2 on |
+| `:desktopApp` | JVM application, thin | `main()`, window, tray, desktop DI, scheduler, packaging | K1.4 |
+| `:admin` | Android application | Unchanged until K10, then the same pattern | K10.1 |
+
+## Target module dependencies
+
+The master prompt lists the modules but not the edges. These edges are **proposed here**, from the module contents and today's imports.
+
+```mermaid
+graph TD
+    salesmanager[":salesmanager (Android)"] --> ui[":shared:seller-ui"]
+    desktop[":desktopApp (Windows)"] --> ui
+    salesmanager --> data[":shared:core-data"]
+    desktop --> data
+    salesmanager --> remote[":shared:core-remote"]
+    desktop --> remote
+    ui --> pdf[":shared:core-pdf"]
+    ui --> domain[":shared:core-domain"]
+    pdf --> domain
+    data --> remote
+    data --> domain
+    remote --> domain
+    domain --> model[":shared:core-model"]
+```
+
+- Arrows point from the dependent module to its dependency. Cycles are not allowed.
+- `core-data` depends on `core-remote` because repositories call remote services today (8 files in `data/repository` import `FirebaseSyncService`).
+  Nothing in `data/remote` imports `data/local`, so this direction fits the code.
+- `:shared:seller-ui` does not depend on `core-data` or `core-remote`. App modules bind implementations to interfaces with Koin.
+- `:admin` is not drawn: its target is planned in K10.1. Until then it still needs `:app`.
+
+## Source sets
+
+```mermaid
+graph TD
+    commonMain --> jvmShared
+    jvmShared --> androidMain
+    jvmShared --> desktopMain
+```
+
+Here arrows show visibility: code in `commonMain` is visible to `jvmShared`, and both are visible to the two platform source sets.
+`jvmShared` works because Android and desktop are both JVM targets, so shared JVM code needs no `expect`/`actual`.
+
+| Source set | May use | Must not use |
+|---|---|---|
+| `commonMain` | Kotlin standard library, KMP libraries (coroutines, Room KMP, DataStore, Koin core, Compose Multiplatform in UI code) | `android.*`, `java.*`, `javax.*`, Firebase Android SDK types, Gson |
+| `jvmShared` | Everything above, plus `java.*`, `javax.crypto`, BouncyCastle, OkHttp, Gson | `android.*`, Firebase Android SDK, desktop-only APIs (AWT, Swing) |
+| `androidMain` | Everything above, plus `android.*`, Firebase Android SDK | Desktop-only libraries |
+| `desktopMain` | Everything in `jvmShared`, plus desktop JVM APIs and libraries | `android.*`, Firebase Android SDK |
+
+The `commonMain` row is hard rule 4. The compiler does not enforce it when all targets are JVM targets (ADR-0001), so a Gradle check does (K1.2).
+
+Other rules:
+
+1. Put code in the most common source set that can compile it.
+2. For platform behaviour, prefer an interface with an implementation injected by Koin. Record each abstraction in `expect-actual-catalog.md` (planned, does not exist yet).
+3. App modules hold entry points and platform services, not business rules.
+4. Firebase types stop at the mapping layer in `core-remote`. The stored and remote data shape does not change (hard rule 7).
+5. Merchant-scoped code reads the merchant through `MerchantContext` on both targets.
+6. Keep existing package names when moving files, unless ADR-0001 says otherwise (K2.1).
+
+## Where existing code goes
+
+The [coupling inventory](coupling-inventory.md) has a target for each file. `core/` below means `app/src/main/java/com/trader/core/`,
+and `sm/` means `salesmanager/src/main/java/com/trader/salesmanager/`.
+
+| Existing code | Target | Tasks |
+|---|---|---|
+| `core/domain/model` | `core-model` | K2.1 to K2.3 |
+| `core/domain/repository`, `core/domain/usecase`, `core/util/format/AppNumberFormat.kt` | `core-domain` | K2.4, K2.5 |
+| `core/data/local`, Room and DataStore repositories in `core/data/repository` | `core-data` | K3.1 to K3.5 |
+| `core/data/remote`, Firebase code in `core/data/repository` | `core-remote` (`androidMain`) | K4.1, K4.2 |
+| `sm/sales` (sale commands and outbox) | `core-data`; Firebase transport behind an interface | K3.5, K4.3 |
+| `sm/ui/settings/backup/BackupCrypto.kt` | `jvmShared` | K3.6 |
+| `sm/util/pdf` | `core-pdf` | K6.2 |
+| `sm/ui` | `seller-ui` | K5, K7 |
+| `SalesManagerApp`, `MainActivity`, FCM service, workers, camera scanner, updater | stay in `:salesmanager` | - |
+| `core/util`, `core/sync`, `core/device`, `core/worker` | mixed, see the per-file inventory | K2.4, K3.5, K4.5 |
+| `admin/src/main` | stays in `:admin` | K10 |
+
+`:app` is emptied step by step. The master prompt does not say when it is removed; that decision is open.
+
+### Conflicts to resolve during the moves
+
+These were found while checking the target against the code.
+
+| Finding | Effect | Resolve in |
+|---|---|---|
+| `Product.kt` (`core-model`) imports `AppNumberFormat` (`core-domain`) | Creates a module cycle if both move as planned | K2.2, K2.4 |
+| `AppNumberFormat` imports Compose `mutableStateOf` and `java.text` / `java.util` | Not pure Kotlin, although the inventory says "move as-is" | K2.4 |
+| `Employee.kt` and `ReturnModels.kt` import `java.util.UUID`; `GetDashboardAnalyticsUseCase.kt` imports `java.util.Calendar`; several models call `System.currentTimeMillis()` | Cannot enter `commonMain` unchanged (rule 4), although the inventory says "move as-is" | K2.2, K2.5 |
+| `SyncStatusObserver` imports DAOs, but the inventory places `core/sync` in `core-remote` | Creates a cycle with `core-data`; `core-data` fits better | K3.5, K4.1 |
+| The inventory places Firebase repositories in `core-data`; K4.2 moves Firebase implementations to `core-remote` | This page follows K4.2 | K4.2 |
+| `PdfPageSink.beginPage` returns `android.graphics.Canvas`, and 19 files in `util/pdf` use `android.text` or `android.graphics` | The sink cannot enter `commonMain` unchanged; text measurement also needs an abstraction | K6.1, K6.2 |
+| `sm/util/export` imports UI types from `ui/reports` and `ui/theme`, but the inventory places it in `core-data` | Must be split; its UI parts belong in `seller-ui` | K7 |
+| 14 files in `sm/ui` import `com.trader.core.data` directly | Breaks the rule that `seller-ui` does not depend on `core-data` | K5.1, K7 |
+
+## Tests
+
+| Test source set | Tests | Runs on |
+|---|---|---|
+| `commonTest` | Pure Kotlin tests for `commonMain` | Both targets |
+| `jvmShared` test set | Tests that need JVM libraries, such as Room with the bundled SQLite driver (K3.2) and backup crypto (K3.6) | Both targets |
+| Android host tests | Robolectric and Android-specific unit tests | JVM, Android target |
+| `desktopTest` | Desktop implementations and screen smoke tests (K7) | JVM, desktop target |
+| Android device tests | Instrumented tests and the R8 smoke lane | Emulator or device |
+
+The Gradle names are `jvmSharedMain`, `jvmSharedTest` and `androidHostTest` (ADR-0001).
+
+Today there are 39 Kotlin files in `app/src/test`, 136 in `salesmanager/src/test`, 4 in `admin/src/test` and 8 in `salesmanager/src/androidTest`.
+Of the unit-test files, 32, 109 and 4 mention Robolectric or `androidx.test`, so most start as Android host tests. They move only when their
+subject moves and they no longer need Android. The total test count may only go up (hard rule 3).
+
+`testing/recomposition` holds helpers shared by the app modules' tests, and `qa/pdf-verifier` is a separate Gradle build; neither is an included module.
