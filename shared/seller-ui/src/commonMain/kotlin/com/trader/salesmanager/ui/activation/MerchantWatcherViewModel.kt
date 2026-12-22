@@ -1,7 +1,6 @@
 package com.trader.salesmanager.ui.activation
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.repository.ActivationRepository
@@ -25,9 +24,8 @@ sealed class MerchantEvent {
 }
 
 class MerchantWatcherViewModel(
-    private val activationRepo: ActivationRepository,
-    application: Application
-) : AndroidViewModel(application) {
+    private val activationRepo: ActivationRepository
+) : ViewModel() {
 
     private val _event = MutableSharedFlow<MerchantEvent>()
     val event: SharedFlow<MerchantEvent> = _event.asSharedFlow()

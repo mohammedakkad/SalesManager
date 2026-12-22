@@ -292,7 +292,7 @@ val salesManagerModule = module {
         ExportViewModel()
     }
     viewModel {
-        MerchantWatcherViewModel(get(), get())
+        MerchantWatcherViewModel(get())
     }
     viewModel {
         HomeViewModel(get(), get(), get(), get())
