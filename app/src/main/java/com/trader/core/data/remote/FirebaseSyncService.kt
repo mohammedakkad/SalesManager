@@ -927,11 +927,3 @@ data class MerchantData(
     val cashBoxes: List<CashBox> = emptyList(),
     val cashBoxMovements: List<CashBoxMovement> = emptyList()
 )
-
-sealed class ValidationResult {
-    object Active : ValidationResult()
-    object Disabled : ValidationResult()
-    object Expired : ValidationResult()
-    object NotFound : ValidationResult()
-    object NetworkError : ValidationResult()
-}

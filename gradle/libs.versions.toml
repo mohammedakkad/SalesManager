@@ -70,6 +70,7 @@ room-ktx                      = { group = "androidx.room",             name = "r
 room-compiler                 = { group = "androidx.room",             name = "room-compiler",                version.ref = "room" }
 koin-android                  = { group = "io.insert-koin",            name = "koin-android",                 version.ref = "koin" }
 koin-compose                  = { group = "io.insert-koin",            name = "koin-androidx-compose",        version.ref = "koinCompose" }
+coroutines-core               = { group = "org.jetbrains.kotlinx",     name = "kotlinx-coroutines-core",      version.ref = "coroutines" }
 coroutines-android            = { group = "org.jetbrains.kotlinx",     name = "kotlinx-coroutines-android",   version.ref = "coroutines" }
 coroutines-play               = { group = "org.jetbrains.kotlinx",     name = "kotlinx-coroutines-play-services", version.ref = "coroutines" }
 firebase-bom                  = { group = "com.google.firebase",       name = "firebase-bom",                 version.ref = "firebaseBom" }

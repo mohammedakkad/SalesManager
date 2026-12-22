@@ -54,8 +54,8 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
   - commit: "refactor(kmp): K2.3 ..." · evidence: domain times are epoch millis; Firestore still stores `Timestamp` (`FirebaseTime.kt`, `FirebaseTimeTest`); unit tests of app, salesmanager and admin passed. Sub-millisecond precision is dropped when a merchant document is rewritten. Not checked against a live project.
 - [x] K2.4 Move the pure parts of `AppNumberFormat` to commonMain (digit mapping, parse/normalise, isolates).  
   - commit: "refactor(kmp): K2.4 ..." · evidence: pure rules in `commonMain` (`DigitText`); `AppNumberFormat` (uses `java.util.Formatter` and `SimpleDateFormat`) moved unchanged in API to `jvmSharedMain`; its test runs on Android and desktop. `ProductUnit.displayQuantity` (no callers) became an extension in `jvmSharedMain`.
-- [ ] K2.5 Move `MerchantContext` and the repository interfaces to `:shared:core-domain`. Android keeps its implementations for now.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K2.5 Move `MerchantContext` and the repository interfaces to `:shared:core-domain`. Android keeps its implementations for now.  
+  - commit: "refactor(kmp): K2.5 ..." · evidence: new `:shared:core-domain` holds `MerchantContext` and all repository interfaces (and `ValidationResult`, which `ActivationRepository` returns; package name kept); implementations stay in `:app`. Full `scripts/qa-seller.sh` green locally: app 276, salesmanager 884, admin 16, shared 20 per target, 0 failures; combined line coverage 90.43%; gates passed. Device tests not run locally.
 
 ### K3 — Data layer
 - [ ] K3.1 Room KMP on Android first: add the KMP Room setup and keep the **same schema JSON** (diff must be empty). Run all migration tests. **Stop and ask** if the schema hash would change.  
