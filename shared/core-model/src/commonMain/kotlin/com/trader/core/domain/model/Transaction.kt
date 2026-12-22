@@ -11,7 +11,7 @@ data class Transaction(
     val paymentMethodName: String = "",
     val paymentType: PaymentType = PaymentType.DEBT,
     val note: String = "",
-    val date: Long = System.currentTimeMillis(),
+    val date: Long = currentTimeMillis(),
     val paidAt: Long? = null,
     val hasItems: Boolean = false,
     val dueDate: Long? = null,
