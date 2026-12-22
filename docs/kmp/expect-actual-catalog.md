@@ -5,6 +5,7 @@ Every platform abstraction: declaration, implementations and tests (master promp
 | Declaration | Module | Actuals | Why | Tests |
 |---|---|---|---|---|
 | `AppDatabase.inTransaction` | `:shared:core-data` | `androidMain`: `withTransaction`; `desktopMain`: `useWriterConnection { immediateTransaction }` | Room's Android transaction API does not exist on desktop | `DesktopTransactionTest` (commit, rollback, nested); Android paths by the existing repository tests |
+| `AppDatabase.reserveTransactionIds` | `:shared:core-data` | `androidMain`: `openHelper` SQL; `desktopMain`: prepared statements on the writer connection | raw SQL access differs; the two statements are shared | `DesktopBackupTest` (next id after restore); Android backup tests |
 | `currentTimeMillis()` | `:shared:core-model` | `jvmSharedMain`: `System.currentTimeMillis()` | default timestamps of models; `java.*` is not allowed in `commonMain` | used by every model constructed in tests |
 | `randomUuidString()` | `:shared:core-model` | `jvmSharedMain`: `UUID.randomUUID().toString()` | default ids of `Employee`, `ReturnInvoice`, `ReturnItem` | used when those models are constructed in tests |
 

@@ -12,7 +12,7 @@ import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.generators.PKCS5S2ParametersGenerator
 import org.bouncycastle.crypto.params.KeyParameter
 
-internal object BackupCrypto {
+object BackupCrypto {
     private val MAGIC = byteArrayOf(0x53, 0x4D, 0x42, 0x4B)
     private const val ENCRYPTION_FORMAT_VERSION: Byte = 1
     private const val SALT_LENGTH = 32

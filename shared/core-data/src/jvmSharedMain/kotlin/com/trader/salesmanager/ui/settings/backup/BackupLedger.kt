@@ -1,0 +1,170 @@
+package com.trader.salesmanager.ui.settings.backup
+
+import com.trader.core.data.local.db.AppDatabase
+import com.trader.core.data.local.db.inTransaction
+import com.trader.core.data.local.db.reserveTransactionIds
+import com.trader.core.data.local.entity.CustomerEntity
+
+/** What a backup reads from and writes to the database, shared by Android and desktop. */
+class BackupLedger(
+    private val database: AppDatabase,
+    private val merchantId: String,
+    private val currentMerchant: (suspend () -> String)? = null,
+) {
+    /** Everything the active merchant exports, read in one transaction. */
+    suspend fun collect(): BackupPayload = database.inTransaction {
+        val merchantId = currentMerchant?.invoke() ?: this@BackupLedger.merchantId
+        if (currentMerchant != null) require(merchantId.isNotBlank()) { "Merchant session ended" }
+        val productRelations = database.productDao().getAllWithUnitsOnce()
+        BackupPayload(
+            schemaVersion = BACKUP_FORMAT_VERSION,
+            exportedAt = System.currentTimeMillis(),
+            customers = database.customerDao().getAllOnce(),
+            transactions = database.transactionDao().getAllOnce(),
+            paymentMethods = database.paymentMethodDao().getAllOnce(),
+            products = productRelations.map { it.product },
+            productUnits = productRelations.flatMap { it.units },
+            stockMovements = database.stockMovementDao().getAllOnce(),
+            invoiceItems = database.invoiceItemDao().getAllOnce(),
+            inventorySessions = database.inventoryDao().getAllSessionsOnce(),
+            inventorySessionItems = database.inventoryDao().getAllSessionItemsOnce(),
+            returnInvoices = database.returnDao().getAllInvoicesOnce(),
+            returnItems = database.returnDao().getAllItemsOnce(),
+            employees = database.employeeDao().getAllOnce(merchantId),
+            cashBoxes = database.cashBoxDao().getAllOnce(),
+            cashBoxMovements = database.cashBoxMovementDao().getAllOnce(),
+            saleOperations = database.saleOperationDao().allForMerchant(merchantId),
+            saleOutbox = database.saleOutboxDao().all().filter { it.merchantId == merchantId }
+        )
+    }
+
+    fun validate(payload: BackupPayload) {
+        val hasData = payload.customers.orEmpty().isNotEmpty() ||
+            payload.transactions.orEmpty().isNotEmpty() ||
+            payload.products.orEmpty().isNotEmpty() ||
+            payload.paymentMethods.orEmpty().isNotEmpty()
+        if (!hasData) {
+            throw BackupException.EmptyBackup
+        }
+    }
+
+    /** Replaces the local data with [payload] in one transaction; any failure leaves the database unchanged. */
+    suspend fun restore(payload: BackupPayload) {
+        validate(payload)
+        val merchantId = currentMerchant?.invoke() ?: this@BackupLedger.merchantId
+        if (currentMerchant != null) require(merchantId.isNotBlank()) { "Merchant session ended" }
+        database.inTransaction {
+            val knownEvents = database.saleOutboxDao().all().associateBy { it.eventId }
+            val restoredEvents = payload.saleOutbox.orEmpty().associateBy { it.eventId }
+            fun identity(event: com.trader.core.data.local.entity.SaleOutboxEntity) = event.copy(state="PENDING",retryCount=0,nextAttemptAt=0,
+                leaseOwner=null,leaseExpiresAt=null,updatedAt=0,acknowledgedAt=null,remoteReceipt=null,lastError=null)
+            require(knownEvents.all { (id,event) -> restoredEvents[id]?.let { identity(it)==identity(event) } == true }) {
+                "Backup would discard or rewrite known sale synchronization history; reconcile before restoring"
+            }
+            val latest = payload.saleOutbox.orEmpty().groupBy { it.merchantId to it.aggregateId }.mapValues { (_,events) -> events.maxOf { it.aggregateRevision } }
+            val customerDao = database.customerDao()
+            val transactionDao = database.transactionDao()
+            val paymentMethodDao = database.paymentMethodDao()
+            val productDao = database.productDao()
+            val stockMovementDao = database.stockMovementDao()
+            val invoiceItemDao = database.invoiceItemDao()
+            val inventoryDao = database.inventoryDao()
+            val returnDao = database.returnDao()
+            val employeeDao = database.employeeDao()
+            val cashBoxDao = database.cashBoxDao()
+            val cashBoxMovementDao = database.cashBoxMovementDao()
+
+            database.saleOutboxDao().deleteAll()
+            database.saleOperationDao().deleteAll()
+            cashBoxMovementDao.deleteAll()
+            cashBoxDao.deleteAll()
+            returnDao.deleteAllInvoices()
+            invoiceItemDao.deleteAll()
+            stockMovementDao.deleteAll()
+            inventoryDao.deleteAllSessionItems()
+            inventoryDao.deleteAllSessions()
+            productDao.deleteAllProducts()
+            transactionDao.deleteAll()
+            customerDao.deleteAll()
+            employeeDao.deleteAllByMerchant(merchantId)
+            paymentMethodDao.deleteAll()
+
+            if (payload.customers.orEmpty().isNotEmpty()) {
+                customerDao.insertAll(payload.customers)
+            } else {
+                customerDao.insertAll(
+                    listOf(
+                        CustomerEntity(
+                            id = -1,
+                            name = "زبون زائر",
+                            phone = "",
+                            createdAt = 0,
+                            syncStatus = "SYNCED"
+                        )
+                    )
+                )
+            }
+            payload.paymentMethods.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                paymentMethodDao.insertAll(it)
+            }
+            payload.products.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                productDao.insertProducts(it)
+            }
+            payload.productUnits.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                productDao.insertUnits(it)
+            }
+            payload.transactions.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                transactionDao.insertAll(it)
+            }
+            payload.invoiceItems.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                invoiceItemDao.insertAll(it)
+            }
+            payload.stockMovements.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                stockMovementDao.insertAll(it)
+            }
+            payload.inventorySessions.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                inventoryDao.insertAllSessions(it)
+            }
+            payload.inventorySessionItems.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                inventoryDao.insertSessionItems(it)
+            }
+            payload.returnInvoices.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                returnDao.insertAllInvoices(it)
+            }
+            payload.returnItems.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                returnDao.insertReturnItems(it)
+            }
+            payload.employees.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                employeeDao.insertAll(it)
+            }
+            payload.cashBoxes.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                cashBoxDao.upsertAll(it)
+            }
+            payload.cashBoxMovements.orEmpty().takeIf { it.isNotEmpty() }?.let {
+                cashBoxMovementDao.insertAll(it)
+            }
+
+            require(payload.saleOperations.orEmpty().all { it.merchantId == merchantId }) { "Backup command receipts belong to another merchant" }
+            payload.saleOperations.orEmpty().forEach { database.saleOperationDao().insert(it) }
+            require(payload.saleOutbox.orEmpty().all { it.merchantId == merchantId }) { "Outbox belongs to another merchant" }
+            payload.saleOutbox.orEmpty().forEach { event ->
+                val known = knownEvents[event.eventId]
+                val conflict = event.state=="CONFLICTING" || known?.state=="CONFLICTING"
+                val historicalAck = event.aggregateRevision != latest[event.merchantId to event.aggregateId] &&
+                    (event.state=="ACKNOWLEDGED" || known?.state=="ACKNOWLEDGED")
+                val state = when { conflict -> "CONFLICTING"; historicalAck -> "ACKNOWLEDGED"; else -> "PENDING" }
+                database.saleOutboxDao().insert(event.copy(leaseOwner=null,leaseExpiresAt=null,state=state,
+                    retryCount=maxOf(event.retryCount,known?.retryCount ?: 0),nextAttemptAt=0,
+                    acknowledgedAt=if(historicalAck) event.acknowledgedAt ?: known?.acknowledgedAt else null,
+                    remoteReceipt=if(historicalAck) event.remoteReceipt ?: known?.remoteReceipt else null,
+                    lastError=if(conflict) known?.lastError ?: event.lastError else if(historicalAck) null else "RESTORE_REVALIDATION_REQUIRED"))
+            }
+            // Deleted sales still own their IDs through receipts/tombstones, including on a fresh device.
+            val highestId = maxOf(payload.transactions.orEmpty().maxOfOrNull { it.id } ?: 0,
+                payload.saleOperations.orEmpty().maxOfOrNull { it.transactionId } ?: 0,
+                payload.saleOutbox.orEmpty().maxOfOrNull { it.aggregateId } ?: 0)
+            if (highestId > 0) database.reserveTransactionIds(highestId)
+            transactionDao.recalculateHasItems()
+        }
+    }
+}

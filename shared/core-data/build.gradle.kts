@@ -49,6 +49,14 @@ kotlin {
         }
         val desktopMain by getting
         desktopMain.dependencies { implementation(libs.androidx.sqlite.bundled) }
+        // Backup format: ZIP, JSON and AES-GCM with a BouncyCastle PBKDF2 key, identical on both platforms.
+        named("jvmSharedMain") {
+            dependencies {
+                implementation(libs.gson)
+                implementation(libs.bouncycastle.bcprov)
+                implementation(libs.androidx.annotation)
+            }
+        }
         commonTest.dependencies { implementation(libs.test.kotlin) }
     }
 }
