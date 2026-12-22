@@ -150,8 +150,11 @@ val salesManagerModule = module {
     }
 
     // ── Repositories ─────────────────────────────────────────────
+    single<androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>> {
+        androidContext().appDataStore
+    }
     single {
-        com.trader.core.data.repository.RemoteWriteJournal(androidContext().appDataStore)
+        com.trader.core.data.repository.RemoteWriteJournal(get())
     }
     single<ActivationRepository> {
         ActivationRepositoryImpl(
@@ -198,7 +201,7 @@ val salesManagerModule = module {
         LowStockAlertRepositoryImpl(get(), get(), get())
     }
     single<LowStockSettingsRepository> {
-        LowStockSettingsRepositoryImpl(androidContext().appDataStore)
+        LowStockSettingsRepositoryImpl(get())
     }
     single<StockRepository> {
         StockRepositoryImpl(
