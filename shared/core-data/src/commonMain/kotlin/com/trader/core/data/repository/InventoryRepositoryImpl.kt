@@ -1,6 +1,6 @@
 package com.trader.core.data.repository
 
-import androidx.room.withTransaction
+import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.dao.InventoryDao
 import com.trader.core.data.local.dao.ProductDao
 import com.trader.core.data.local.db.AppDatabase
@@ -12,7 +12,6 @@ import com.trader.core.domain.repository.MerchantContext
 import com.trader.core.domain.repository.StockRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.util.UUID
 
 class InventoryRepositoryImpl(
     private val inventoryDao: InventoryDao,
@@ -31,19 +30,19 @@ class InventoryRepositoryImpl(
     override fun getAllSessions(): Flow<List<InventorySession>> =
         inventoryDao.getAllSessions().map { it.map { e -> e.toDomain() } }
 
-    override suspend fun startNewSession(merchantId: String): String = database.withTransaction {
+    override suspend fun startNewSession(merchantId: String): String = database.inTransaction {
         require(merchantId == merchant.currentCode()) { "Inventory merchant mismatch" }
-        val sessionId = UUID.randomUUID().toString()
+        val sessionId = randomUuidString()
         inventoryDao.insertSession(
             InventorySession(
                 id = sessionId, merchantId = merchantId,
-                status = InventoryStatus.IN_PROGRESS, startedAt = System.currentTimeMillis()
+                status = InventoryStatus.IN_PROGRESS, startedAt = currentTimeMillis()
             ).toEntity()
         )
         val items = productDao.getAllWithUnitsOnce().flatMap { relation ->
             relation.units.map { unit ->
                 InventorySessionItem(
-                    id = UUID.randomUUID().toString(), sessionId = sessionId,
+                    id = randomUuidString(), sessionId = sessionId,
                     productId = relation.product.id, productName = relation.product.name,
                     unitId = unit.id, unitLabel = unit.unitLabel,
                     systemQuantity = unit.quantityInStock, actualQuantity = null
@@ -54,7 +53,7 @@ class InventoryRepositoryImpl(
         sessionId
     }
 
-    override suspend fun updateSessionItem(item: InventorySessionItem) = database.withTransaction {
+    override suspend fun updateSessionItem(item: InventorySessionItem) = database.inTransaction {
         val counted = item.actualQuantity
         require(counted == null || (counted.isFinite() && counted >= 0)) {
             "Inventory count must be finite and nonnegative"
@@ -67,9 +66,9 @@ class InventoryRepositoryImpl(
         inventoryDao.updateSessionItem(stored.copy(actualQuantity = item.actualQuantity))
     }
 
-    override suspend fun finishSession(sessionId: String) = database.withTransaction {
+    override suspend fun finishSession(sessionId: String) = database.inTransaction {
         val session = ownedSession(sessionId)
-        if (session.status == InventoryStatus.FINISHED.name) return@withTransaction
+        if (session.status == InventoryStatus.FINISHED.name) return@inTransaction
         require(session.status == InventoryStatus.IN_PROGRESS.name) { "Invalid inventory session status" }
         val items = inventoryDao.getSessionItemsOnce(sessionId)
         var adjustmentCount = 0
@@ -89,18 +88,18 @@ class InventoryRepositoryImpl(
         }
         inventoryDao.updateSession(
             session.copy(
-                status = InventoryStatus.FINISHED.name, finishedAt = System.currentTimeMillis(),
+                status = InventoryStatus.FINISHED.name, finishedAt = currentTimeMillis(),
                 totalAdjustments = adjustmentCount, syncStatus = "PENDING"
             )
         )
     }
 
-    override suspend fun cancelSession(sessionId: String) = database.withTransaction {
+    override suspend fun cancelSession(sessionId: String) = database.inTransaction {
         val session = ownedSession(sessionId)
-        if (session.status == InventoryStatus.FINISHED.name) return@withTransaction
+        if (session.status == InventoryStatus.FINISHED.name) return@inTransaction
         inventoryDao.updateSession(
             session.copy(
-                status = InventoryStatus.FINISHED.name, finishedAt = System.currentTimeMillis(),
+                status = InventoryStatus.FINISHED.name, finishedAt = currentTimeMillis(),
                 totalAdjustments = 0, syncStatus = "PENDING"
             )
         )
