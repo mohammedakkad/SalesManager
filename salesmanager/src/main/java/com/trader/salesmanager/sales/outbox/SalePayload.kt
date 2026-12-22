@@ -1,17 +1,7 @@
 package com.trader.salesmanager.sales.outbox
 
-import androidx.annotation.Keep
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.entity.*
-
-@Keep
-data class RemoteChange(val backend: String, val path: String, val before: Map<String, Any?>?, val after: Map<String, Any?>?)
-@Keep
-data class SalePayload(val version: Int = 1, val changes: List<RemoteChange>, val local: SaleLocalState)
-@Keep
-data class SaleLocalState(val transaction: TransactionEntity?, val invoices: List<InvoiceItemEntity>,
-    val units: List<ProductUnitEntity>, val stock: List<StockMovementEntity>, val boxes: List<CashBoxEntity>,
-    val cash: List<CashBoxMovementEntity>, val returns: List<ReturnInvoiceEntity> = emptyList())
 
 /** Stable legacy projection shapes. Only changed rows are retained in the immutable event. */
 internal class SaleProjection private constructor(private val values: Map<Pair<String,String>,Map<String,Any?>>, val local: SaleLocalState) {

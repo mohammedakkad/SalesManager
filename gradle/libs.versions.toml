@@ -1,4 +1,6 @@
 [versions]
+# Desktop only, pinned exactly (ADR-0002): upgrade only when the contract tests pass.
+firebaseJavaSdk       = "0.8.6"
 agp                   = "9.5.2"
 kotlin                = "2.4.21"
 ksp                   = "2.3.14"
@@ -36,6 +38,7 @@ sqlite = "2.6.2"
 
 
 [libraries]
+firebase-java-sdk             = { group = "dev.gitlive",                  name = "firebase-java-sdk",             version.ref = "firebaseJavaSdk" }
 test-workmanager = { module = "androidx.work:work-testing", version.ref = "workmanager" }
 test-kotlin = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 test-junit = { module = "junit:junit", version = "4.13.2" }

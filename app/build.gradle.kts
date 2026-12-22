@@ -47,6 +47,7 @@ dependencies {
     api(libs.koin.compose)
     api(libs.room.runtime)
     api(libs.room.ktx)
+    api(project(":shared:core-remote"))
     api(platform(libs.firebase.bom))
     api(libs.firebase.database)
     api(libs.firebase.auth)

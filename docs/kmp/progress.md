@@ -74,8 +74,8 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 ### K4 — Remote layer (after K1.3 approval)
 - [x] K4.1 Define the remote interfaces in commonMain (activation, merchant status, sync, chat, products, outbox transport) from the current classes, signatures only.  
   - commit: "feat(kmp): K4.1 ..." · evidence: `ActivationRemote`, `SyncRemote`, `ProductRemote` (core-domain commonMain, no Firebase types) and `OutboxTransport`/`RemoteDelivery` (core-data commonMain) are implemented by the current Android classes, so the compiler checks the signatures; `ChatService` implements the existing `ChatRepository`; merchant status already has `MerchantStatusRepository`. Left out: `fetchMerchantActivationData` (returns a Firebase type, no callers) and the admin-only `MerchantAdminService`.
-- [ ] K4.2 Move the Android Firebase implementations to `:shared:core-remote` androidMain, unchanged.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K4.2 Move the Android Firebase implementations to `:shared:core-remote` jvmSharedMain (per ADR-0002, not androidMain), unchanged.  
+  - commit: "feat(kmp): K4.2 ..." · evidence: `FirebaseSyncService`, `ProductFirestoreService`, `ChatService`, `SellerRealtimeRecovery`, `FirebaseTime`, `FirebaseOutboxTransport` and `ConditionalProtocol` moved with their packages; the only edits are dropping the unused `androidx.work.await` import and making three helpers public. The same sources compile for Android (Firebase BoM 35.2.0) and desktop (`firebase-java-sdk` 0.8.6); the desktop side is compiled only, never run. `MerchantAdminService` (admin only) and the repositories that call Firebase stay in `:app`.
 - [ ] K4.3 Desktop implementation according to ADR-0002, one service per task:  
   - commit: _pending_ · evidence: _pending_
 - [ ] K4.4 Merchant isolation on desktop: port `MerchantIsolationTest` so it runs for both targets.  

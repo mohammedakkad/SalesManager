@@ -19,7 +19,7 @@ class SellerRealtimeException(val databaseCode: Int, cause: Throwable? = null) :
  * On exhaustion, stop this listener while keeping the merchant observer alive. This
  * is bounded client recovery, not server authorization or a user-visible sync-status API.
  */
-internal fun <T> Flow<T>.recoverSellerRealtime(): Flow<T> = retryWhen { failure, attempt ->
+fun <T> Flow<T>.recoverSellerRealtime(): Flow<T> = retryWhen { failure, attempt ->
     val code = (failure as? SellerRealtimeException)?.databaseCode
     val transient = code == DatabaseError.DISCONNECTED || code == DatabaseError.NETWORK_ERROR ||
         code == DatabaseError.UNAVAILABLE || (failure is FirebaseFirestoreException && failure.code in setOf(
