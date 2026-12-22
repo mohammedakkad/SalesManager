@@ -149,7 +149,12 @@ class MerchantIsolationTest {
         deactivate(); activate("B")
         val vm = app.koin.get<InventorySessionViewModel>().also { store.put("inventory", it) }
         vm.startNewSession()
-        val sessions = withTimeout(5000) { db.inventoryDao().getAllSessionsOnce().also { check(it.size == 2) } }
+        // The view model inserts asynchronously: wait for the second session instead of reading once.
+        val sessions = withTimeout(5000) {
+            var rows = db.inventoryDao().getAllSessionsOnce()
+            while (rows.size < 2) { kotlinx.coroutines.delay(10); rows = db.inventoryDao().getAllSessionsOnce() }
+            rows
+        }
         assertEquals(listOf("A", "B"), sessions.map { it.merchantId }.sorted())
     }
 
