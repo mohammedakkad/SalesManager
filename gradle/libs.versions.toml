@@ -105,6 +105,7 @@ cmp-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigatio
 cmp-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "jetbrainsLifecycle" }
 cmp-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "jetbrainsLifecycle" }
 androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+androidx-annotation = { module = "androidx.annotation:annotation", version = "1.10.0" }
 
 [plugins]
 android-application   = { id = "com.android.application", version.ref = "agp" }

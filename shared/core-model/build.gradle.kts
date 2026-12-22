@@ -33,7 +33,10 @@ kotlin {
     }
 
     sourceSets {
-        commonMain.dependencies { implementation(libs.cmp.runtime) }
+        commonMain.dependencies {
+            implementation(libs.cmp.runtime)
+            implementation(libs.androidx.annotation) // @Keep: R8 must not rename persisted enum names
+        }
         commonTest.dependencies { implementation(libs.test.kotlin) }
     }
 }

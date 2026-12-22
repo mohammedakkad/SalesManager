@@ -20,10 +20,3 @@ data class SubscriptionRequest(
         "requestedAt"   to requestedAt
     )
 }
-
-@Keep // ✅ حماية الـ Enum أيضاً لكي لا يتغير اسمه ويسبب مشاكل في التحويل
-enum class SubscriptionStatus {
-    PENDING,
-    APPROVED,
-    REJECTED
-}
