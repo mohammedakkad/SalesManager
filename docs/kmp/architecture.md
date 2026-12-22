@@ -46,15 +46,16 @@ graph TD
     ui --> pdf[":shared:core-pdf"]
     ui --> domain[":shared:core-domain"]
     pdf --> domain
-    data --> remote
     data --> domain
+    remote --> data
     remote --> domain
     domain --> model[":shared:core-model"]
 ```
 
 - Arrows point from the dependent module to its dependency. Cycles are not allowed.
-- `core-data` depends on `core-remote` because repositories call remote services today (8 files in `data/repository` import `FirebaseSyncService`).
-  Nothing in `data/remote` imports `data/local`, so this direction fits the code.
+- Changed in K4.2 (the first proposal had the opposite edge): `core-remote` depends on `core-data`, because the outbox
+  transport reads `SaleOutboxEntity` and the sale payload. `core-data` must therefore never depend on `core-remote`:
+  repositories that move there take `ActivationRemote`, `SyncRemote`, `ProductRemote` or `OutboxTransport`, not the Firebase classes.
 - `:shared:seller-ui` does not depend on `core-data` or `core-remote`. App modules bind implementations to interfaces with Koin.
 - `:admin` is not drawn: its target is planned in K10.1. Until then it still needs `:app`.
 
@@ -99,7 +100,7 @@ and `sm/` means `salesmanager/src/main/java/com/trader/salesmanager/`.
 | `core/domain/model` | `core-model` | K2.1 to K2.3 |
 | `core/domain/repository`, `core/domain/usecase`, `core/util/format/AppNumberFormat.kt` | `core-domain` | K2.4, K2.5 |
 | `core/data/local`, Room and DataStore repositories in `core/data/repository` | `core-data` | K3.1 to K3.5 |
-| `core/data/remote`, Firebase code in `core/data/repository` | `core-remote` (`androidMain`) | K4.1, K4.2 |
+| `core/data/remote`, Firebase code in `core/data/repository` | `core-remote` (`jvmShared`, ADR-0002) | K4.1, K4.2 |
 | `sm/sales` (sale commands and outbox) | `core-data`; Firebase transport behind an interface | K3.5, K4.3 |
 | `sm/ui/settings/backup/BackupCrypto.kt` | `jvmShared` | K3.6 |
 | `sm/util/pdf` | `core-pdf` | K6.2 |
