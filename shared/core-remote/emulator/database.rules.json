@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "activation_codes": { "$code": { ".read": true } },
+    "merchants": {
+      "$code": {
+        ".read": "root.child('activation_codes').child($code).child('status').val() === 'ACTIVE'",
+        ".write": "root.child('activation_codes').child($code).child('status').val() === 'ACTIVE'"
+      }
+    }
+  }
+}

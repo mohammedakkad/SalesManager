@@ -38,6 +38,7 @@ sqlite = "2.6.2"
 
 
 [libraries]
+coroutines-swing              = { group = "org.jetbrains.kotlinx",     name = "kotlinx-coroutines-swing",    version.ref = "coroutines" }
 firebase-java-sdk             = { group = "dev.gitlive",                  name = "firebase-java-sdk",             version.ref = "firebaseJavaSdk" }
 test-workmanager = { module = "androidx.work:work-testing", version.ref = "workmanager" }
 test-kotlin = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }

@@ -33,6 +33,10 @@ kotlin {
     // One Firebase implementation in jvmShared (ADR-0002): Google's SDK on Android, and on desktop
     // firebase-java-sdk, which offers the same com.google.firebase.* classes.
     sourceSets {
+        commonTest.dependencies { implementation(libs.test.kotlin) }
+        named("desktopTest") {
+            dependencies { implementation(libs.coroutines.swing) } // the SDK needs a Main dispatcher
+        }
         commonMain.dependencies {
             api(project(":shared:core-domain"))
             api(project(":shared:core-data"))
@@ -61,6 +65,23 @@ kotlin {
 jacoco { toolVersion = "0.8.12" }
 tasks.withType<Test>().configureEach {
     extensions.configure<JacocoTaskExtension> { isIncludeNoLocationClasses = true; excludes = listOf("jdk.internal.*") }
+}
+
+// Contract tests need the Firebase emulators, so they are a task of their own:
+// firebase emulators:exec --project demo-contract --config shared/core-remote/emulator/firebase.json "<gradle> :shared:core-remote:firebaseContractTest"
+val contractTests = "**/contract/**"
+tasks.named<Test>("desktopTest") {
+    exclude(contractTests)
+    failOnNoDiscoveredTests = false
+}
+tasks.register<Test>("firebaseContractTest") {
+    group = "verification"
+    description = "Runs the remote classes on the desktop JVM against the Firebase emulators."
+    val desktopTest = tasks.named<Test>("desktopTest").get()
+    testClassesDirs = desktopTest.testClassesDirs
+    classpath = desktopTest.classpath
+    include(contractTests)
+    outputs.upToDateWhen { false }
 }
 
 apply(from = rootProject.file("gradle/kmp-common-purity.gradle"))
