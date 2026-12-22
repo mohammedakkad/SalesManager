@@ -1,7 +1,6 @@
 package com.trader.salesmanager.ui.qualification
 
 import androidx.lifecycle.ViewModelStore
-import com.google.firebase.Timestamp
 import com.trader.core.data.local.dao.PendingMessageDao
 import com.trader.core.data.local.entity.PendingMessageEntity
 import com.trader.core.domain.model.*
@@ -49,7 +48,7 @@ class ChatCommandsTest {
         assertFalse(vm.uiState.value.isLoading)
     }
     @Test fun selectionCopiesChronologicallyAndNeverCopiesDeletedContent()=runTest {
-        val a=ChatMessage("a","أول","m1",timestamp=Timestamp(1,0));val b=ChatMessage("b","ثان","admin",timestamp=Timestamp(2,0));val c=ChatMessage("c","محذوف","admin",deletedAt=Timestamp(3,0))
+        val a=ChatMessage("a","أول","m1",timestamp=1000L);val b=ChatMessage("b","ثان","admin",timestamp=2000L);val c=ChatMessage("c","محذوف","admin",deletedAt=3000L)
         messages.value=listOf(b,c,a);val vm=model();runCurrent();vm.onTap(a);assertFalse(vm.uiState.value.isSelectionMode)
         vm.onLongPress(a);vm.onTap(b);vm.onLongPress(c);assertEquals("أول\nثان",vm.buildCopyText());assertFalse(vm.uiState.value.canEdit)
         vm.toggleSelection("c");vm.toggleSelection("b");assertTrue(vm.uiState.value.canEdit);vm.cancelSelection();assertTrue(vm.uiState.value.selectedIds.isEmpty())

@@ -2,7 +2,6 @@ package com.trader.admin.ui.merchants.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.Timestamp
 import com.trader.core.domain.model.Merchant
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.repository.MerchantAdminRepository
@@ -55,7 +54,7 @@ class MerchantDetailViewModel(
     }
 
     /** Convert permanent → temporary (with expiryDate) or temporary → permanent */
-    fun convertSubscriptionType(isPermanent: Boolean, expiryDate: Timestamp? = null) {
+    fun convertSubscriptionType(isPermanent: Boolean, expiryDate: Long? = null) {
         viewModelScope.launch {
             _isLoading.value = true
             repo.setSubscriptionType(merchantId, isPermanent, expiryDate)

@@ -2,7 +2,6 @@ package com.trader.salesmanager.ui.coverage
 
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
-import com.google.firebase.Timestamp
 import com.trader.core.domain.model.*
 import com.trader.core.domain.repository.*
 import com.trader.core.util.NetworkMonitor
@@ -79,7 +78,7 @@ class ThemedLiveDataUiTest:AppThemeUiFixture() {
         val state=MutableStateFlow(ChatUiState(merchantId="tenant",isLoading=false,messages=listOf(msg)))
         every{vm.uiState} returns state
         showApp{ChatScreen({},vm)};ui.onNodeWithText(msg.text).assertExists();dark(true)
-        ui.runOnIdle{state.value=state.value.copy(messages=listOf(msg.copy(deletedAt=Timestamp(1,0))))}
+        ui.runOnIdle{state.value=state.value.copy(messages=listOf(msg.copy(deletedAt=1000L)))}
         ui.onNodeWithText(msg.text).assertDoesNotExist();ui.onNodeWithText("تم حذف هذه الرسالة").assertExists()
         dark(false);ui.onNodeWithText(msg.text).assertDoesNotExist()
     }

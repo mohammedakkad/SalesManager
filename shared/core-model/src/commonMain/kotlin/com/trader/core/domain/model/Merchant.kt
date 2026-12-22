@@ -1,7 +1,5 @@
 package com.trader.core.domain.model
 
-import com.google.firebase.Timestamp
-
 data class Merchant(
     val id: String = "",
     val name: String = "",
@@ -12,9 +10,10 @@ data class Merchant(
     val isPermanent: Boolean = true,
     val isSelfRegistered: Boolean = false,
     val deviceId: String? = null,// ← NEW: free sign-up
-    val expiryDate: Timestamp? = null,
-    val createdAt: Timestamp? = null,
-    val lastSeen: Timestamp? = null,
+    /** Times are epoch milliseconds. */
+    val expiryDate: Long? = null,
+    val createdAt: Long? = null,
+    val lastSeen: Long? = null,
     val planName: String? = null,
     val paymentMethod: String? = null
 )

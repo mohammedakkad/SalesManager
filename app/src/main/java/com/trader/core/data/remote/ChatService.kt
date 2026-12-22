@@ -39,11 +39,11 @@ class ChatService {
                             text = doc.getString("text") ?: "",
                             senderId = doc.getString("senderId") ?: "",
                             senderName = doc.getString("senderName") ?: "",
-                            timestamp = doc.getTimestamp("timestamp"),
+                            timestamp = doc.getTimestamp("timestamp")?.toEpochMillis(),
                             isRead = doc.getBoolean("isRead") == true,
                             readAt = doc.getLong("readAt"),
-                            editedAt = doc.getTimestamp("editedAt"),
-                            deletedAt = doc.getTimestamp("deletedAt")
+                            editedAt = doc.getTimestamp("editedAt")?.toEpochMillis(),
+                            deletedAt = doc.getTimestamp("deletedAt")?.toEpochMillis()
                         )
                     }
                     trySend(msgs)

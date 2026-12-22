@@ -536,7 +536,7 @@ private fun ChatBubble(
                     Text("معدّل", style = MaterialTheme.typography.labelSmall,
                         color = appColors.textSubtle, fontSize = 9.sp)
                 }
-                msg.timestamp?.toDate()?.let {
+                msg.timestamp?.let { java.util.Date(it) }?.let {
                     Text(formatTime(it), style = MaterialTheme.typography.labelSmall,
                         color = appColors.textSubtle, fontSize = 10.sp)
                 }
@@ -740,7 +740,7 @@ private fun groupMessagesByDate(messages: List<ChatMessage>): Map<String, List<C
     }
     return messages.groupBy {
         msg ->
-        val d = msg.timestamp?.toDate() ?: return@groupBy "—"
+        val d = msg.timestamp?.let { java.util.Date(it) } ?: return@groupBy "—"
         when (val k = AppNumberFormat.formatDate("dd/MM/yyyy", d)) {
             today -> "اليوم"; yesterday -> "أمس"; else -> k
         }

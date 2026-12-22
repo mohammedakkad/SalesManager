@@ -245,7 +245,7 @@ class ChatViewModel(
         !it.isDeleted
     }
     .sortedBy {
-        it.timestamp?.seconds ?: 0L
+        (it.timestamp ?: 0L) / 1000
     }
     .joinToString("\n") {
         it.text

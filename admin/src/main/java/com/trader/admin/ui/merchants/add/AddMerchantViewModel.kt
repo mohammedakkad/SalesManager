@@ -2,7 +2,6 @@ package com.trader.admin.ui.merchants.add
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.Timestamp
 import com.google.firebase.database.FirebaseDatabase
 import com.trader.core.domain.model.Merchant
 import com.trader.core.domain.model.MerchantStatus
@@ -78,7 +77,7 @@ class AddMerchantViewModel(private val repo: MerchantAdminRepository) : ViewMode
             val cal = Calendar.getInstance().apply {
                 add(Calendar.DAY_OF_YEAR, days)
             }
-            Timestamp(cal.time)
+            cal.timeInMillis
         } else null
 
         viewModelScope.launch {
@@ -95,7 +94,7 @@ class AddMerchantViewModel(private val repo: MerchantAdminRepository) : ViewMode
                         status = MerchantStatus.ACTIVE,
                         isPermanent = s.isPermanent,
                         expiryDate = expiry,
-                        createdAt = Timestamp.now(),
+                        createdAt = System.currentTimeMillis(),
                         // ✅ تغطية حالة الإضافة اليدوية
                         planName = if (s.isPermanent) "دائم (إضافة يدوية)" else "مؤقت - ${s.durationDays} يوم",
                         paymentMethod = "عن طريق الإدارة"

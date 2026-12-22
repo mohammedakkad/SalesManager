@@ -1,17 +1,16 @@
 package com.trader.core.domain.model
 
-import com.google.firebase.Timestamp
-
 data class ChatMessage(
     val id: String = "",
     val text: String = "",
     val senderId: String = "",
     val senderName: String = "",
-    val timestamp: Timestamp? = null,
+    /** Times are epoch milliseconds. */
+    val timestamp: Long? = null,
     val isRead: Boolean = false,
     val readAt: Long? = null,           // ✅ وقت القراءة
-    val editedAt: Timestamp? = null,
-    val deletedAt: Timestamp? = null
+    val editedAt: Long? = null,
+    val deletedAt: Long? = null
 ) {
     val status: MessageStatus
         get() = if (isRead) MessageStatus.READ else MessageStatus.SENT

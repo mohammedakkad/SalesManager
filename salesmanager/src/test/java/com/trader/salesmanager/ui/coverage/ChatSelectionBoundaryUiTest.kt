@@ -3,7 +3,6 @@ package com.trader.salesmanager.ui.coverage
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.ui.test.*
-import com.google.firebase.Timestamp
 import com.trader.core.data.local.entity.PendingMessageEntity
 import com.trader.core.domain.model.ChatMessage
 import com.trader.salesmanager.ui.chat.*
@@ -47,7 +46,7 @@ class ChatSelectionBoundaryUiTest:OfflineSellerUiTest() {
         verify(exactly=1) { vm.cancelSelection() };verify(exactly=0) { vm.startEditSelected() }
     }
     @Test fun deletedSelectionExposesNeitherCopyNorEditAndHidesOriginalText() {
-        selected(ChatMessage("a","deleted secret","tenant",deletedAt=Timestamp(1,0)));render()
+        selected(ChatMessage("a","deleted secret","tenant",deletedAt=1000L));render()
         ui.onNodeWithText("deleted secret").assertDoesNotExist()
         ui.onNodeWithText("تم حذف هذه الرسالة").assertExists()
         ui.onAllNodes(hasClickAction() and !hasSetTextAction()).assertCountEquals(3)

@@ -31,9 +31,9 @@ class MerchantAdminService {
                         activationCode = data["activationCode"] as? String ?: "",
                         status = MerchantStatus.valueOf(data["status"] as? String ?: "ACTIVE"),
                         isPermanent = data["isPermanent"] as? Boolean != false,
-                        expiryDate = safeTimestamp(doc, "expiryDate"),
-                        createdAt = safeTimestamp(doc, "createdAt"),
-                        lastSeen = safeTimestamp(doc, "lastSeen"),
+                        expiryDate = safeTimestamp(doc, "expiryDate")?.toEpochMillis(),
+                        createdAt = safeTimestamp(doc, "createdAt")?.toEpochMillis(),
+                        lastSeen = safeTimestamp(doc, "lastSeen")?.toEpochMillis(),
                         tier = runCatching {
                             MerchantTier.valueOf(data["tier"] as? String ?: "FREE")
                         }.getOrDefault(MerchantTier.FREE),
@@ -67,9 +67,9 @@ class MerchantAdminService {
                 activationCode = data["activationCode"] as? String ?: "",
                 status = MerchantStatus.valueOf(data["status"] as? String ?: "ACTIVE"),
                 isPermanent = data["isPermanent"] as? Boolean ?: true,
-                expiryDate = safeTimestamp(doc, "expiryDate"),
-                createdAt = safeTimestamp(doc, "createdAt"),
-                lastSeen = safeTimestamp(doc, "lastSeen"),
+                expiryDate = safeTimestamp(doc, "expiryDate")?.toEpochMillis(),
+                createdAt = safeTimestamp(doc, "createdAt")?.toEpochMillis(),
+                lastSeen = safeTimestamp(doc, "lastSeen")?.toEpochMillis(),
                 tier = runCatching {
                     MerchantTier.valueOf(data["tier"] as? String ?: "FREE")
                 }.getOrDefault(MerchantTier.FREE),
@@ -117,7 +117,7 @@ class MerchantAdminService {
         val merchant = getMerchantById(id) ?: return
         if (merchant.isPermanent) return
 
-        val baseDate = merchant.expiryDate?.toDate() ?: java.util.Date()
+        val baseDate = merchant.expiryDate?.let { java.util.Date(it) } ?: java.util.Date()
         val cal = Calendar.getInstance().apply {
             time = baseDate
             add(Calendar.DAY_OF_YEAR, deltaDays)
@@ -139,7 +139,7 @@ class MerchantAdminService {
     suspend fun setSubscriptionType(
         id: String,
         isPermanent: Boolean,
-        expiryDate: Timestamp?,
+        expiryDate: Long?,
         planName: String?
     ) {
         val updates = mutableMapOf<String, Any?>("isPermanent" to isPermanent)
@@ -148,8 +148,8 @@ class MerchantAdminService {
             updates["expiryDate"] = null
             updates["status"] = MerchantStatus.ACTIVE.name
         } else if (expiryDate != null) {
-            updates["expiryDate"] = expiryDate
-            val isActive = expiryDate.toDate().time > System.currentTimeMillis()
+            updates["expiryDate"] = expiryDate.toTimestamp()
+            val isActive = expiryDate > System.currentTimeMillis()
             updates["status"] =
                 if (isActive) MerchantStatus.ACTIVE.name else MerchantStatus.EXPIRED.name
         }
@@ -173,9 +173,9 @@ class MerchantAdminService {
         "activationCode" to activationCode,
         "status" to status.name,
         "isPermanent" to isPermanent,
-        "expiryDate" to expiryDate,
-        "createdAt" to (createdAt ?: Timestamp.now()),
-        "lastSeen" to lastSeen,
+        "expiryDate" to expiryDate?.toTimestamp(),
+        "createdAt" to (createdAt?.toTimestamp() ?: Timestamp.now()),
+        "lastSeen" to lastSeen?.toTimestamp(),
         "tier" to tier.name,
         "deviceId" to deviceId,
         "isSelfRegistered" to isSelfRegistered,
