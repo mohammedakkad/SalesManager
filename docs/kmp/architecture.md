@@ -15,7 +15,9 @@ this layout, belong to [ADR-0001](adr/0001-module-layout-and-plugins.md). Statem
 
 Since K1.2 there is also `:shared:core-model`: the KMP module exists with its source sets and two wiring tests, but holds no production code yet.
 
-**Target** (apart from that empty module, only `:salesmanager` and `:admin` exist, in their current form):
+Since K1.4 there is also `:desktopApp`, an empty window with no dependency on other modules yet.
+
+**Target** (apart from these two, only `:salesmanager` and `:admin` exist, in their current form):
 
 | Module | Type | Contents | First task |
 |---|---|---|---|

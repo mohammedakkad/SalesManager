@@ -18,3 +18,4 @@ dependencyResolutionManagement {
 rootProject.name = "SalesManager"
 include(":app", ":salesmanager", ":admin")
 include(":shared:core-model")
+include(":desktopApp")
