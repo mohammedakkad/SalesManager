@@ -8,6 +8,7 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 - `baseline.md` supersedes the figures in section 0 of the master prompt. Test floors: JVM unit tests 1,192; `qa/pdf-verifier` 10 (10 PASS on each of API 24/28/33/35/36 in run #88); instrumented 19 executed per compose job on API 24/28/33/35/36 (20 in XML incl. 1 skipped `MinifiedSmokeTest`), R8 smoke lane on API 24/36 not verified from artifacts.
 - Seller QA runs on every PR to `production` (no `paths:` or draft filter): it started on PR #54 as run #91.
 
+- K2.1/K2.2 batch of 2026-12-22 (code at `c13d873`): `scripts/qa-seller.sh` green locally. app 285, salesmanager 884, admin 16, plus 9 per target in `:shared:core-model` (7 tests moved there from app); 0 failures; combined JVM line coverage 90.38% (was 90.30%); gates passed. Note: code moved to `:shared:core-model` is no longer inside the coverage gate (app denominator 11,111 → 10,798 lines). Device tests not run locally.
 - Batch of 2026-12-22 (K0.4, K0.5, K1.1, K1.2, K1.3 spike; code at `908dff8`): `scripts/qa-seller.sh` green. Unit tests app 292, salesmanager 884, admin 16 (1,192, equal to the floor) plus 4 in `:shared:core-model`; 0 failures, 0 skipped; lint 0 errors (seller 22, admin 23 warnings); line coverage 90.30%; coverage gates passed. Device tests and R8 build not run locally.
 
 ## Tasks
@@ -45,10 +46,10 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
   - commit: _pending_ · evidence: _pending_
 
 ### K2 — Domain models to commonMain (smallest pieces first)
-- [ ] K2.1 Move plain enums and value types (`PaymentType`, `UnitType`, `WeightUnit`, `SyncStatus`, `StockLevel`, ...) one file per commit. Keep the old package names (no import churn) unless the ADR says otherwise.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K2.1 Move plain enums and value types (`PaymentType`, `UnitType`, `WeightUnit`, `SyncStatus`, `StockLevel`, ...) one file per commit. Keep the old package names (no import churn) unless the ADR says otherwise.  
+  - commit: one "refactor(kmp): K2.1 move <name>" per type, ending `fb1ea78` (see git log) · evidence: all plain enums of `domain/model` are in `:shared:core-model`; batch run below.
 - [ ] K2.2 Move data classes without platform types (`Customer`, `Transaction`, `Product`, `ProductUnit`, `InvoiceItem`, ...) in batches of at most 5 files. Move their pure unit tests to `commonTest`.  
-  - commit: _pending_ · evidence: _pending_
+  - commit: the three "refactor(kmp): K2.2 move ..." commits · evidence: 15 model files moved; `ReturnItemTest` moved to `jvmSharedTest` (it uses JUnit), 7 tests now run on Android and desktop. **Still open:** `Product`/`ProductUnit` wait for K2.4 (`AppNumberFormat`); `Merchant`/`ChatMessage` are K2.3; `ProductStockTest` stays in `:app` until then.
 - [ ] K2.3 `Merchant` and `ChatMessage`: replace Firebase `Timestamp` in the **domain** with epoch millis (or kotlinx-datetime `Instant`). Convert at the Firebase mapping layer only.  
   - commit: _pending_ · evidence: _pending_
 - [ ] K2.4 Move the pure parts of `AppNumberFormat` to commonMain (digit mapping, parse/normalise, isolates).  
