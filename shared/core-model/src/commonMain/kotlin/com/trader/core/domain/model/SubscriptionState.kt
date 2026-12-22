@@ -13,7 +13,7 @@ data class SubscriptionState(
     val gracePeriodRemainingDays: Int
         get() {
             if (!isInGracePeriod || gracePeriodEndsAt == 0L) return 0
-            val remaining = gracePeriodEndsAt - System.currentTimeMillis()
+            val remaining = gracePeriodEndsAt - currentTimeMillis()
             return (remaining / (1000L * 60 * 60 * 24)).toInt().coerceAtLeast(0)
         }
 }

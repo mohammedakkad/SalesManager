@@ -1,23 +1,22 @@
 package com.trader.core.domain.model
 
-import java.util.UUID
 
 // ── فاتورة الإرجاع ────────────────────────────────────────────────
 data class ReturnInvoice(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = randomUuidString(),
     val originalTransactionId: Long,
     val merchantId: String = "",
     val returnType: ReturnType = ReturnType.PARTIAL,
     val totalRefund: Double = 0.0,
     val note: String = "",
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
     // ✅ دمج: يستخدم SyncStatus العام للتوافق مع ReturnRepositoryImpl
     val syncStatus: SyncStatus = SyncStatus.PENDING
 )
 
 // ── صنف واحد ضمن فاتورة الإرجاع ─────────────────────────────────
 data class ReturnItem(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = randomUuidString(),
     val returnInvoiceId: String = "",
     val productId: String = "",
     val productName: String = "",
