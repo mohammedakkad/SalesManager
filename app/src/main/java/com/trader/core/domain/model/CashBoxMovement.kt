@@ -14,12 +14,6 @@ data class CashBoxMovement(
     val syncStatus: SyncStatus = SyncStatus.PENDING
 )
 
-enum class CashBoxMovementType {
-    TRANSACTION_EFFECT,
-    MANUAL_ADJUSTMENT,
-    INITIAL_BALANCE
-}
-
 enum class AdjustmentReason {
     CORRECTION,
     COUNT,
