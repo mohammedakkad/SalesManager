@@ -27,9 +27,9 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 
 ### K1 — Build foundation
 - [x] K1.1 Add Compose Multiplatform, KMP and Room KMP versions to the catalog (no usage yet). Build green.  
-  - commit: the commit titled "build(kmp): K1.1 add KMP and Compose Multiplatform versions to the catalog" (hash backfilled later) · evidence: catalog only, no module uses the entries; `:app:compileDebugKotlin` green; the same coordinates resolved, compiled and passed the AAR metadata check with compileSdk 36 in the K0.4 spike.
-- [ ] K1.2 Create an empty `:shared:core-model` KMP module (android + desktop targets, `jvmShared` hierarchy). CI compiles it.  
-  - commit: _pending_ · evidence: _pending_
+  - commit: `6bec439` · evidence: catalog only, no module uses the entries; `:app:compileDebugKotlin` green; the same coordinates resolved, compiled and passed the AAR metadata check with compileSdk 36 in the K0.4 spike.
+- [x] K1.2 Create an empty `:shared:core-model` KMP module (android + desktop targets, `jvmShared` hierarchy). CI compiles it.  
+  - commit: the commit titled "build(kmp): K1.2 add the empty :shared:core-model KMP module" (hash backfilled later) · evidence: `:shared:core-model:testAndroidHostTest` 2/2 and `:shared:core-model:desktopTest` 2/2 (same two wiring tests on both targets); `checkCommonMainPurity` rejected a file with `java.*`, `System.`, `String.format`, `Math.` and Firebase use, and accepted a clean one. CI compiles and tests the module through `scripts/qa-seller.sh` (Seller QA); CI run not verified yet. Adds 4 test executions (floor: Android 1,192 + shared 4).
 - [ ] K1.3 **Decision (stop and ask):** the desktop Firebase strategy. Evaluate with a spike:  
   - commit: _pending_ · evidence: _pending_
 - [ ] K1.4 Add a `desktopApp` module with `main()`, an empty window titled "مدير المبيعات", RTL, the app icon, and Arabic font resources. `./gradlew :desktopApp:run` works.  

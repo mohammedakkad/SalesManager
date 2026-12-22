@@ -1,0 +1,30 @@
+// Hard rule 4 of docs/kmp/KMP-MASTER-PROMPT.md: commonMain must not use Android, Java, Firebase or Gson types.
+// The Kotlin compiler accepts them when every target is a JVM target (ADR-0001), so this text check runs before compilation.
+// It also catches the usual java.lang types that need no import. It is not a full resolver: other java.lang types can still slip through.
+def purity = tasks.register('checkCommonMainPurity') {
+    group = 'verification'
+    description = 'Fails when commonMain uses Android, Java, Firebase or Gson types.'
+    def sources = fileTree('src/commonMain') { include '**/*.kt' }
+    def root = rootDir
+    def stamp = layout.buildDirectory.file('reports/commonMainPurity.txt')
+    inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(stamp)
+    doLast {
+        def forbidden = ~/(?<![\w.])(?:(?:java|javax|android|dalvik|com\.google\.firebase|com\.google\.gson)\.[A-Za-z]|(?:System|Math|Thread|Runtime|Class|Integer|String)\.[a-z]\w*\()/
+        def noise = ~/(?s)\/\*.*?\*\/|\/\/[^\n]*|"""(?:.*?)"""|"(?:\\.|[^"\\\n])*"/
+        def violations = []
+        sources.files.sort().each { file ->
+            // Blank out comments and string literals but keep line numbers and ${...} templates.
+            def code = file.getText('UTF-8').replaceAll(noise) { text ->
+                text.replaceAll(/\$\{[^}\n]*}|[^\n]/) { part -> text.startsWith('"') && part.length() > 1 ? part : ' ' * part.length() }
+            }
+            code.readLines().eachWithIndex { line, i ->
+                if (forbidden.matcher(line).find()) violations << "${root.toPath().relativize(file.toPath())}:${i + 1}: ${line.trim()}"
+            }
+        }
+        if (violations) throw new GradleException("commonMain must stay platform-free (move to jvmSharedMain or a platform source set):\n" + violations.join('\n'))
+        stamp.get().asFile.text = "ok: ${sources.files.size()} files\n"
+    }
+}
+tasks.matching { it.name.startsWith('compile') }.configureEach { dependsOn purity }
+tasks.matching { it.name == 'check' }.configureEach { dependsOn purity }

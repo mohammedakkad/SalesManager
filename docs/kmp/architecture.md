@@ -13,7 +13,9 @@ this layout, belong to [ADR-0001](adr/0001-module-layout-and-plugins.md). Statem
 | `:salesmanager` | Seller Android application | 132 |
 | `:admin` | Admin Android application | 29 |
 
-**Target** (none of these exist at this commit, except `:salesmanager` and `:admin` in their current form):
+Since K1.2 there is also `:shared:core-model`: the KMP module exists with its source sets and two wiring tests, but holds no production code yet.
+
+**Target** (apart from that empty module, only `:salesmanager` and `:admin` exist, in their current form):
 
 | Module | Type | Contents | First task |
 |---|---|---|---|
@@ -73,7 +75,8 @@ Here arrows show visibility: code in `commonMain` is visible to `jvmShared`, and
 | `androidMain` | Everything above, plus `android.*`, Firebase Android SDK | Desktop-only libraries |
 | `desktopMain` | Everything in `jvmShared`, plus desktop JVM APIs and libraries | `android.*`, Firebase Android SDK |
 
-The `commonMain` row is hard rule 4. The compiler does not enforce it when all targets are JVM targets (ADR-0001), so a Gradle check does (K1.2).
+The `commonMain` row is hard rule 4. The compiler does not enforce it when all targets are JVM targets (ADR-0001), so the Gradle task `checkCommonMainPurity`
+(`gradle/kmp-common-purity.gradle`) runs before every compilation of a shared module. It is a text check, so review still matters.
 
 Other rules:
 
