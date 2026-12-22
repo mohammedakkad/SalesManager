@@ -1,6 +1,6 @@
 package com.trader.core.data.repository
 
-import androidx.room.withTransaction
+import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.dao.LowStockAlertDao
 import com.trader.core.data.local.dao.ProductDao
 import com.trader.core.data.local.db.AppDatabase
@@ -19,7 +19,7 @@ class LowStockAlertRepositoryImpl(
     override suspend fun getNotificationCandidates(
         nowMillis: Long,
         cooldownMillis: Long
-    ): List<LowStockAlertCandidate> = database.withTransaction {
+    ): List<LowStockAlertCandidate> = database.inTransaction {
         val previousByUnit = alertDao.getAll().associateBy { it.unitId }
         val currentUnits = productDao.getAllWithUnitsOnce().flatMap { relation ->
             relation.units.map { unit ->
@@ -79,7 +79,7 @@ class LowStockAlertRepositoryImpl(
         candidates: List<LowStockAlertCandidate>,
         notifiedAt: Long
     ) {
-        database.withTransaction {
+        database.inTransaction {
             candidates.forEach {
                 alertDao.markNotified(it.unitId, it.status.name, notifiedAt)
             }
