@@ -19,7 +19,7 @@ data class InventorySession(
     val id: String = "",
     val merchantId: String = "",
     val status: InventoryStatus = InventoryStatus.IN_PROGRESS,
-    val startedAt: Long = System.currentTimeMillis(),
+    val startedAt: Long = currentTimeMillis(),
     val finishedAt: Long? = null,
     val totalAdjustments: Int = 0,
     val syncStatus: SyncStatus = SyncStatus.PENDING

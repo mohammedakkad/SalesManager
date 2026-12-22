@@ -1,13 +1,12 @@
 package com.trader.core.domain.model
 
-import java.util.UUID
 
 data class Employee(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = randomUuidString(),
     val merchantId: String = "",
     val name: String,
     val pinCode: String,
     val role: EmployeeRole = EmployeeRole.CASHIER,
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
     val syncStatus: SyncStatus = SyncStatus.PENDING
 )

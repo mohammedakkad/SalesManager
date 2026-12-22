@@ -13,6 +13,6 @@ data class StockMovement(
     val relatedTransactionId: Long? = null,
     val note: String = "",
     val merchantId: String = "",
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
     val syncStatus: SyncStatus = SyncStatus.PENDING
 )

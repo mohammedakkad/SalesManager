@@ -55,7 +55,8 @@ class InventoryRepositoryImpl(
     }
 
     override suspend fun updateSessionItem(item: InventorySessionItem) = database.withTransaction {
-        require(item.actualQuantity == null || (item.actualQuantity.isFinite() && item.actualQuantity >= 0)) {
+        val counted = item.actualQuantity
+        require(counted == null || (counted.isFinite() && counted >= 0)) {
             "Inventory count must be finite and nonnegative"
         }
         val session = ownedSession(item.sessionId)

@@ -9,7 +9,7 @@ data class CashBoxMovement(
     val balanceAfter: Double,
     val note: String = "",
     val relatedTransactionId: Long? = null,
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
     val merchantId: String = "",
     val syncStatus: SyncStatus = SyncStatus.PENDING
 )

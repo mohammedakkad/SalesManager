@@ -13,7 +13,7 @@ data class CashBox(
     val initialBalance: Double = 0.0,
     val initialBalanceSetAt: Long? = null,  // null = لم يُحدَّد الرصيد الابتدائي بعد
     val merchantId: String = "",
-    val updatedAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = currentTimeMillis(),
     val syncStatus: SyncStatus = SyncStatus.PENDING
 ) {
     val isInitialized: Boolean get() = initialBalanceSetAt != null
