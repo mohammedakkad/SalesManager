@@ -89,6 +89,8 @@ Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed
 ### K5 — Shared presentation
 - [ ] K5.1 Move to commonMain:  
   - commit: _pending_ · evidence: _pending_
+  - in progress: 12 view models are in `:shared:seller-ui` commonMain (Activation, MerchantWatcher, AddEditCustomer, CustomerDetails, Customers, Debts, EmployeeManagement, PaymentMethods, ProductDetail, InventorySession, Return, AddEditProduct), one commit each; the two activation test classes moved to `jvmSharedTest`, the other view-model tests still run in :salesmanager. Coverage of the module is reported by :salesmanager.
+  - remaining, by blocker: `org.json` (InvoiceItems); `SaleCommands` is bound to Room in :salesmanager (AddEditTransaction, TransactionDetails, Transactions); classes that live in :app (Home: analytics use case; InventoryList: NetworkMonitor; SyncStatus: SyncCoordinator); uses core-data directly (Chat, Sessions); `java.util.Calendar` (StockReports, Reports); Android Context, resources or BuildConfig (Boxes, Backup, Export, AppUpdate).
 - [ ] K5.2 Theme, colors, typography: move them to `:shared:seller-ui` and load the font with Compose resources. Keep `AppLocale`/RTL behaviour, and keep `LocalLayoutDirection` RTL on both targets.  
   - commit: _pending_ · evidence: _pending_
 - [ ] K5.3 Strings: move `strings.xml` entries used by moved screens to Compose Multiplatform resources. The 1,106 hard-coded literals stay as they are (out of scope), unless a moved file needs them.  
