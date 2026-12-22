@@ -157,7 +157,7 @@ Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed
 
 ## Post-migration backlog
 
-- Existing behaviour, found in K4.3: `deactivate()` keeps the local database, and customers and payment methods have no merchant column, so after switching accounts on one device the earlier merchant's rows stay visible and an edit sends them to the new account. Fixing it changes the Room schema (hard rule 7: ask first).
+- Existing behaviour, found in K4.3: `deactivate()` keeps the local database, and `customers`, `transactions` and `payment_methods` (and their child rows) have no merchant column, so after switching accounts on one device the earlier merchant's customers, sales and debts stay visible and an edit sends them to the new account. Approach awaiting the owner's decision (hard rule 7).
 
 - `MerchantIsolationTest.inventorySessionsStartUnderTheNewMerchant` is timing dependent (no wait for the view model's write). Make it await the second row. (do not touch during KMP)
 
