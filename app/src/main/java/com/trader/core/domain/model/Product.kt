@@ -80,7 +80,3 @@ data class ProductWithUnits(
     val needsStockAttention: Boolean get() =
         units.any { it.stockLevel == StockLevel.LOW || it.stockLevel == StockLevel.OUT }
 }
-
-enum class SyncStatus {
-    PENDING, SYNCED, FAILED, CONFLICT
-}
