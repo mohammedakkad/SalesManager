@@ -60,10 +60,6 @@ data class ProductUnit(
     }
 }
 
-enum class StockLevel {
-    AVAILABLE, LOW, OUT
-}
-
 val ProductUnit.stockLevel: StockLevel
     get() = when {
         quantityInStock <= 0 -> StockLevel.OUT
