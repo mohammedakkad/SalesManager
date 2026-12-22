@@ -81,12 +81,6 @@ data class ProductWithUnits(
         units.any { it.stockLevel == StockLevel.LOW || it.stockLevel == StockLevel.OUT }
 }
 
-/** وحدات الوزن — الكميات تُخزّن دائماً بالكيلو ثم تُحوَّل للعرض */
-enum class WeightUnit(val label: String, val kgFactor: Double) {
-    KG ("كيلو", 1.0),
-    OZ ("أوقية", 0.250),
-    GRAM("غرام", 0.001) // 1 غرام = 0.001 كيلو
-}
 enum class SyncStatus {
     PENDING, SYNCED, FAILED, CONFLICT
 }
