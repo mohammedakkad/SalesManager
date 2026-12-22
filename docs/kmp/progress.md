@@ -37,9 +37,9 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 - [x] K1.4 Add a `desktopApp` module with `main()`, an empty window titled "مدير المبيعات", RTL, the app icon, and Arabic font resources. `./gradlew :desktopApp:run` works.  
   - commit: `40fc2ad` · evidence: `:desktopApp:test` 2/2 (resources packaged; title drawn on the right half); `:desktopApp:run` showed the window under Xvfb on Linux with IBM Plex Sans Arabic. Fonts are copied from `salesmanager/res/font` at build time, not duplicated. Window title bar and taskbar icon not visible without a window manager: not verified.
 - [x] K1.5 CI: add a `windows-latest` job that compiles desktop and runs desktop tests (no packaging yet). Linux jobs unchanged.  
-  - commit: the commit titled "ci(desktop): K1.5 build and test the desktop target on Windows" (hash backfilled later) · evidence: job `desktop (Windows)` added to `seller-qa.yml`; Linux jobs unchanged. CI result: pending.
-- [ ] K1.6 Docs: `docs/kmp/developer-setup.md` (JDK, running desktop and Android, IDE plugin).  
-  - commit: _pending_ · evidence: _pending_
+  - commit: `c1c0d18` · evidence: job `desktop (Windows)` added to `seller-qa.yml`; Linux jobs unchanged. CI result: pending.
+- [x] K1.6 Docs: `docs/kmp/developer-setup.md` (JDK, running desktop and Android, IDE plugin).  
+  - commit: the commit titled "docs(kmp): K1.6 developer setup" (hash backfilled later) · evidence: `developer-setup.md`; desktop, shared and Android commands were run on Linux. Windows commands and the IDE plugin not verified.
 
 - [ ] K1.7 **Proposed, needs owner approval:** make `:admin` debug buildable (today `:admin:assembleDebug` fails in `processDebugGoogleServices`: no client for `com.trader.admin.debug`). Options: Context: `:salesmanager` also has `debug { applicationIdSuffix = ".debug" }` (`salesmanager/build.gradle.kts:41`, plus `.test` for staging at line 45) and it builds, because `salesmanager/google-services.json` already has clients for `com.trader.salesmanager.debug` and `.test`; `admin/google-services.json` has none for `.debug`. Options: (a) add a `com.trader.admin.debug` Android app to the Firebase project and update `admin/google-services.json` (owner action, touches Firebase config); (b) drop `applicationIdSuffix = ".debug"` in `admin/build.gradle.kts:32` (changes the debug applicationId, so it no longer installs beside release). Not started.  
   - commit: _pending_ · evidence: _pending_
