@@ -2,12 +2,6 @@ package com.trader.core.domain.model
 
 import java.util.UUID
 
-// ── نوع الإرجاع ───────────────────────────────────────────────────
-enum class ReturnType {
-    FULL,
-    PARTIAL
-}
-
 // ── حالة مزامنة الإرجاع — مستقلة عن SyncStatus العام ────────────
 enum class ReturnSyncStatus {
     PENDING,
