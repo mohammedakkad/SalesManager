@@ -27,6 +27,7 @@ android {
 dependencies {
     api(project(":shared:core-model"))
     api(project(":shared:core-domain"))
+    api(project(":shared:core-data"))
     testImplementation(libs.test.junit)
     testImplementation(libs.test.mockk)
     testImplementation(libs.test.coroutines)

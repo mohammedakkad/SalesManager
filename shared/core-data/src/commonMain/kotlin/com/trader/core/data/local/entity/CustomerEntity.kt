@@ -1,5 +1,6 @@
 package com.trader.core.data.local.entity
 
+import com.trader.core.domain.model.currentTimeMillis
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.trader.core.domain.model.Customer
@@ -10,7 +11,7 @@ data class CustomerEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val phone: String = "",
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
     // ✅ عمود جديد — default "SYNCED" حتى لا تُعامَل السجلات القديمة كـ PENDING
     val syncStatus: String = "SYNCED"
 ) {

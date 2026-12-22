@@ -1,5 +1,6 @@
 package com.trader.core.data.local.entity
 
+import com.trader.core.domain.model.currentTimeMillis
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -13,6 +14,6 @@ data class PendingMessageEntity(
     val merchantId: String,
     val text: String,
     val senderName: String,
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
     val isFailed: Boolean = false
 )

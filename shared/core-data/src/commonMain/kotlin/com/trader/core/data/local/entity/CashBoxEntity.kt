@@ -1,5 +1,6 @@
 package com.trader.core.data.local.entity
 
+import com.trader.core.domain.model.currentTimeMillis
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -24,7 +25,7 @@ data class CashBoxEntity(
     val initialBalance: Double = 0.0,
     val initialBalanceSetAt: Long? = null,
     val merchantId: String = "",
-    val updatedAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = currentTimeMillis(),
     val syncStatus: String = SyncStatus.PENDING.name
 ) {
     fun toDomain() = CashBox(
