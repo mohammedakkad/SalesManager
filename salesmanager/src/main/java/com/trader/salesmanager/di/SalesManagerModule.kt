@@ -175,6 +175,7 @@ val salesManagerModule = module {
 
     single { val activation = get<ActivationRepository>()
         com.trader.salesmanager.sales.SaleCommands(get(), authorizedMerchant = { activation.getMerchantCode() }) }
+    single<com.trader.core.domain.repository.SaleActions> { get<com.trader.salesmanager.sales.SaleCommands>() }
     single<com.trader.salesmanager.sales.outbox.OutboxTransport> { com.trader.salesmanager.sales.outbox.FirebaseOutboxTransport() }
     single { val activation = get<ActivationRepository>()
         com.trader.salesmanager.sales.outbox.OutboxDispatcher(get(), get(), activation.observeMerchantCode(), { activation.getMerchantCode() }) }

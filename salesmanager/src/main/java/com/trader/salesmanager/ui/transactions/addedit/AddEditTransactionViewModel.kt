@@ -56,7 +56,7 @@ class AddEditTransactionViewModel(
     private val stockRepo: StockRepository,
     private val invoiceRepo: InvoiceItemRepository,
     private val activationRepo: com.trader.core.domain.repository.ActivationRepository,
-    private val saleCommands: com.trader.salesmanager.sales.SaleCommands,
+    private val saleCommands: com.trader.core.domain.repository.SaleActions,
     private val savedState: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
 

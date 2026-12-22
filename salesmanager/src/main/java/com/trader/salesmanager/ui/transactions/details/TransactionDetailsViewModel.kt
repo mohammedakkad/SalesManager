@@ -37,7 +37,7 @@ class TransactionDetailsViewModel(
     private val stockRepo: StockRepository,
     private val returnRepo: ReturnRepository,
     private val customerRepo: CustomerRepository,
-    private val saleCommands: com.trader.salesmanager.sales.SaleCommands,
+    private val saleCommands: com.trader.core.domain.repository.SaleActions,
     private val activationRepo: com.trader.core.domain.repository.ActivationRepository
 ) : ViewModel() {
 
@@ -126,7 +126,7 @@ class TransactionDetailsViewModel(
     fun delete() {
         val t = _state.value.transaction ?: return
         viewModelScope.launch {
-            saleCommands.delete(java.util.UUID.randomUUID().toString(), activationRepo.getMerchantCode(), t)
+            saleCommands.delete(com.trader.core.domain.model.randomUuidString(), activationRepo.getMerchantCode(), t)
             _state.update {
                 it.copy(isDeleted = true)
             }

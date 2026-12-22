@@ -11,8 +11,8 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /** Seller aggregate writer. All collaborators here are local DAOs; no remote repository is used. */
-class SaleCommands internal constructor(private val db: AppDatabase, private val authorizedMerchant: (suspend () -> String)? = null, private val beforeCommit: suspend () -> Unit = {}) {
-    suspend fun create(operationId: String, merchantId: String, sale: Transaction, items: List<InvoiceItem>): Long {
+class SaleCommands internal constructor(private val db: AppDatabase, private val authorizedMerchant: (suspend () -> String)? = null, private val beforeCommit: suspend () -> Unit = {}) : com.trader.core.domain.repository.SaleActions {
+    override suspend fun create(operationId: String, merchantId: String, sale: Transaction, items: List<InvoiceItem>): Long {
         require(sale.id == 0L)
         val hash = hash(listOf(sale, items))
         return mutation(operationId, merchantId, "CREATE", hash, 0, items, sale.paymentMethodId) {
@@ -29,7 +29,7 @@ class SaleCommands internal constructor(private val db: AppDatabase, private val
     }
 
     /** sale.amount is the gross invoice value; recorded refunds remain deducted. Null lines preserve the invoice. */
-    suspend fun edit(operationId: String, merchantId: String, expected: Transaction, sale: Transaction, items: List<InvoiceItem>?): Long {
+    override suspend fun edit(operationId: String, merchantId: String, expected: Transaction, sale: Transaction, items: List<InvoiceItem>?): Long {
         val hash = hash(listOf(expected, sale, items))
         return mutation(operationId, merchantId, "EDIT", hash, expected.id, items.orEmpty(), sale.paymentMethodId) {
             editLocal(merchantId, expected, sale, items)
@@ -83,7 +83,7 @@ class SaleCommands internal constructor(private val db: AppDatabase, private val
     internal suspend fun recordReturn(operationId: String, merchantId: String, aggregateId: Long, request: Any, body: suspend () -> Unit): Long =
         mutation(operationId, merchantId, "RETURN", hash(request), aggregateId, emptyList(), null) { body(); aggregateId }
 
-    suspend fun delete(operationId: String, merchantId: String, expected: Transaction): Long {
+    override suspend fun delete(operationId: String, merchantId: String, expected: Transaction): Long {
         require(expected.id > 0)
         return mutation(operationId, merchantId, "DELETE", hash(expected), expected.id, emptyList(), expected.paymentMethodId) {
             deleteLocal(merchantId, expected)
