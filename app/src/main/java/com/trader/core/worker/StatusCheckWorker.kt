@@ -7,10 +7,11 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.work.*
 import com.trader.core.data.local.appDataStore
+import com.trader.core.data.repository.ActivationState
+import com.trader.core.data.repository.blockedAccountNotice
 import com.trader.core.data.remote.FirebaseSyncService
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
@@ -37,17 +38,8 @@ class StatusCheckWorker(
 
         when (status) {
             "DISABLED", "EXPIRED", "DELETED" -> {
-                // Clear local activation
-                var invalidated = false
-                dataStore.edit { prefs ->
-                    // A network result belongs to the activation snapshot that requested it.
-                    // Compare inside the atomic edit so a different merchant is preserved.
-                    if (prefs[activatedKey] == true && prefs[codeKey] == code) {
-                        prefs[activatedKey] = false
-                        prefs[codeKey] = ""
-                        invalidated = true
-                    }
-                }
+                // A network result belongs to the activation snapshot that requested it.
+                val invalidated = ActivationState(dataStore).signOutIfCurrent(code)
                 if (invalidated) showBlockedNotification(ctx, status)
             }
         }
@@ -63,18 +55,7 @@ class StatusCheckWorker(
                 NotificationChannel(channelId, "حالة الحساب", NotificationManager.IMPORTANCE_HIGH)
             )
         }
-        val title = when (reason) {
-            "DISABLED" -> "⚠️ تم تعطيل حسابك"
-            "EXPIRED"  -> "⚠️ انتهت مدة اشتراكك"
-            "DELETED"  -> "⚠️ تم حذف حسابك"
-            else       -> "⚠️ مشكلة في الحساب"
-        }
-        val body = when (reason) {
-            "DISABLED" -> "تواصل مع الإدارة لإعادة التفعيل"
-            "EXPIRED"  -> "تواصل مع الإدارة لتجديد الاشتراك"
-            "DELETED"  -> "تواصل مع الإدارة للحصول على كود جديد"
-            else       -> "تواصل مع الإدارة"
-        }
+        val (title, body) = blockedAccountNotice(reason) ?: ("⚠️ مشكلة في الحساب" to "تواصل مع الإدارة")
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(title)
