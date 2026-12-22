@@ -9,7 +9,7 @@ def sharedModules = project.path == ':app' ? ['core-model', 'core-domain', 'core
 sharedModules.each { evaluationDependsOn(":shared:$it") }
 def sharedClasses = sharedModules.collect { rootProject.file("shared/$it/build/classes/kotlin/android/main") }
 def sharedSources = sharedModules.collectMany { m -> ['commonMain', 'jvmSharedMain', 'androidMain'].collect { rootProject.file("shared/$m/src/$it/kotlin") } }
-def sharedData = sharedModules ? rootProject.fileTree('shared') { include '*/build/jacoco/testAndroidHostTest.exec' } : files()
+def sharedData = sharedModules ? rootProject.fileTree('shared') { sharedModules.each { include "$it/build/jacoco/testAndroidHostTest.exec" } } : files()
 def sharedTasks = sharedModules.collectMany { [":shared:$it:compileAndroidMain", ":shared:$it:testAndroidHostTest"] }
 
 jacoco { toolVersion = '0.8.12' }
