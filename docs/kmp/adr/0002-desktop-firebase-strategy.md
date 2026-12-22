@@ -146,6 +146,10 @@ Conditions to attach to an approval:
    the SYNCED mark set only after the server confirms, and pending rows retried. This changes shared code, so it is its own task with tests.
 3. A Windows run of the spike checks (including the killed-while-offline test) passes before K4.3 starts.
 
+**Condition 3 met (2026-12-22):** the checks are now contract tests of the app's own classes
+(`:shared:core-remote:firebaseContractTest`, 7 tests) and passed on Linux and in the Windows CI job `Firebase contract (Windows)`
+(commit `3108c8e`), against the emulators with test rules. Not covered: a physical shop PC, a real project, App Check, a proxy.
+
 ## Risks
 
 | Risk | Mitigation |
