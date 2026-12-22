@@ -2,8 +2,6 @@ package com.trader.core.domain.model
 
 import com.google.firebase.Timestamp
 
-enum class MerchantStatus { ACTIVE, EXPIRED, DISABLED }
-
 data class Merchant(
     val id: String = "",
     val name: String = "",
