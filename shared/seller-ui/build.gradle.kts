@@ -39,6 +39,9 @@ kotlin {
             api(libs.coroutines.core)
             implementation(libs.cmp.runtime)
         }
+        named("jvmSharedMain") {
+            dependencies { implementation(libs.gson) } // the invoice draft passed between screens
+        }
         named("jvmSharedTest") {
             dependencies {
                 implementation(libs.test.junit)

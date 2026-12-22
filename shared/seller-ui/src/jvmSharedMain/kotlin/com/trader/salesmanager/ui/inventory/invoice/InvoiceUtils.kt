@@ -1,7 +1,6 @@
 package com.trader.salesmanager.ui.inventory.invoice
 
 import com.trader.core.util.format.AppNumberFormat
-import java.util.Locale
 
 // ══════════════════════════════════════════════════════════════════
 // أرقام — جميع التحويلات تمر هنا حتى لا يُفسد Locale الجهاز الأرقام

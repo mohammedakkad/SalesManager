@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
+import com.trader.core.domain.model.randomUuidString
 
 // ═══════════════════════════════════════════════════════════════════
 // InvoiceLineItem
@@ -29,7 +29,7 @@ import java.util.UUID
 // ═══════════════════════════════════════════════════════════════════
 
 data class InvoiceLineItem(
-    val tempId: String = UUID.randomUUID().toString(),
+    val tempId: String = randomUuidString(),
     val product: ProductWithUnits,
     val selectedUnit: ProductUnit,
     val displayQty: Double = 1.0,
@@ -215,7 +215,7 @@ class InvoiceItemsViewModel(
     _lines.value.map {
         line ->
         InvoiceItem(
-            id = UUID.randomUUID().toString(),
+            id = randomUuidString(),
             transactionId = transactionId,
             productId = line.product.product.id,
             productName = line.product.product.name,
@@ -238,17 +238,9 @@ class InvoiceItemsViewModel(
     fun loadExistingLines(json: String) {
         viewModelScope.launch {
             try {
-                val arr = org.json.JSONArray(json)
                 val rebuilt = mutableListOf<InvoiceLineItem>()
-                for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    val productId = obj.getString("productId")
-                    val unitId = obj.getString("unitId")
-                    val price = obj.getDouble("price")
-                    val displayQty = obj.getDouble("displayQty")
-                    val weightUnit = runCatching {
-                        SaleWeightUnit.valueOf(obj.optString("displayWeightUnit", "KG"))
-                    }.getOrDefault(SaleWeightUnit.KG)
+                for (draft in parseInvoiceDraft(json)) {
+                    val (productId, unitId, price, displayQty, weightUnit) = draft
                     val productWithUnits = productRepo.getProductById(productId) ?: continue
                     val unit = productWithUnits.units.firstOrNull {
                         it.id == unitId
