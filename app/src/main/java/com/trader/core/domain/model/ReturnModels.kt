@@ -2,12 +2,6 @@ package com.trader.core.domain.model
 
 import java.util.UUID
 
-// ── حالة مزامنة الإرجاع — مستقلة عن SyncStatus العام ────────────
-enum class ReturnSyncStatus {
-    PENDING,
-    SYNCED
-}
-
 // ── فاتورة الإرجاع ────────────────────────────────────────────────
 data class ReturnInvoice(
     val id: String = UUID.randomUUID().toString(),
