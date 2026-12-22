@@ -2,6 +2,9 @@
 // Code that moved from :app to :shared:* (KMP migration) stays in :app's reports, with the execution data of
 // the shared modules' own Android host tests. Only :app adds it, so no class is counted twice.
 def sharedModules = project.path == ':app' ? ['core-model', 'core-domain', 'core-data'] : []
+// Configure them now: with --configure-on-demand, configuring them later (while task dependencies are
+// resolved) fails with "ClassLoaderScope must be locked".
+sharedModules.each { evaluationDependsOn(":shared:$it") }
 def sharedClasses = sharedModules.collect { rootProject.file("shared/$it/build/classes/kotlin/android/main") }
 def sharedSources = sharedModules.collectMany { m -> ['commonMain', 'jvmSharedMain', 'androidMain'].collect { rootProject.file("shared/$m/src/$it/kotlin") } }
 def sharedData = sharedModules ? rootProject.fileTree('shared') { include '*/build/jacoco/testAndroidHostTest.exec' } : files()
