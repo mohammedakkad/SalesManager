@@ -2,13 +2,6 @@ package com.trader.core.domain.model
 
 import java.util.UUID
 
-// ── حالة الإرجاع على مستوى العملية ──────────────────────────────
-enum class TransactionReturnStatus {
-    NONE,
-    PARTIALLY_RETURNED,
-    FULLY_RETURNED
-}
-
 // ── نوع الإرجاع ───────────────────────────────────────────────────
 enum class ReturnType {
     FULL,
