@@ -34,9 +34,6 @@ kotlin {
     // firebase-java-sdk, which offers the same com.google.firebase.* classes.
     sourceSets {
         commonTest.dependencies { implementation(libs.test.kotlin) }
-        named("desktopTest") {
-            dependencies { implementation(libs.coroutines.swing) } // the SDK needs a Main dispatcher
-        }
         commonMain.dependencies {
             api(project(":shared:core-domain"))
             api(project(":shared:core-data"))
@@ -55,12 +52,17 @@ kotlin {
         named("desktopMain") {
             dependencies {
                 api(libs.firebase.java.sdk)
+                // The real classes, in place of the stubs removed from firebase-java-sdk (gradle/desktop-firebase-classpath.gradle).
+                implementation(libs.androidx.savedstate)
+                implementation(libs.coroutines.swing) // the SDK needs a Main dispatcher
                 // Only the Task.await() bridge: the Task classes themselves come from firebase-java-sdk.
                 implementation(libs.coroutines.play.get().toString()) { isTransitive = false }
             }
         }
     }
 }
+
+apply(from = rootProject.file("gradle/desktop-firebase-classpath.gradle"))
 
 jacoco { toolVersion = "0.8.12" }
 tasks.withType<Test>().configureEach {

@@ -1,0 +1,51 @@
+// firebase-java-sdk carries reduced copies of four androidx.savedstate classes. They shadow the real ones that
+// Compose Desktop needs, and the window then fails with NoSuchFieldError. They are removed from the jar on every
+// desktop runtime class path, so the app and the contract tests run with the same classes.
+import org.gradle.api.artifacts.transform.TransformParameters
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+abstract class RemoveSavedStateStubs implements TransformAction<TransformParameters.None> {
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    @InputArtifact
+    abstract Provider<FileSystemLocation> getInput()
+
+    @Override
+    void transform(TransformOutputs outputs) {
+        File jar = input.get().asFile
+        if (!jar.name.startsWith('firebase-java-sdk-')) {
+            outputs.file(jar)
+            return
+        }
+        new ZipFile(jar).withCloseable { source ->
+            outputs.file(jar.name.replace('.jar', '-no-savedstate.jar')).withOutputStream { stream ->
+                new ZipOutputStream(stream).withCloseable { target ->
+                    source.entries().each { entry ->
+                        if (!entry.name.startsWith('androidx/savedstate/')) {
+                            target.putNextEntry(new ZipEntry(entry.name))
+                            if (!entry.directory) source.getInputStream(entry).withCloseable { target << it }
+                            target.closeEntry()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+def savedStateStubsRemoved = Attribute.of('com.trader.savedStateStubsRemoved', Boolean)
+def artifactType = Attribute.of('artifactType', String)
+dependencies {
+    attributesSchema { attribute(savedStateStubsRemoved) }
+    artifactTypes.maybeCreate('jar').attributes.attribute(savedStateStubsRemoved, false)
+    registerTransform(RemoveSavedStateStubs) {
+        from.attribute(savedStateStubsRemoved, false).attribute(artifactType, 'jar')
+        to.attribute(savedStateStubsRemoved, true).attribute(artifactType, 'jar')
+    }
+}
+configurations.configureEach {
+    if (name in ['runtimeClasspath', 'testRuntimeClasspath', 'desktopRuntimeClasspath', 'desktopTestRuntimeClasspath']) {
+        attributes.attribute(savedStateStubsRemoved, true)
+    }
+}

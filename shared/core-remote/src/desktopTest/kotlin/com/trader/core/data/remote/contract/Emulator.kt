@@ -1,12 +1,7 @@
 package com.trader.core.data.remote.contract
 
-import android.app.Application
-import com.google.firebase.Firebase
-import com.google.firebase.FirebaseOptions
-import com.google.firebase.FirebasePlatform
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.initialize
+import com.trader.core.data.remote.DesktopFirebase
+import com.trader.core.data.remote.DesktopFirebaseConfig
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -15,7 +10,6 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.util.Properties
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -106,32 +100,13 @@ object Emulator {
         documentPatch("merchants/CODE-B/products/p9", """{"name":{"stringValue":"secret"}}""")
     }
 
-    private var started = false
-
     /** Starts the SDK once per JVM, through the relays, keeping everything it persists under [directory]. */
     fun startSdk(directory: File) {
-        if (started) return
-        started = true
         rtdbRelay.restore(); firestoreRelay.restore()
-        directory.mkdirs()
-        val preferences = File(directory, "platform.properties")
-        val values = Properties().apply { if (preferences.exists()) preferences.inputStream().use(::load) }
-        fun save() = preferences.outputStream().use { values.store(it, null) }
-        FirebasePlatform.initializeFirebasePlatform(object : FirebasePlatform() {
-            override fun store(key: String, value: String) = synchronized(values) { values.setProperty(key, value); save() }
-            override fun retrieve(key: String): String? = values.getProperty(key)
-            override fun clear(key: String) = synchronized(values) { values.remove(key); save() }
-            override fun log(msg: String) = Unit
-            override fun getDatabasePath(name: String) = File(directory, name)
-            override fun getFilesDir() = File(directory, "files")
-        })
-        Firebase.initialize(
-            Application(),
-            FirebaseOptions.Builder().setProjectId(PROJECT).setApplicationId("1:1:android:1").setApiKey("fake-key")
-                // The address must be in the URL: a later getInstance() ignores useEmulator (ADR-0002, finding 5).
-                .setDatabaseUrl("http://127.0.0.1:$RTDB_RELAY?ns=$NAMESPACE").build(),
+        // The address must be in the URL: a later getInstance() ignores useEmulator (ADR-0002, finding 5).
+        DesktopFirebase.start(
+            DesktopFirebaseConfig(PROJECT, "1:1:android:1", "fake-key", "http://127.0.0.1:$RTDB_RELAY?ns=$NAMESPACE"),
+            directory, firestoreEmulator = "127.0.0.1" to FIRESTORE_RELAY,
         )
-        FirebaseDatabase.getInstance().setPersistenceEnabled(true)
-        FirebaseFirestore.getInstance().useEmulator("127.0.0.1", FIRESTORE_RELAY)
     }
 }

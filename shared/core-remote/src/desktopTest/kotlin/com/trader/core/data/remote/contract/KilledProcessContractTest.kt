@@ -25,6 +25,8 @@ import kotlinx.coroutines.withTimeout
 class KilledProcessContractTest {
     @Test fun writesQueuedOfflineSurviveAKilledProcess() {
         Emulator.reset()
+        // The child processes open the relays on the same ports, so this JVM must let go of them.
+        Emulator.rtdbRelay.cut(); Emulator.firestoreRelay.cut()
         val directory = createTempDirectory("firebase-killed").toFile()
         runApp("write-offline-and-die", directory)
         assertEquals("null", Emulator.rtdb("merchants/CODE-A/customers/70"), "The write reached the server before the kill")
