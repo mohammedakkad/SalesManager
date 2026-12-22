@@ -92,12 +92,12 @@ class CustomerRepositoryImpl(
         dao.deleteCustomer(CustomerEntity.fromDomain(c))
         // The merchant is read now: by the time the write is sent another account may be active.
         val merchantId = code()
-        syncScope.launch { bestEffort { delete(journal.begin(merchantId, KIND, c.id, null)) } }
+        syncScope.launch { bestEffort { tracked(journal.begin(merchantId, KIND, c.id, null)) { delete(it) } } }
     }
 
     private suspend fun push(c: Customer) {
         val merchantId = code()
-        syncScope.launch { bestEffort { send(journal.begin(merchantId, KIND, c.id, fingerprint(c)), c) } }
+        syncScope.launch { bestEffort { tracked(journal.begin(merchantId, KIND, c.id, fingerprint(c))) { send(it, c) } } }
     }
 
     /** The row counts as synced only when the server confirmed its latest content. */
@@ -113,7 +113,7 @@ class CustomerRepositoryImpl(
 
     /** Writes this merchant made that never got a confirmation, for example because the app was closed offline. */
     private suspend fun resendUnconfirmed(merchantId: String) = bestEffort {
-        journal.pending(merchantId, KIND).forEach { entry ->
+        journal.unsent(merchantId, KIND).forEach { entry ->
             val row = dao.getCustomerById(entry.id)?.toDomain()
             bestEffort {
                 when {
@@ -126,6 +126,10 @@ class CustomerRepositoryImpl(
     }
 
     private fun fingerprint(c: Customer) = RemoteWriteJournal.fingerprint(c.name, c.phone, c.createdAt)
+
+    private suspend fun tracked(entry: RemoteWriteJournal.Entry, send: suspend (RemoteWriteJournal.Entry) -> Unit) {
+        try { send(entry) } finally { journal.release(entry) }
+    }
 
     private suspend fun bestEffort(block: suspend () -> Unit) {
         try { block() }

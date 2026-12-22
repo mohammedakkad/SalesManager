@@ -64,7 +64,7 @@ class PaymentMethodRepositoryImpl(
         cashBoxDao.deleteById(boxId)
         // The merchant is read now: by the time the write is sent another account may be active.
         val merchantId = code()
-        syncScope.launch { bestEffort { delete(journal.begin(merchantId, KIND, m.id, null)) } }
+        syncScope.launch { bestEffort { tracked(journal.begin(merchantId, KIND, m.id, null)) { delete(it) } } }
         syncScope.launch {
             bestEffort {
                 sync.deleteCashBoxMovements(merchantId, boxId)
@@ -75,7 +75,7 @@ class PaymentMethodRepositoryImpl(
 
     private suspend fun push(m: PaymentMethod) {
         val merchantId = code()
-        syncScope.launch { bestEffort { send(journal.begin(merchantId, KIND, m.id, fingerprint(m)), m) } }
+        syncScope.launch { bestEffort { tracked(journal.begin(merchantId, KIND, m.id, fingerprint(m))) { send(it, m) } } }
     }
 
     private suspend fun send(entry: RemoteWriteJournal.Entry, m: PaymentMethod) {
@@ -90,7 +90,7 @@ class PaymentMethodRepositoryImpl(
 
     /** Writes this merchant made that never got a confirmation, for example because the app was closed offline. */
     private suspend fun resendUnconfirmed(merchantId: String) = bestEffort {
-        journal.pending(merchantId, KIND).forEach { entry ->
+        journal.unsent(merchantId, KIND).forEach { entry ->
             val row = dao.getPaymentMethodById(entry.id)?.toDomain()
             bestEffort {
                 when {
@@ -103,6 +103,10 @@ class PaymentMethodRepositoryImpl(
     }
 
     private fun fingerprint(m: PaymentMethod) = RemoteWriteJournal.fingerprint(m.name, m.type.name)
+
+    private suspend fun tracked(entry: RemoteWriteJournal.Entry, send: suspend (RemoteWriteJournal.Entry) -> Unit) {
+        try { send(entry) } finally { journal.release(entry) }
+    }
 
     private suspend fun bestEffort(block: suspend () -> Unit) {
         try { block() }

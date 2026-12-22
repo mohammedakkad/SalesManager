@@ -156,9 +156,13 @@ val salesManagerModule = module {
     single {
         com.trader.core.data.repository.RemoteWriteJournal(get())
     }
+    single<com.trader.core.domain.repository.MerchantDataGate> {
+        com.trader.core.data.local.db.MerchantDatabaseSelector(androidContext())
+    }
     single<ActivationRepository> {
         ActivationRepositoryImpl(
-            androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get()
+            androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get(),
+            dataGate = get()
         )
     }
 
@@ -282,7 +286,7 @@ val salesManagerModule = module {
 
     // ── ViewModels ───────────────────────────────────────────────
     viewModel {
-        ActivationViewModel(get())
+        ActivationViewModel(get(), get())
     }
     viewModel {
         ExportViewModel()

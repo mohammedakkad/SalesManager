@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.trader.core.domain.model.randomUuidString
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 
 /**
  * Remembers remote writes the server has not confirmed, so they can be sent again after a restart without relying
@@ -18,12 +20,16 @@ import kotlinx.coroutines.flow.first
  */
 class RemoteWriteJournal(private val store: DataStore<Preferences>?) {
 
+    /** Tokens being sent right now; in memory only, so after a restart nothing counts as in flight. */
+    private val sending = MutableStateFlow(emptySet<String>())
+
     /** [fingerprint] identifies the content written; null for a delete. */
     data class Entry(val merchantId: String, val kind: String, val id: Long, val token: String, val fingerprint: String?)
 
     /** Records a write before it is sent. A later write of the same row replaces the entry. */
     suspend fun begin(merchantId: String, kind: String, id: Long, fingerprint: String?): Entry {
         val entry = Entry(merchantId, kind, id, randomUuidString(), fingerprint)
+        sending.update { it + entry.token }
         store?.edit { it[key(entry)] = "${entry.token}|${entry.fingerprint.orEmpty()}" }
         return entry
     }
@@ -38,6 +44,13 @@ class RemoteWriteJournal(private val store: DataStore<Preferences>?) {
         }
         return latest
     }
+
+    /** The attempt to send [entry] ended, confirmed or not. */
+    fun release(entry: Entry) = sending.update { it - entry.token }
+
+    /** The entries to send again: unconfirmed and not already being sent. */
+    suspend fun unsent(merchantId: String, kind: String): List<Entry> =
+        pending(merchantId, kind).filterNot { it.token in sending.value }
 
     suspend fun pending(merchantId: String, kind: String): List<Entry> {
         val prefix = "$PREFIX$merchantId|$kind|"

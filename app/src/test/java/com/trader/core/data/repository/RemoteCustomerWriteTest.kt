@@ -87,7 +87,7 @@ class RemoteCustomerWriteTest {
         val first = Run("A", offline)
         val id = first.repository.insertCustomer(Customer(name = "Ali"))
         eventually { first.pushed.isNotEmpty() }
-        first.scope.cancel() // the app is closed before the server answered
+        first.scope.coroutineContext.job.cancelAndJoin() // the app is closed before the server answered
 
         val second = Run("A", confirmed)
         eventually { status(id) == SyncStatus.SYNCED.name }
@@ -98,7 +98,7 @@ class RemoteCustomerWriteTest {
         val first = Run("A", offline)
         val id = first.repository.insertCustomer(Customer(name = "Ali"))
         eventually { first.pushed.isNotEmpty() }
-        first.scope.cancel()
+        first.scope.coroutineContext.job.cancelAndJoin()
 
         val other = Run("B", confirmed)
         val own = other.repository.insertCustomer(Customer(name = "Badr"))
@@ -116,7 +116,7 @@ class RemoteCustomerWriteTest {
         eventually { first.pushed.isNotEmpty() }
         first.repository.deleteCustomer(Customer(id = id, name = "Ali"))
         eventually { first.deleted.isNotEmpty() }
-        first.scope.cancel()
+        first.scope.coroutineContext.job.cancelAndJoin()
 
         val second = Run("A", confirmed)
         eventually { second.deleted == listOf("A" to id) && journal.pending("A", "customer").isEmpty() }

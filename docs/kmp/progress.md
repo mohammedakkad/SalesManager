@@ -157,7 +157,7 @@ Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed
 
 ## Post-migration backlog
 
-- Existing behaviour, found in K4.3: `deactivate()` keeps the local database, and `customers`, `transactions` and `payment_methods` (and their child rows) have no merchant column, so after switching accounts on one device the earlier merchant's customers, sales and debts stay visible and an edit sends them to the new account. Approach awaiting the owner's decision (hard rule 7).
+- ~~Existing behaviour, found in K4.3: after switching accounts on one device, the earlier merchant's customers, sales and debts stayed visible.~~ Fixed with one database file per merchant (owner-approved): `MerchantDatabaseSelector`; signing in as another merchant restarts the app first. No schema change, nothing is deleted. Rows already mixed before the fix cannot be separated; they stay with the signed-in merchant. Tests: `MerchantDatabaseSwitchTest`, `ActivationMerchantSwitchTest`. **Not verified:** the restart itself on a device. Settings outside the database (DataStore) are still shared between accounts. Desktop has no sign-in yet and must use `merchantDatabaseName` when it gets one (K7).
 
 - `MerchantIsolationTest.inventorySessionsStartUnderTheNewMerchant` is timing dependent (no wait for the view model's write). Make it await the second row. (do not touch during KMP)
 

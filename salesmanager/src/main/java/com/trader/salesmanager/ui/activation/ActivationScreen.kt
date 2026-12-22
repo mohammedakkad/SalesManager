@@ -72,6 +72,8 @@ fun ActivationScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    LaunchedEffect(viewModel) { viewModel.resumeInterruptedSignIn() }
+
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) onActivated()
     }

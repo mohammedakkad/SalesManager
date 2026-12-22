@@ -16,6 +16,8 @@ import com.trader.core.data.local.entity.*
 import com.trader.core.data.remote.ProductFirestoreService
 import com.trader.core.data.remote.FirebaseSyncService
 import com.trader.core.data.remote.MerchantData
+import com.trader.core.data.local.db.MERCHANT_CODE_PREFERENCE
+import com.trader.core.domain.repository.MerchantDataGate
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.repository.ActivationRepository
 import kotlinx.coroutines.channels.awaitClose
@@ -37,7 +39,8 @@ class ActivationRepositoryImpl(
     private val invoiceItemDao: InvoiceItemDao,
     private val cashBoxDao: CashBoxDao,
     private val cashBoxMovementDao: CashBoxMovementDao,
-    private val outboxDatabase: com.trader.core.data.local.db.AppDatabase? = null
+    private val outboxDatabase: com.trader.core.data.local.db.AppDatabase? = null,
+    private val dataGate: MerchantDataGate = MerchantDataGate.SingleDatabase,
 ) : ActivationRepository {
 
     private val realtimeDb = FirebaseDatabase.getInstance().reference
@@ -63,6 +66,8 @@ class ActivationRepositoryImpl(
         }.distinctUntilChanged()
 
     override suspend fun saveActivationStatus(activated: Boolean, code: String) {
+        // Signing in while another merchant's database is open would write this merchant's data into it.
+        if (activated && code.isNotEmpty()) check(dataGate.isOpenFor(code)) { "Restart before signing in" }
         context.appDataStore.edit {
             it[IS_ACTIVATED] = activated
             it[MERCHANT_CODE] = code
@@ -288,7 +293,7 @@ class ActivationRepositoryImpl(
         private const val STATUS_DISABLED = "DISABLED"
         private const val STATUS_EXPIRED = "EXPIRED"
 
-        private val MERCHANT_CODE = stringPreferencesKey("merchant_code")
+        private val MERCHANT_CODE = stringPreferencesKey(MERCHANT_CODE_PREFERENCE)
         private val IS_ACTIVATED = booleanPreferencesKey("is_activated")
     }
 }

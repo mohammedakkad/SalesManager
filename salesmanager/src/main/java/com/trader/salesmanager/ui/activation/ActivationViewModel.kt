@@ -6,6 +6,7 @@ import com.trader.core.data.remote.ValidationResult
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.model.StartupStatus
 import com.trader.core.domain.repository.ActivationRepository
+import com.trader.core.domain.repository.MerchantDataGate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +24,8 @@ sealed class StartupState {
 }
 
 class ActivationViewModel(
-    private val repo: ActivationRepository
+    private val repo: ActivationRepository,
+    private val dataGate: MerchantDataGate = MerchantDataGate.SingleDatabase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ActivationUiState())
@@ -60,6 +62,14 @@ class ActivationViewModel(
         }
     }
 
+    /**
+     * Continues a sign-in that needed a restart to open its merchant's database. Called by the activation
+     * screen, so that the instance it observes is the one that reports success.
+     */
+    fun resumeInterruptedSignIn() {
+        dataGate.takePendingCode()?.let { updateCode(it); activate() }
+    }
+
     fun updateCode(code: String) = _uiState.update {
         it.copy(code = code, error = null)
     }
@@ -74,6 +84,10 @@ class ActivationViewModel(
             }
             when (repo.validateCodeDetailed(code)) {
                 ValidationResult.Active -> {
+                    if (dataGate.select(code)) {
+                        dataGate.restartToContinue(code)
+                        return@launch
+                    }
                     repo.saveActivationStatus(activated = true, code = code)
                     _uiState.update {
                         it.copy(isLoading = false, isSuccess = true)
