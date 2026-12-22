@@ -35,9 +35,9 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 - [x] K1.3 **Decision (stop and ask):** the desktop Firebase strategy. Evaluate with a spike:  
   - **Owner approved option (c) on 2026-12-22** with the ADR's three conditions; rules text, `merchants/{id}` keying, App Check and API-key restriction still pending from the owner. commit: the commit titled "docs(kmp): K1.3 ADR-0002 desktop Firebase strategy (proposed)" (hash backfilled later) · evidence: ADR-0002 recommends option (c), `dev.gitlive:firebase-java-sdk` 0.8.6 in `desktopMain` only; 18/18 checks with the app's own remote classes against the local emulator on Linux. Windows, the real rules and packaging not verified. Owner inputs are listed in the ADR.
 - [x] K1.4 Add a `desktopApp` module with `main()`, an empty window titled "مدير المبيعات", RTL, the app icon, and Arabic font resources. `./gradlew :desktopApp:run` works.  
-  - commit: the commit titled "feat(desktop): K1.4 desktopApp with an empty RTL window" (hash backfilled later) · evidence: `:desktopApp:test` 2/2 (resources packaged; title drawn on the right half); `:desktopApp:run` showed the window under Xvfb on Linux with IBM Plex Sans Arabic. Fonts are copied from `salesmanager/res/font` at build time, not duplicated. Window title bar and taskbar icon not visible without a window manager: not verified.
-- [ ] K1.5 CI: add a `windows-latest` job that compiles desktop and runs desktop tests (no packaging yet). Linux jobs unchanged.  
-  - commit: _pending_ · evidence: _pending_
+  - commit: `40fc2ad` · evidence: `:desktopApp:test` 2/2 (resources packaged; title drawn on the right half); `:desktopApp:run` showed the window under Xvfb on Linux with IBM Plex Sans Arabic. Fonts are copied from `salesmanager/res/font` at build time, not duplicated. Window title bar and taskbar icon not visible without a window manager: not verified.
+- [x] K1.5 CI: add a `windows-latest` job that compiles desktop and runs desktop tests (no packaging yet). Linux jobs unchanged.  
+  - commit: the commit titled "ci(desktop): K1.5 build and test the desktop target on Windows" (hash backfilled later) · evidence: job `desktop (Windows)` added to `seller-qa.yml`; Linux jobs unchanged. CI result: pending.
 - [ ] K1.6 Docs: `docs/kmp/developer-setup.md` (JDK, running desktop and Android, IDE plugin).  
   - commit: _pending_ · evidence: _pending_
 
