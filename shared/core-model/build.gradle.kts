@@ -4,6 +4,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)
+    // The models were compiled by the Compose compiler inside :app; keeping it keeps their stability, so
+    // screens that take them as parameters recompose exactly as before.
+    alias(libs.plugins.kotlin.compose)
 }
 
 kotlin {
@@ -30,6 +33,7 @@ kotlin {
     }
 
     sourceSets {
+        commonMain.dependencies { implementation(libs.cmp.runtime) }
         commonTest.dependencies { implementation(libs.test.kotlin) }
     }
 }
