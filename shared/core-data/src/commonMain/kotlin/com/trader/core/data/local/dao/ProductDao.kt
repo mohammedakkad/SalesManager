@@ -1,5 +1,6 @@
 package com.trader.core.data.local.dao
 
+import com.trader.core.domain.model.currentTimeMillis
 import androidx.room.*
 import com.trader.core.data.local.entity.ProductEntity
 import com.trader.core.data.local.entity.ProductUnitEntity
@@ -114,7 +115,7 @@ interface ProductDao {
     // ── Stock updates ─────────────────────────────────────────────
 
     @Query("UPDATE product_units SET quantityInStock = :qty, updatedAt = :now, syncStatus = 'PENDING' WHERE id = :unitId")
-    suspend fun updateQuantity(unitId: String, qty: Double, now: Long = System.currentTimeMillis())
+    suspend fun updateQuantity(unitId: String, qty: Double, now: Long = currentTimeMillis())
 
     @Query("SELECT quantityInStock FROM product_units WHERE id = :unitId")
     suspend fun getQuantity(unitId: String): Double?
