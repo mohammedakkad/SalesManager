@@ -18,6 +18,8 @@ import com.trader.core.domain.repository.StockRepository
 import com.trader.core.domain.repository.TransactionRepository
 import com.trader.salesmanager.ui.inventory.invoice.InvoiceLineItem
 import com.trader.salesmanager.ui.inventory.invoice.SaleWeightUnit
+import com.trader.salesmanager.ui.inventory.invoice.invoiceDraftJson
+import com.trader.salesmanager.ui.inventory.invoice.parseInvoiceDraft
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -205,20 +207,13 @@ class AddEditTransactionViewModel(
         _uiState.update { it.copy(isRestoringLines = true) }
         invoiceDraftJob = viewModelScope.launch {
             try {
-                val arr = org.json.JSONArray(json)
+                val drafts = parseInvoiceDraft(json)
                 // The item editor cannot confirm an empty selection. Preserve the current
                 // invoice when a missing/obsolete navigation draft cannot be restored.
-                require(arr.length() > 0) { "Empty invoice draft" }
+                require(drafts.isNotEmpty()) { "Empty invoice draft" }
                 val rebuilt = mutableListOf<InvoiceLineItem>()
-                for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    val productId = obj.getString("productId")
-                    val unitId = obj.getString("unitId")
-                    val price = obj.getDouble("price")
-                    val displayQty = obj.getDouble("displayQty")
-                    val weightUnit = runCatching {
-                        SaleWeightUnit.valueOf(obj.optString("displayWeightUnit", "KG"))
-                    }.getOrDefault(SaleWeightUnit.KG)
+                for (draft in drafts) {
+                    val (productId, unitId, price, displayQty, weightUnit) = draft
                     val product = productRepo.getProductById(productId) ?: error("Draft product is unavailable")
                     val unit = product.units.firstOrNull { it.id == unitId } ?: error("Draft unit is unavailable")
                     val line = InvoiceLineItem(
@@ -359,17 +354,7 @@ class AddEditTransactionViewModel(
     fun serializePendingLines(): String? {
         val lines = _uiState.value.pendingLines
         if (lines.isEmpty()) return null
-        val arr = org.json.JSONArray()
-        lines.forEach { line ->
-            arr.put(org.json.JSONObject().apply {
-                put("productId", line.product.product.id)
-                put("unitId", line.selectedUnit.id)
-                put("displayQty", line.displayQty)
-                put("displayWeightUnit", line.displayWeightUnit.name)
-                put("price", line.effectivePrice)
-            })
-        }
-        return arr.toString()
+        return invoiceDraftJson(lines)
     }
 
     private fun buildItems(transactionId: Long, lines: List<InvoiceLineItem>, oldItems: List<InvoiceItem> = emptyList()): List<InvoiceItem> {

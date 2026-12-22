@@ -36,6 +36,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared:core-domain")) // view models see repository interfaces only, never core-data
             api(libs.androidx.lifecycle.viewmodel.core)
+            api(libs.androidx.lifecycle.viewmodel.savedstate)
             api(libs.coroutines.core)
             implementation(libs.cmp.runtime)
         }
