@@ -1,13 +1,9 @@
 package com.trader.core.util.format
 
-import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.trader.core.data.local.appDataStore
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 /** Persists the user's digit system ("نظام الأرقام") in the app DataStore and applies it to [AppNumberFormat]. */
 object DigitSystemPreference {
@@ -22,11 +18,8 @@ object DigitSystemPreference {
         read(preferences)?.let { AppNumberFormat.digits = it }
     }
 
-    fun observe(context: Context): Flow<AppNumberFormat.DigitSystem> =
-        context.appDataStore.data.map { read(it) ?: AppNumberFormat.DEFAULT_DIGITS }.distinctUntilChanged()
-
-    suspend fun set(context: Context, system: AppNumberFormat.DigitSystem) {
-        context.appDataStore.edit { it[KEY] = system.name }
+    suspend fun set(store: DataStore<Preferences>, system: AppNumberFormat.DigitSystem) {
+        store.edit { it[KEY] = system.name }
         AppNumberFormat.digits = system
     }
 }

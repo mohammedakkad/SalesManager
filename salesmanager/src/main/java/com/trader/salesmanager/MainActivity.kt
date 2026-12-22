@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import com.trader.salesmanager.service.NotificationService
 import com.trader.core.ui.WideScreenContainer
 import com.trader.salesmanager.ui.locale.AppLocale
+import com.trader.salesmanager.ui.locale.wrap
 import com.trader.salesmanager.ui.navigation.AppNavigation
 import com.trader.salesmanager.ui.theme.SalesManagerTheme
 import com.trader.salesmanager.update.AppUpdateViewModel

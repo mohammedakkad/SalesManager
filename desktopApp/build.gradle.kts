@@ -14,17 +14,13 @@ java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaV
 dependencies {
     implementation(project(":shared:core-data"))
     implementation(project(":shared:core-remote"))
+    implementation(project(":shared:seller-ui"))
     implementation(compose.desktop.currentOs)
-    implementation(libs.cmp.material3)
     testImplementation(libs.test.kotlin)
 }
 
-// One copy of the fonts and their licence: taken from the Android app until K5.2 moves them to shared resources.
+// The font comes from :shared:seller-ui; its licence is shown and shipped by every app.
 tasks.processResources {
-    from(rootProject.file("salesmanager/src/main/res/font")) {
-        include("ibm_plex_sans_arabic_*.ttf")
-        into("font")
-    }
     from(rootProject.file("salesmanager/src/main/assets/licenses/IBMPlexSansArabic-OFL.txt")) { into("licenses") }
 }
 

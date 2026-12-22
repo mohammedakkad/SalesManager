@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.android.kmp.library)
     // UI state classes are screen parameters: the Compose compiler keeps their stability, as in :salesmanager.
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
 }
 
 kotlin {
@@ -15,6 +16,7 @@ kotlin {
         compileSdk = 36
         minSdk = 24
         compilerOptions { jvmTarget.set(JvmTarget.JVM_11) }
+        androidResources { enable = true } // packages the Compose resources as assets
         withHostTest {}
     }
     jvm("desktop") {
@@ -39,6 +41,10 @@ kotlin {
             api(libs.androidx.lifecycle.viewmodel.savedstate)
             api(libs.coroutines.core)
             implementation(libs.cmp.runtime)
+            api(libs.cmp.ui)
+            api(libs.cmp.foundation) // material3 alone would bring an older foundation
+            api(libs.cmp.material3)
+            implementation(libs.cmp.components.resources)
         }
         named("jvmSharedMain") {
             dependencies { implementation(libs.gson) } // the invoice draft passed between screens
@@ -52,6 +58,8 @@ kotlin {
         }
     }
 }
+
+compose.resources { packageOfResClass = "com.trader.salesmanager.sharedui.resources" }
 
 jacoco { toolVersion = "0.8.12" }
 tasks.withType<Test>().configureEach {

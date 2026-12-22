@@ -4,22 +4,27 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.Density
+import com.trader.core.domain.repository.ThemeSettings
+import com.trader.salesmanager.ui.theme.DarkBackground
+import com.trader.salesmanager.ui.theme.LightBackground
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class AppRootSmokeTest {
     @Test
     fun resourcesArePackaged() {
         val names = listOf("icon.png", "licenses/IBMPlexSansArabic-OFL.txt") +
-            listOf("regular", "medium", "semibold", "bold").map { "font/ibm_plex_sans_arabic_$it.ttf" }
+            listOf("regular", "medium", "semibold", "bold").map { "composeResources/com.trader.salesmanager.sharedui.resources/font/ibm_plex_sans_arabic_$it.ttf" }
         names.forEach { assertNotNull(javaClass.classLoader.getResource(it), it) }
     }
 
     @Test
     fun opensAndDrawsTheTitleOnTheRightSide() {
-        val scene = ImageComposeScene(WIDTH, HEIGHT, Density(1f)) { AppRoot() }
+        val scene = ImageComposeScene(WIDTH, HEIGHT, Density(1f)) { AppRoot(StoredTheme(dark = false)) }
         try {
             val image = scene.render()
             // Kept as a build report so the Windows rendering can be checked by eye in CI.
@@ -34,6 +39,24 @@ class AppRootSmokeTest {
         } finally {
             scene.close()
         }
+    }
+
+    @Test
+    fun followsTheStoredAppearanceAndItsChange() {
+        val theme = StoredTheme(dark = true)
+        val scene = ImageComposeScene(WIDTH, HEIGHT, Density(1f)) { AppRoot(theme) }
+        try {
+            assertEquals(DarkBackground, scene.render().toComposeImageBitmap().toPixelMap()[0, 0])
+            theme.darkMode.value = false
+            assertEquals(LightBackground, scene.render(1).toComposeImageBitmap().toPixelMap()[0, 0])
+        } finally {
+            scene.close()
+        }
+    }
+
+    private class StoredTheme(dark: Boolean) : ThemeSettings {
+        override val darkMode = MutableStateFlow(dark)
+        override suspend fun setDarkMode(dark: Boolean) { darkMode.value = dark }
     }
 
     private companion object {

@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.trader.core.util.format.AppNumberFormat
+import com.trader.core.data.local.appDataStore
 import com.trader.core.util.format.DigitSystemPreference
 import com.trader.salesmanager.R
 import com.trader.salesmanager.ui.theme.Emerald500
@@ -72,7 +73,7 @@ fun DigitSystemSettingItem() {
                 options.forEachIndexed { index, (system, label) ->
                     SegmentedButton(
                         selected = current == system,
-                        onClick = { scope.launch { DigitSystemPreference.set(context, system) } },
+                        onClick = { scope.launch { DigitSystemPreference.set(context.appDataStore, system) } },
                         shape = SegmentedButtonDefaults.itemShape(index, options.size)
                     ) { Text(label) }
                 }

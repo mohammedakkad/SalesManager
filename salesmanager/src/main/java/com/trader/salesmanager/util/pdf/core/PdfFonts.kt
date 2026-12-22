@@ -2,8 +2,7 @@ package com.trader.salesmanager.util.pdf.core
 
 import android.content.Context
 import android.graphics.Typeface
-import androidx.core.content.res.ResourcesCompat
-import com.trader.salesmanager.R
+import com.trader.salesmanager.ui.theme.SharedFonts
 
 /**
  * Bundled IBM Plex Sans Arabic (SIL OFL 1.1, license in assets/licenses), loaded once.
@@ -20,8 +19,8 @@ object PdfFonts {
     fun install(context: Context) {
         if (isInstalled) return
         val app = context.applicationContext ?: context
-        regularFont = runCatching { ResourcesCompat.getFont(app, R.font.ibm_plex_sans_arabic_regular) }.getOrNull()
-        boldFont = runCatching { ResourcesCompat.getFont(app, R.font.ibm_plex_sans_arabic_bold) }.getOrNull()
+        regularFont = runCatching { SharedFonts.regular(app) }.getOrNull()
+        boldFont = runCatching { SharedFonts.bold(app) }.getOrNull()
     }
 
     fun typeface(bold: Boolean): Typeface =

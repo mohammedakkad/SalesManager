@@ -13,20 +13,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.trader.salesmanager.ui.locale.AppLocale
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import com.trader.core.data.local.appDataStore
-import com.trader.core.util.format.DigitSystemPreference
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
+import com.trader.core.domain.repository.ThemeSettings
 import kotlinx.coroutines.launch
-
-// ══════════════════════════════════════════════════════════════════
-//  DataStore key
-// ══════════════════════════════════════════════════════════════════
-val DARK_MODE_KEY = booleanPreferencesKey("dark_mode")
 
 // ══════════════════════════════════════════════════════════════════
 //  CompositionLocal — يوفّر حالة الـ Theme لكل الشجرة
@@ -149,23 +137,12 @@ val LocalAppColors = compositionLocalOf {
 //  Theme Composable
 // ══════════════════════════════════════════════════════════════════
 @Composable
-fun SalesManagerTheme(
-    context: android.content.Context = androidx.compose.ui.platform.LocalContext.current,
-    content: @Composable () -> Unit
-) {
+fun SalesManagerTheme(settings: ThemeSettings, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
 
     // قراءة التفضيل بشكل غير متزامن (بدون حجب الـ Main thread).
     // null = لم تصل القيمة المحفوظة بعد: لا نرسم المحتوى حتى لا يظهر إطار بالمظهر المعاكس.
-    // خطأ القراءة يعود للمظهر الفاتح الافتراضي بدل إيقاف التطبيق.
-    val storedDarkFlow: Flow<Boolean?> = remember(context) {
-        context.appDataStore.data
-            // Apply the digit setting before the first themed frame so numbers never flip style.
-            .onEach { DigitSystemPreference.apply(it) }
-            .map<_, Boolean?> { it[DARK_MODE_KEY] == true }
-            .catch { emit(false) }
-    }
-    val storedDark by storedDarkFlow.collectAsState(initial = null)
+    val storedDark by settings.darkMode.collectAsState<Boolean, Boolean?>(initial = null)
     val isDark = storedDark ?: return
 
     val colorScheme = if (isDark) DarkColorScheme else LightColorScheme
@@ -174,9 +151,7 @@ fun SalesManagerTheme(
     // دالة التبديل — تحفظ في DataStore فوراً
     val toggle: () -> Unit = {
         scope.launch {
-            context.appDataStore.edit {
-                it[DARK_MODE_KEY] = !isDark
-            }
+            settings.setDarkMode(!isDark)
         }
     }
 
@@ -189,7 +164,7 @@ fun SalesManagerTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = appTypography(),
             content = content
         )
     }

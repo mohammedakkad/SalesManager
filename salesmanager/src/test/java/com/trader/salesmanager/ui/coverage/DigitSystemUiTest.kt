@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.preferencesOf
 import com.trader.core.util.format.AppNumberFormat
 import com.trader.core.util.format.DigitSystemPreference
 import com.trader.salesmanager.ui.locale.AppLocale
+import com.trader.salesmanager.ui.locale.wrap
 import com.trader.salesmanager.ui.settings.DigitSystemSettingItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

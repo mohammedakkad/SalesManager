@@ -1,6 +1,7 @@
 package com.trader.salesmanager.desktop
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Notification
@@ -15,6 +16,7 @@ import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.db.desktopDataDirectory
 import com.trader.core.data.local.db.openDesktopDatabase
 import com.trader.core.data.remote.DesktopFirebase
+import com.trader.core.data.repository.ThemeSettingsImpl
 import com.trader.core.data.remote.DesktopFirebaseConfig
 import java.io.File
 import java.util.Properties
@@ -48,6 +50,7 @@ private fun runWindow(database: AppDatabase, store: DataStore<Preferences>, fire
     application(exitProcessOnExit = false) {
     val iconBytes = checkNotNull(Thread.currentThread().contextClassLoader.getResourceAsStream("icon.png")).use { it.readBytes() }
     val icon = BitmapPainter(Image.makeFromEncoded(iconBytes).toComposeImageBitmap())
+    val theme = remember { ThemeSettingsImpl(store) }
     // The tray icon carries the notifications; the jobs run for as long as the window is open.
     val tray = rememberTrayState()
     Tray(icon = icon, state = tray, tooltip = APP_TITLE)
@@ -55,6 +58,6 @@ private fun runWindow(database: AppDatabase, store: DataStore<Preferences>, fire
         runBackgroundJobs(database, store, firebaseStarted) { title, body -> tray.sendNotification(Notification(title, body)) }
     }
     Window(onCloseRequest = ::exitApplication, title = APP_TITLE, icon = icon) {
-        AppRoot()
+        AppRoot(theme)
     }
 }
