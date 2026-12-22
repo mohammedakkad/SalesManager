@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    jacoco
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)
     // The models were compiled by the Compose compiler inside :app; keeping it keeps their stability, so
@@ -39,6 +40,11 @@ kotlin {
         }
         commonTest.dependencies { implementation(libs.test.kotlin) }
     }
+}
+
+jacoco { toolVersion = "0.8.12" }
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> { isIncludeNoLocationClasses = true; excludes = listOf("jdk.internal.*") }
 }
 
 apply(from = rootProject.file("gradle/kmp-common-purity.gradle"))

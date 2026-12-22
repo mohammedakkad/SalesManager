@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    jacoco
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)
 }
@@ -35,6 +36,11 @@ kotlin {
             api(libs.coroutines.core) // Flow is part of the repository contracts
         }
     }
+}
+
+jacoco { toolVersion = "0.8.12" }
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> { isIncludeNoLocationClasses = true; excludes = listOf("jdk.internal.*") }
 }
 
 apply(from = rootProject.file("gradle/kmp-common-purity.gradle"))
