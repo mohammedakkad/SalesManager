@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.trader.core.domain.model.ProductWithUnits
 import com.trader.core.domain.model.SyncStatus
 import com.trader.core.domain.repository.ProductRepository
-import com.trader.core.util.NetworkMonitor
+import com.trader.core.util.ConnectivityStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,7 +57,7 @@ enum class StockFilter {
 
 class InventoryListViewModel(
     private val productRepo: ProductRepository,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: ConnectivityStatus
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")

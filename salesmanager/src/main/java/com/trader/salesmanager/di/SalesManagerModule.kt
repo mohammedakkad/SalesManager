@@ -148,6 +148,7 @@ val salesManagerModule = module {
     single {
         NetworkMonitor(androidContext())
     }
+    single<com.trader.core.util.ConnectivityStatus> { get<NetworkMonitor>() }
 
     // ── Repositories ─────────────────────────────────────────────
     single<androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>> {
