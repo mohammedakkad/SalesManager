@@ -2,7 +2,7 @@ package com.trader.salesmanager.ui.coverage
 
 import androidx.compose.ui.test.*
 import com.trader.core.domain.model.*
-import com.trader.core.data.local.entity.PendingMessageEntity
+import com.trader.core.domain.model.PendingMessage
 import com.trader.salesmanager.ui.chat.*
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +35,7 @@ class ChatJourneysUiTest:OfflineSellerUiTest() {
         ui.onNodeWithText("تم الرد").performTouchInput { longClick() };verify { vm.onLongPress(match { it.id=="b" }) }
     }
     @Test fun failedPendingMessageProvidesRetryAndDismissWithStableId() {
-        state.value=state.value.copy(pendingMessages=listOf(PendingMessageEntity("stable","fixture","رسالة مؤجلة","متجر",isFailed=true)))
+        state.value=state.value.copy(pendingMessages=listOf(PendingMessage("stable","fixture","رسالة مؤجلة","متجر",isFailed=true)))
         show { ChatScreen({},vm) }
         ui.onNodeWithText("فشل الإرسال").assertExists()
         ui.onNodeWithText("إعادة").performClick();verify { vm.retryMessage("stable") }

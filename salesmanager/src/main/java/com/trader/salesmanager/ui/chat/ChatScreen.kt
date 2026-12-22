@@ -94,7 +94,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trader.core.data.local.entity.PendingMessageEntity
+import com.trader.core.domain.model.PendingMessage
 import com.trader.core.domain.model.ChatMessage
 import com.trader.core.domain.model.MessageStatus
 import com.trader.salesmanager.ui.theme.Cyan500
@@ -658,7 +658,7 @@ private fun ReadReceipt(status: MessageStatus) {
 // ── رسالة معلقة ───────────────────────────────────────────────
 @Composable
 private fun PendingBubble(
-    pending: PendingMessageEntity,
+    pending: PendingMessage,
     isSending: Boolean,
     onRetry: () -> Unit,
     onDismiss: () -> Unit

@@ -37,7 +37,7 @@ class ChatRetryConcurrencyRoomTest {
     @After fun cleanup() { store.clear();db.close();Dispatchers.resetMain() }
     private suspend fun TestScope.model():ChatViewModel {
         db.pendingMessageDao().insert(PendingMessageEntity("stable","tenant","queued","store",isFailed=true))
-        val vm=ChatViewModel(repo,activation,db.pendingMessageDao());store.put("chat",vm);advanceUntilIdle()
+        val vm=ChatViewModel(repo,activation,com.trader.core.data.repository.PendingMessageRepositoryImpl(db.pendingMessageDao()));store.put("chat",vm);advanceUntilIdle()
         assertEquals("stable",vm.uiState.value.pendingMessages.single().tempId);return vm
     }
     @Test fun repeatedRetryWhileSendingUsesOneRemoteAttemptAndOnePersistedIdentity()=runTest {

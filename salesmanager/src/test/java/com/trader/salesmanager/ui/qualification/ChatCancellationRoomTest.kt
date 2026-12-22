@@ -37,7 +37,7 @@ class ChatCancellationRoomTest {
         db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),AppDatabase::class.java).allowMainThreadQueries().build()
         coEvery { activation.getMerchantCode() } returns "tenant"
         every { repo.getMessages("tenant") } returns messages
-        vm=ChatViewModel(repo,activation,db.pendingMessageDao())
+        vm=ChatViewModel(repo,activation,com.trader.core.data.repository.PendingMessageRepositoryImpl(db.pendingMessageDao()))
         withTimeout(10000) { vm.uiState.first { !it.isLoading && it.merchantId=="tenant" } }
         Unit
     }

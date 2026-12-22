@@ -23,7 +23,7 @@ class ChatCommandsTest {
         coEvery { activation.getMerchantCode() } returns "m1";every { repo.getMessages("m1") } returns messages;every { pending.getAll("m1") } returns queued
     }
     @After fun cleanup() { store.clear();Dispatchers.resetMain() }
-    private fun model()=ChatViewModel(repo,activation,pending).also{store.put("chat",it)}
+    private fun model()=ChatViewModel(repo,activation,com.trader.core.data.repository.PendingMessageRepositoryImpl(pending)).also{store.put("chat",it)}
     @Test fun sendingPersistsBeforeDispatchAndDeletesOnlySameStableId()=runTest {
         val vm=model();runCurrent();val order=mutableListOf<String>();var saved:PendingMessageEntity?=null
         coEvery { pending.insert(any()) } coAnswers {saved=firstArg();order+="persist"}

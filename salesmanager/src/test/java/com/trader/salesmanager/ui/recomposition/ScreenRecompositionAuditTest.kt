@@ -173,7 +173,7 @@ class ScreenRecompositionAuditTest : RecompositionAuditFixture() {
     // ── animated states that the default fixtures above do not reach ──
     @Test fun chatPendingMessage() {
         val (vm, _) = fake<ChatViewModel>(mapOf("uiState" to com.trader.salesmanager.ui.chat.ChatUiState(isLoading = false, merchantId = "m",
-            pendingMessages = listOf(com.trader.core.data.local.entity.PendingMessageEntity("t", "m", "رسالة قيد الإرسال", "التاجر")))))
+            pendingMessages = listOf(com.trader.core.domain.model.PendingMessage("t", "m", "رسالة قيد الإرسال", "التاجر")))))
         measure("chat-pending", interaction = null) { ChatScreen({}, vm) }
     }
     @Test fun homeSyncPending() {

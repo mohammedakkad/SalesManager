@@ -2,12 +2,12 @@ package com.trader.salesmanager.ui.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.trader.core.data.local.dao.PendingMessageDao
-import com.trader.core.data.local.entity.PendingMessageEntity
+import com.trader.core.domain.model.PendingMessage
 import com.trader.core.domain.model.ChatMessage
 import com.trader.core.domain.model.SENDER_ADMIN
 import com.trader.core.domain.repository.ActivationRepository
 import com.trader.core.domain.repository.ChatRepository
+import com.trader.core.domain.repository.PendingMessageRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,11 +19,11 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
+import com.trader.core.domain.model.randomUuidString
 
 data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
-    val pendingMessages: List<PendingMessageEntity> = emptyList(),
+    val pendingMessages: List<PendingMessage> = emptyList(),
     val inputText: String = "",
     val isLoading: Boolean = true,
     val merchantId: String = "",
@@ -67,7 +67,7 @@ data class ChatUiState(
 class ChatViewModel(
     private val chatRepo: ChatRepository,
     private val activationRepo: ActivationRepository,
-    private val pendingDao: PendingMessageDao
+    private val pending: PendingMessageRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState())
@@ -105,7 +105,7 @@ class ChatViewModel(
                 _uiState.update { it.copy(isLoading = false) }
             }
             .launchIn(viewModelScope)
-            pendingDao.getAll(id)
+            pending.observe(id)
             .onEach {
                 p -> _uiState.update {
                     it.copy(pendingMessages = p)
@@ -128,18 +128,18 @@ class ChatViewModel(
         val text = _uiState.value.inputText.trim()
         val id = _uiState.value.merchantId
         if (text.isEmpty() || id.isEmpty()) return
-        val msgId = UUID.randomUUID().toString()
+        val msgId = randomUuidString()
         _uiState.update { it.copy(inputText = "", sendingIds = it.sendingIds + msgId) }
         viewModelScope.launch {
             try {
-                pendingDao.insert(PendingMessageEntity(tempId = msgId, merchantId = id, text = text, senderName = "تاجر"))
+                pending.add(PendingMessage(tempId = msgId, merchantId = id, text = text, senderName = "تاجر"))
                 try {
                     chatRepo.sendMessage(id, ChatMessage(id = msgId, text = text, senderId = id, senderName = "تاجر"))
-                    pendingDao.delete(msgId)
+                    pending.delete(msgId)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
-                    pendingDao.setFailed(msgId, true)
+                    pending.setFailed(msgId, true)
                 }
             } finally {
                 _uiState.update { it.copy(sendingIds = it.sendingIds - msgId) }
@@ -155,14 +155,14 @@ class ChatViewModel(
         _uiState.update { it.copy(sendingIds = it.sendingIds + tempId) }
         viewModelScope.launch {
             try {
-                pendingDao.setFailed(tempId, false)
+                pending.setFailed(tempId, false)
                 try {
                     chatRepo.sendMessage(id, ChatMessage(id = tempId, text = msg.text, senderId = id, senderName = "تاجر"))
-                    pendingDao.delete(tempId)
+                    pending.delete(tempId)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
-                    pendingDao.setFailed(tempId, true)
+                    pending.setFailed(tempId, true)
                 }
             } finally {
                 _uiState.update { it.copy(sendingIds = it.sendingIds - tempId) }
@@ -173,7 +173,7 @@ class ChatViewModel(
     fun dismissFailedMessage(tempId: String) {
         val state = _uiState.value
         if (tempId in state.sendingIds || state.pendingMessages.none { it.tempId == tempId }) return
-        viewModelScope.launch { pendingDao.delete(tempId) }
+        viewModelScope.launch { pending.delete(tempId) }
     }
 
     // ── وضع التحديد ──────────────────────────────────────────────

@@ -131,7 +131,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
     }
     @Test fun pendingChatBubbleDoesNotRecomposeWhileIdle() {
         val (vm, _) = fake<com.trader.salesmanager.ui.chat.ChatViewModel>(mapOf("uiState" to com.trader.salesmanager.ui.chat.ChatUiState(
-            isLoading = false, merchantId = "m", pendingMessages = listOf(com.trader.core.data.local.entity.PendingMessageEntity("t", "m", "رسالة", "التاجر")))))
+            isLoading = false, merchantId = "m", pendingMessages = listOf(com.trader.core.domain.model.PendingMessage("t", "m", "رسالة", "التاجر")))))
         idleOnly("chat-pending") { com.trader.salesmanager.ui.chat.ChatScreen({}, vm) }
     }
     @Test fun exportProgressDoesNotRecomposeWhileIdle() = idleOnly("export-loading") {

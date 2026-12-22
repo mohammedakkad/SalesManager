@@ -246,6 +246,9 @@ val salesManagerModule = module {
     single<com.trader.core.domain.repository.SessionRepository> {
         com.trader.core.data.repository.SessionRepositoryImpl(get())
     }
+    single<com.trader.core.domain.repository.PendingMessageRepository> {
+        com.trader.core.data.repository.PendingMessageRepositoryImpl(get())
+    }
     single<ReportsRepository> {
         ReportsRepositoryImpl(get(), get(), get())
     }
