@@ -1,7 +1,5 @@
 package com.trader.core.domain.model
 
-import com.trader.core.util.format.AppNumberFormat
-
 data class Product(
     val id: String = "",
     val barcode: String? = null,
@@ -9,8 +7,8 @@ data class Product(
     val category: String = "",
     val imageUri: String? = null,
     val merchantId: String = "",
-    val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
+    val updatedAt: Long = currentTimeMillis(),
     val syncStatus: SyncStatus = SyncStatus.PENDING
 )
 
@@ -27,8 +25,8 @@ data class ProductUnit(
     val isDefault: Boolean = false,
     // ✅ وحدة الوزن — كيلو أو وقية
     val weightUnit: WeightUnit = WeightUnit.KG,
-    val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = currentTimeMillis(),
+    val updatedAt: Long = currentTimeMillis(),
     val syncStatus: SyncStatus = SyncStatus.PENDING
 ) {
 
@@ -45,19 +43,6 @@ data class ProductUnit(
      */
     val profitPercent: Double?
     get() = if (costPrice > 0 && price > 0) ((price - costPrice) / costPrice) * 100 else null
-
-
-    /** يحوّل الكمية المخزنة (بالكيلو دائماً) إلى وحدة العرض */
-    fun displayQuantity(rawKg: Double): String = when {
-        unitType != UnitType.WEIGHT -> AppNumberFormat.number(rawKg.toInt(), "%d")
-        else -> {
-            val displayValue = rawKg / weightUnit.kgFactor
-            if (displayValue == displayValue.toLong().toDouble())
-                AppNumberFormat.number(displayValue.toLong(), "%d")
-            else
-                AppNumberFormat.number(displayValue, "%.1f")
-        }
-    }
 }
 
 val ProductUnit.stockLevel: StockLevel

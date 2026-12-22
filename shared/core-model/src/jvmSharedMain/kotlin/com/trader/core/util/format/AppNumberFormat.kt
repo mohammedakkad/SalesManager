@@ -42,30 +42,15 @@ object AppNumberFormat {
     const val CURRENCY = "₪"
 
     /** Left-to-right isolate / pop directional isolate (Unicode 6.3, supported by Android's ICU bidi). */
-    const val LRI = '⁦'
-    const val PDI = '⁩'
-
-    private const val ARABIC_ZERO = '٠'
-    private const val ARABIC_DECIMAL = '٫'
-    private const val ARABIC_GROUPING = '٬'
+    const val LRI = DigitText.LRI
+    const val PDI = DigitText.PDI
 
     /** Maps ASCII digits and US separators to the selected digit system; other characters are kept. */
-    fun localizeDigits(text: String): String {
-        if (digits == DigitSystem.LATIN) return text
-        val out = StringBuilder(text.length)
-        for (ch in text) {
-            out.append(
-                when (ch) {
-                    in '0'..'9' -> ARABIC_ZERO + (ch - '0')
-                    else -> ch
-                }
-            )
-        }
-        return out.toString()
-    }
+    fun localizeDigits(text: String): String =
+        if (digits == DigitSystem.LATIN) text else DigitText.arabicIndicDigits(text)
 
     /** Wraps [text] in a left-to-right isolate. */
-    fun isolate(text: String): String = "$LRI$text$PDI"
+    fun isolate(text: String): String = DigitText.isolate(text)
 
     /** 1234.5 -> ١٬٢٣٤٫٥٠ (two decimals, grouped, HALF_UP like the previous formatAmount). */
     fun amount(value: Double, decimals: Int = 2): String = isolate(plainAmount(value, decimals))
@@ -113,21 +98,8 @@ object AppNumberFormat {
     private fun plainAmount(value: Double, decimals: Int): String =
         localizeSeparators(String.format(Locale.US, "%,.${decimals}f", value))
 
-    private fun localizeSeparators(usFormatted: String): String {
-        if (digits == DigitSystem.LATIN) return usFormatted
-        val out = StringBuilder(usFormatted.length)
-        for (ch in usFormatted) {
-            out.append(
-                when (ch) {
-                    in '0'..'9' -> ARABIC_ZERO + (ch - '0')
-                    '.' -> ARABIC_DECIMAL
-                    ',' -> ARABIC_GROUPING
-                    else -> ch
-                }
-            )
-        }
-        return out.toString()
-    }
+    private fun localizeSeparators(usFormatted: String): String =
+        if (digits == DigitSystem.LATIN) usFormatted else DigitText.arabicIndicNumber(usFormatted)
 
     private fun pattern(pattern: String, timeZone: TimeZone) =
         SimpleDateFormat(pattern, Locale.US).apply { this.timeZone = timeZone }
@@ -170,20 +142,6 @@ object AppNumberFormat {
      */
     fun parseNumber(input: String): Double? = normalizeDigits(input).toDoubleOrNull()?.takeIf { it.isFinite() }
 
-    /** The normalization used by [parseNumber]: digits to ASCII, separators to '.', marks removed. */
-    fun normalizeDigits(input: String): String {
-        val out = StringBuilder(input.length)
-        for (ch in input) {
-            when (ch) {
-                in '\u0660'..'\u0669' -> out.append('0' + (ch - '\u0660'))
-                in '\u06F0'..'\u06F9' -> out.append('0' + (ch - '\u06F0'))
-                '\u066C' -> Unit // Arabic thousands separator
-                '\u066B', '\u060C', ',' -> out.append('.')
-                '\u2066', '\u2067', '\u2068', '\u2069', '\u200E', '\u200F', '\u061C' -> Unit
-                '\u2212' -> out.append('-') // minus sign
-                else -> out.append(ch)
-            }
-        }
-        return out.toString().trim()
-    }
+    /** The normalization used by [parseNumber]; see [DigitText.normalizeDigits]. */
+    fun normalizeDigits(input: String): String = DigitText.normalizeDigits(input)
 }

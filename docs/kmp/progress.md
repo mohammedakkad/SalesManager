@@ -48,12 +48,12 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 ### K2 — Domain models to commonMain (smallest pieces first)
 - [x] K2.1 Move plain enums and value types (`PaymentType`, `UnitType`, `WeightUnit`, `SyncStatus`, `StockLevel`, ...) one file per commit. Keep the old package names (no import churn) unless the ADR says otherwise.  
   - commit: one "refactor(kmp): K2.1 move <name>" per type, ending `fb1ea78` (see git log) · evidence: all plain enums of `domain/model` are in `:shared:core-model`; batch run below.
-- [ ] K2.2 Move data classes without platform types (`Customer`, `Transaction`, `Product`, `ProductUnit`, `InvoiceItem`, ...) in batches of at most 5 files. Move their pure unit tests to `commonTest`.  
-  - commit: the three "refactor(kmp): K2.2 move ..." commits · evidence: 15 model files moved; `ReturnItemTest` moved to `jvmSharedTest` (it uses JUnit), 7 tests now run on Android and desktop. **Still open:** `Product`/`ProductUnit` wait for K2.4 (`AppNumberFormat`); `Merchant`/`ChatMessage` are K2.3; `ProductStockTest` stays in `:app` until then.
-- [ ] K2.3 `Merchant` and `ChatMessage`: replace Firebase `Timestamp` in the **domain** with epoch millis (or kotlinx-datetime `Instant`). Convert at the Firebase mapping layer only.  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K2.4 Move the pure parts of `AppNumberFormat` to commonMain (digit mapping, parse/normalise, isolates).  
-  - commit: _pending_ · evidence: _pending_
+- [x] K2.2 Move data classes without platform types (`Customer`, `Transaction`, `Product`, `ProductUnit`, `InvoiceItem`, ...) in batches of at most 5 files. Move their pure unit tests to `commonTest`.  
+  - commit: the three "refactor(kmp): K2.2 move ..." commits, then `Product` with K2.4 · evidence: all data classes of `domain/model` are in `commonMain`; `ReturnItemTest` and `ProductStockTest` moved to `jvmSharedTest` (they use JUnit) and run on Android and desktop.
+- [x] K2.3 `Merchant` and `ChatMessage`: replace Firebase `Timestamp` in the **domain** with epoch millis (or kotlinx-datetime `Instant`). Convert at the Firebase mapping layer only.  
+  - commit: "refactor(kmp): K2.3 ..." · evidence: domain times are epoch millis; Firestore still stores `Timestamp` (`FirebaseTime.kt`, `FirebaseTimeTest`); unit tests of app, salesmanager and admin passed. Sub-millisecond precision is dropped when a merchant document is rewritten. Not checked against a live project.
+- [x] K2.4 Move the pure parts of `AppNumberFormat` to commonMain (digit mapping, parse/normalise, isolates).  
+  - commit: "refactor(kmp): K2.4 ..." · evidence: pure rules in `commonMain` (`DigitText`); `AppNumberFormat` (uses `java.util.Formatter` and `SimpleDateFormat`) moved unchanged in API to `jvmSharedMain`; its test runs on Android and desktop. `ProductUnit.displayQuantity` (no callers) became an extension in `jvmSharedMain`.
 - [ ] K2.5 Move `MerchantContext` and the repository interfaces to `:shared:core-domain`. Android keeps its implementations for now.  
   - commit: _pending_ · evidence: _pending_
 
