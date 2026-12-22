@@ -21,13 +21,13 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 - [x] K0.4 Spike in a throwaway branch: an empty KMP library + `desktopApp` showing one Arabic RTL Compose screen with the bundled IBM Plex Sans Arabic font on Windows. Record the Compose Multiplatform, Kotlin and AGP versions that work. Do not merge the spike; write ADR-0001 (module layout and plugins).  
   - commit: `d284515` · evidence: local throwaway branch `spike/k0.4-desktop` (not pushed); works with Compose Multiplatform 1.11.1, Kotlin 2.4.21, AGP 9.5.2, Gradle 9.9.2, compileSdk 36; 1.12+ needs compileSdk 37; Arabic RTL screen with IBM Plex checked on Linux (Xvfb). **Windows run: not verified** (no Windows machine), so K1.4 must confirm it.
 - [x] K0.5 Write `docs/kmp/architecture.md` (the target diagram above), `docs/kmp/platform-matrix.md` and `docs/kmp/adr/README.md`.  
-  - commit: the commit titled "docs(kmp): K0.5 architecture, platform matrix and ADR index" (hash backfilled later) · evidence: `architecture.md`, `platform-matrix.md`, `adr/README.md`; repo claims grep-checked on `264b942`. Conflicts found for later tasks are listed in `architecture.md`: `Product` imports `AppNumberFormat` (module cycle, K2.2/K2.4), several models import `java.*` (K2.2), `PdfPageSink` exposes `android.graphics.Canvas` (K6). Mermaid rendering not verified.
+  - commit: `00600b0` · evidence: `architecture.md`, `platform-matrix.md`, `adr/README.md`; repo claims grep-checked on `264b942`. Conflicts found for later tasks are listed in `architecture.md`: `Product` imports `AppNumberFormat` (module cycle, K2.2/K2.4), several models import `java.*` (K2.2), `PdfPageSink` exposes `android.graphics.Canvas` (K6). Mermaid rendering not verified.
 - [ ] K0.6 Arabic report to the owner, plus the list of decisions needed: K1.3, K5 charts, K6.1 PDF.  
   - commit: _pending_ · evidence: _pending_
 
 ### K1 — Build foundation
-- [ ] K1.1 Add Compose Multiplatform, KMP and Room KMP versions to the catalog (no usage yet). Build green.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K1.1 Add Compose Multiplatform, KMP and Room KMP versions to the catalog (no usage yet). Build green.  
+  - commit: the commit titled "build(kmp): K1.1 add KMP and Compose Multiplatform versions to the catalog" (hash backfilled later) · evidence: catalog only, no module uses the entries; `:app:compileDebugKotlin` green; the same coordinates resolved, compiled and passed the AAR metadata check with compileSdk 36 in the K0.4 spike.
 - [ ] K1.2 Create an empty `:shared:core-model` KMP module (android + desktop targets, `jvmShared` hierarchy). CI compiles it.  
   - commit: _pending_ · evidence: _pending_
 - [ ] K1.3 **Decision (stop and ask):** the desktop Firebase strategy. Evaluate with a spike:  
