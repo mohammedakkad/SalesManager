@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 enum class DispatchResult { IDLE, ACKNOWLEDGED, RETRY, CONFLICT, PAUSED, STALE }
+/** DONE: nothing left that a later attempt could send. RETRY: call again after a delay. */
+enum class DrainResult { DONE, RETRY }
 
 class OutboxDispatcher(
     private val db: AppDatabase,
@@ -67,6 +69,21 @@ class OutboxDispatcher(
             retry(event,token,error.javaClass.simpleName)
             return DispatchResult.RETRY
         }
+    }
+    /** Sends the merchant's queue in order, up to 20 events. Shared by the Android worker and the desktop job. */
+    suspend fun drain(merchant: String): DrainResult {
+        repeat(20) {
+            when (once(merchant)) {
+                DispatchResult.ACKNOWLEDGED -> Unit
+                DispatchResult.RETRY, DispatchResult.STALE -> return DrainResult.RETRY
+                DispatchResult.PAUSED, DispatchResult.CONFLICT -> return DrainResult.DONE
+                DispatchResult.IDLE -> {
+                    val first = db.saleOutboxDao().firstUnacknowledged(merchant)
+                    return if (first != null && first.state != "CONFLICTING") DrainResult.RETRY else DrainResult.DONE
+                }
+            }
+        }
+        return DrainResult.RETRY
     }
     private suspend fun retry(event:SaleOutboxEntity,token:String,error:String) {
         val delay=minOf(6*60*60*1000L,1000L shl minOf(16,maxOf(0,event.retryCount-1)))
