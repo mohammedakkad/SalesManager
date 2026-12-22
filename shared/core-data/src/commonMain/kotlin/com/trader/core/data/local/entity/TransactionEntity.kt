@@ -1,5 +1,6 @@
 package com.trader.core.data.local.entity
 
+import com.trader.core.domain.model.currentTimeMillis
 import androidx.room.*
 import com.trader.core.domain.model.PaymentType
 import com.trader.core.domain.model.SyncStatus
@@ -27,7 +28,7 @@ data class TransactionEntity(
     val isPaid: Boolean,
     val paymentMethodId: Long? = null,
     val note: String = "",
-    val date: Long = System.currentTimeMillis(),
+    val date: Long = currentTimeMillis(),
     val paidAt: Long? = null,
     val paymentType: String = PaymentType.DEBT.name,
     val hasItems: Boolean = false,
