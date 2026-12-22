@@ -37,6 +37,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":shared:core-model"))
+            api(project(":shared:core-domain")) // the repository interfaces implemented here
             api(libs.coroutines.core)
             api(libs.room.runtime)
             api(libs.androidx.datastore.core)
