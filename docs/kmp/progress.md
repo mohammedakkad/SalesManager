@@ -78,10 +78,10 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
   - commit: "feat(kmp): K4.2 ..." · evidence: `FirebaseSyncService`, `ProductFirestoreService`, `ChatService`, `SellerRealtimeRecovery`, `FirebaseTime`, `FirebaseOutboxTransport` and `ConditionalProtocol` moved with their packages; the only edits are dropping the unused `androidx.work.await` import and making three helpers public. The same sources compile for Android (Firebase BoM 35.2.0) and desktop (`firebase-java-sdk` 0.8.6); the desktop side is compiled only, never run. `MerchantAdminService` (admin only) and the repositories that call Firebase stay in `:app`.
 Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed on Windows CI (commit `3108c8e`).
 
-- [ ] K4.3 Desktop implementation according to ADR-0002, one service per task:  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K4.4 Merchant isolation on desktop: port `MerchantIsolationTest` so it runs for both targets.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K4.3 Desktop implementation according to ADR-0002, one service per task:  
+  - commits: "feat(kmp): K4.3 ..." (two) · evidence: desktop start-up in `DesktopFirebase` (persistent folders under the app data directory, identifiers from the build environment); merchant status, customer, payment method and employee repositories and `OutboxDispatcher` are shared; contract tests of the app classes against the emulators cover activation, merchant status, catalog, transaction sync, outbox and chat on desktop. ADR-0002 condition 2: customer and payment method writes are confirmed before a row counts as synced, and resent by their own merchant (`RemoteWriteJournal`). **Not covered:** the contract tests run on the desktop JVM only (the Android build of the same source is covered by the existing mock-based tests, not against an emulator); `ActivationRepositoryImpl` and the other repositories stay in `:app`, and no desktop screen uses the remote layer yet; a real Firebase project has not been contacted.
+- [x] K4.4 Merchant isolation on desktop: port `MerchantIsolationTest` so it runs for both targets.  
+  - commit: "test(kmp): K4.4 ..." · evidence: `MerchantIsolationContractTest` runs four isolation scenarios with the shared repositories on the desktop database and the emulators; `MerchantIsolationTest` still runs unchanged for Android. **Not ported:** its two view-model scenarios (session management, automatic deactivation), until K5.
 - [ ] K4.5 Desktop background work: a scheduler service that replaces WorkManager jobs while the app runs (outbox dispatch, status checks, unpaid-debt reminder). One job per commit, with tests.  
   - commit: _pending_ · evidence: _pending_
 
@@ -156,6 +156,8 @@ Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed
   - commit: _pending_ · evidence: _pending_
 
 ## Post-migration backlog
+
+- Existing behaviour, found in K4.3: `deactivate()` keeps the local database, and customers and payment methods have no merchant column, so after switching accounts on one device the earlier merchant's rows stay visible and an edit sends them to the new account. Fixing it changes the Room schema (hard rule 7: ask first).
 
 - `MerchantIsolationTest.inventorySessionsStartUnderTheNewMerchant` is timing dependent (no wait for the view model's write). Make it await the second row. (do not touch during KMP)
 

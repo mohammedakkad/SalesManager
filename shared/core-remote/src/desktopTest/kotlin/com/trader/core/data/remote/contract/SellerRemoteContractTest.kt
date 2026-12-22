@@ -93,7 +93,8 @@ class SellerRemoteContractTest {
         FirebaseDatabase.getInstance().getReference("merchants/CODE-A/customers").get().await()
         Emulator.rtdbRelay.cut(); Emulator.firestoreRelay.cut()
 
-        sync.pushCustomer("CODE-A", Customer(id = 50, name = "offline", phone = ""))
+        val customer = async { sync.pushCustomer("CODE-A", Customer(id = 50, name = "offline", phone = "")) }
+        assertEquals(null, withTimeoutOrNull(1_000) { customer.await() }, "A push must wait for the server")
         assertEquals(null, withTimeoutOrNull(3_000) {
             sync.pushTransaction("CODE-A", Transaction(id = 51, customerId = 1, amount = 1.0, isPaid = true))
         }, "An awaited write must not report success without a server")
@@ -103,6 +104,7 @@ class SellerRemoteContractTest {
 
         Emulator.rtdbRelay.restore(); Emulator.firestoreRelay.restore()
         upload.await()
+        customer.await()
         names.first { list -> list.any { it.name == "other-device" } }
         eventually { "offline" in Emulator.rtdb("merchants/CODE-A/customers/50") }
         eventually { Emulator.rtdb("merchants/CODE-A/transactions/51") != "null" }

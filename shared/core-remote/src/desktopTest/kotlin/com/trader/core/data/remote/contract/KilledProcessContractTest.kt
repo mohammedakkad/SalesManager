@@ -66,7 +66,9 @@ fun main(arguments: Array<String>) {
                 products.fetchAllProducts("CODE-A")
                 customers.get().await()
                 Emulator.rtdbRelay.cut(); Emulator.firestoreRelay.cut()
-                FirebaseSyncService().pushCustomer("CODE-A", Customer(id = 70, name = "killed-c", phone = ""))
+                CoroutineScope(Dispatchers.Default).launch {
+                    FirebaseSyncService().pushCustomer("CODE-A", Customer(id = 70, name = "killed-c", phone = ""))
+                }
                 CoroutineScope(Dispatchers.Default).launch {
                     products.uploadProduct("CODE-A", Product(id = "killed", name = "killed-p", merchantId = "CODE-A"))
                 }

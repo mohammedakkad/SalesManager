@@ -3,6 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /merchants/CODE-A/{document=**} { allow read, write: if true; }
+    match /merchants/CODE-C/{document=**} { allow read, write: if true; }
     match /chat/CODE-A/{document=**} { allow read, write: if true; }
   }
 }

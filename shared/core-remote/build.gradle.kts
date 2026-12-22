@@ -34,6 +34,7 @@ kotlin {
     // firebase-java-sdk, which offers the same com.google.firebase.* classes.
     sourceSets {
         commonTest.dependencies { implementation(libs.test.kotlin) }
+        named("desktopTest") { dependencies { implementation(libs.test.mockk) } }
         commonMain.dependencies {
             api(project(":shared:core-domain"))
             api(project(":shared:core-data"))
@@ -83,6 +84,7 @@ tasks.register<Test>("firebaseContractTest") {
     testClassesDirs = desktopTest.testClassesDirs
     classpath = desktopTest.classpath
     include(contractTests)
+    forkEvery = 1 // one SDK per test class: its cache and connection state would leak between classes
     outputs.upToDateWhen { false }
 }
 

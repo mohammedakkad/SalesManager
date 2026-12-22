@@ -87,9 +87,9 @@ object Emulator {
     fun document(path: String) = call("GET", documents(path))
     fun documentPatch(path: String, fields: String) = call("PATCH", documents(path), """{"fields":$fields}""")
 
-    /** Empties both emulators and seeds merchant CODE-A (active) and CODE-B (disabled). */
+    /** Empties both emulators and seeds CODE-A and CODE-C (active) and CODE-B (disabled). */
     fun reset() {
-        rtdbPut("activation_codes", """{"CODE-A":{"status":"ACTIVE","isPermanent":true},"CODE-B":{"status":"DISABLED"}}""")
+        rtdbPut("activation_codes", """{"CODE-A":{"status":"ACTIVE","isPermanent":true},"CODE-B":{"status":"DISABLED"},"CODE-C":{"status":"ACTIVE","isPermanent":true}}""")
         rtdbPut("merchants", """{"CODE-A":{"customers":{"1":{"id":1,"name":"Ali"}}},"CODE-B":{"customers":{"9":{"id":9,"name":"secret"}}}}""")
         call("DELETE", "http://127.0.0.1:$FIRESTORE/emulator/v1/projects/$PROJECT/databases/(default)/documents")
         documentPatch("merchants/CODE-A/products/p1", """{"name":{"stringValue":"Tea"},"merchantId":{"stringValue":"CODE-A"}}""")

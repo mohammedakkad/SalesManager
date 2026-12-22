@@ -51,3 +51,16 @@ fixture with `python3 scripts/generate-offline-firebase.py` as CI does; it overw
 
 `scripts/qa-seller.sh` (Linux): tests, coverage gates, lint and debug assembly. Set `GRADLE_CMD=./gradlew` to use the wrapper.
 The `desktop (Windows)` job runs the desktop tests on `windows-latest`.
+
+## Firebase on desktop
+
+A desktop build has remote access only when these four values are set, as environment variables or in
+`~/.gradle/gradle.properties`, never in the repository: `DESKTOP_FIREBASE_PROJECT_ID`, `DESKTOP_FIREBASE_APPLICATION_ID`,
+`DESKTOP_FIREBASE_API_KEY`, `DESKTOP_FIREBASE_DATABASE_URL`. Without them the app uses local data only.
+
+The contract tests of the remote layer need Java 21 and Node:
+
+```
+npm install --global firebase-tools@15.0.0
+firebase emulators:exec --project demo-contract --config shared/core-remote/emulator/firebase.json "./gradlew :shared:core-remote:firebaseContractTest"
+```
