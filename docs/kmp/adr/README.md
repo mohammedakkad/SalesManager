@@ -26,7 +26,7 @@ An index entry marked "Not started" has a reserved number and no file.
 | ADR | Decision | Task | Status |
 |---|---|---|---|
 | [0001](0001-module-layout-and-plugins.md) | Module layout and plugins | K0.4 | Accepted (Windows run not verified) |
-| 0002 | Desktop Firebase strategy | K1.3 | Proposed, awaiting owner approval |
+| [0002](0002-desktop-firebase-strategy.md) | Desktop Firebase strategy | K1.3 | Proposed, awaiting owner approval |
 | 0003 | Charts on desktop | K5.5 | Not started |
 | 0004 | Arabic PDF on desktop | K6.1 | Not started |
 

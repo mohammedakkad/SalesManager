@@ -8,6 +8,8 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 - `baseline.md` supersedes the figures in section 0 of the master prompt. Test floors: JVM unit tests 1,192; `qa/pdf-verifier` 10 (10 PASS on each of API 24/28/33/35/36 in run #88); instrumented 19 executed per compose job on API 24/28/33/35/36 (20 in XML incl. 1 skipped `MinifiedSmokeTest`), R8 smoke lane on API 24/36 not verified from artifacts.
 - Seller QA runs on every PR to `production` (no `paths:` or draft filter): it started on PR #54 as run #91.
 
+- Batch of 2026-12-22 (K0.4, K0.5, K1.1, K1.2, K1.3 spike; code at `908dff8`): `scripts/qa-seller.sh` green. Unit tests app 292, salesmanager 884, admin 16 (1,192, equal to the floor) plus 4 in `:shared:core-model`; 0 failures, 0 skipped; lint 0 errors (seller 22, admin 23 warnings); line coverage 90.30%; coverage gates passed. Device tests and R8 build not run locally.
+
 ## Tasks
 
 
@@ -29,9 +31,9 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 - [x] K1.1 Add Compose Multiplatform, KMP and Room KMP versions to the catalog (no usage yet). Build green.  
   - commit: `6bec439` · evidence: catalog only, no module uses the entries; `:app:compileDebugKotlin` green; the same coordinates resolved, compiled and passed the AAR metadata check with compileSdk 36 in the K0.4 spike.
 - [x] K1.2 Create an empty `:shared:core-model` KMP module (android + desktop targets, `jvmShared` hierarchy). CI compiles it.  
-  - commit: the commit titled "build(kmp): K1.2 add the empty :shared:core-model KMP module" (hash backfilled later) · evidence: `:shared:core-model:testAndroidHostTest` 2/2 and `:shared:core-model:desktopTest` 2/2 (same two wiring tests on both targets); `checkCommonMainPurity` rejected a file with `java.*`, `System.`, `String.format`, `Math.` and Firebase use, and accepted a clean one. CI compiles and tests the module through `scripts/qa-seller.sh` (Seller QA); CI run not verified yet. Adds 4 test executions (floor: Android 1,192 + shared 4).
+  - commit: `908dff8` · evidence: `:shared:core-model:testAndroidHostTest` 2/2 and `:shared:core-model:desktopTest` 2/2 (same two wiring tests on both targets); `checkCommonMainPurity` rejected a file with `java.*`, `System.`, `String.format`, `Math.` and Firebase use, and accepted a clean one. CI compiles and tests the module through `scripts/qa-seller.sh` (Seller QA); CI run not verified yet. Adds 4 test executions (floor: Android 1,192 + shared 4).
 - [ ] K1.3 **Decision (stop and ask):** the desktop Firebase strategy. Evaluate with a spike:  
-  - commit: _pending_ · evidence: _pending_
+  - **Spike done, waiting for the owner decision.** commit: the commit titled "docs(kmp): K1.3 ADR-0002 desktop Firebase strategy (proposed)" (hash backfilled later) · evidence: ADR-0002 (Proposed) recommends option (c), `dev.gitlive:firebase-java-sdk` 0.8.6 in `desktopMain` only; 18/18 checks with the app's own remote classes against the local emulator on Linux. Windows, the real rules and packaging not verified. Owner inputs are listed in the ADR.
 - [ ] K1.4 Add a `desktopApp` module with `main()`, an empty window titled "مدير المبيعات", RTL, the app icon, and Arabic font resources. `./gradlew :desktopApp:run` works.  
   - commit: _pending_ · evidence: _pending_
 - [ ] K1.5 CI: add a `windows-latest` job that compiles desktop and runs desktop tests (no packaging yet). Linux jobs unchanged.  
