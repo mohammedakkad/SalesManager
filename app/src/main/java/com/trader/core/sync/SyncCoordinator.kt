@@ -32,7 +32,7 @@ class SyncCoordinator(
     private val transactionRepository: TransactionRepository,
     private val returnRepository: ReturnRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-) {
+) : PendingSync {
     // SupervisorJob: فشل coroutine واحدة لا يُلغي الأخريات
 
     /**
@@ -56,7 +56,7 @@ class SyncCoordinator(
      * يُستدعى تلقائياً عند استعادة الشبكة، أو يدوياً من أي ViewModel يحتاج "Force Sync".
      * كل مهمة في coroutine مستقلة — فشل إحداهما لا يوقف الأخرى.
      */
-    suspend fun syncAll() {
+    override suspend fun syncAll() {
         scope.launch {
             runCatching { stockRepository.syncPendingMovements() }
                 .onFailure { Log.e("SyncCoordinator", "syncPendingMovements failed", it) }

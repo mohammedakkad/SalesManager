@@ -284,6 +284,8 @@ val salesManagerModule = module {
             outboxDao = get<AppDatabase>().saleOutboxDao()
         )
     }
+    single<com.trader.core.sync.SyncStatusSource> { get<SyncStatusObserver>() }
+    single<com.trader.core.sync.PendingSync> { get<SyncCoordinator>() }
 
     // ── ViewModels ───────────────────────────────────────────────
     viewModel {

@@ -20,7 +20,7 @@ class SyncStatusObserver(
     private val stockMovementDao: StockMovementDao,
     private val invoiceItemDao: InvoiceItemDao,
     private val outboxDao: com.trader.core.data.local.dao.SaleOutboxDao? = null
-) {
+) : SyncStatusSource {
 
     private val legacyUnsyncedItems: Flow<List<UnsyncedItem>> = combine(
         transactionDao.observeUnsynced(),
@@ -99,7 +99,7 @@ class SyncStatusObserver(
             }) }
     }
 
-    val globalSyncState: Flow<GlobalSyncState> = combine(
+    override val globalSyncState: Flow<GlobalSyncState> = combine(
         allUnsyncedItems,
         invoiceItemDao.observeUnsyncedCount()
     ) { items, invoiceItemUnsyncedCount ->
@@ -112,5 +112,5 @@ class SyncStatusObserver(
         }
     }
 
-    val unsyncedItems: Flow<List<UnsyncedItem>> = allUnsyncedItems
+    override val unsyncedItems: Flow<List<UnsyncedItem>> = allUnsyncedItems
 }
