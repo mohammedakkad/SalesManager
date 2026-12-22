@@ -2,11 +2,6 @@ package com.trader.core.domain.model
 
 import java.util.UUID
 
-enum class EmployeeRole {
-    ADMIN,
-    CASHIER
-}
-
 data class Employee(
     val id: String = UUID.randomUUID().toString(),
     val merchantId: String = "",
