@@ -24,8 +24,8 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
   - commit: `d284515` · evidence: local throwaway branch `spike/k0.4-desktop` (not pushed); works with Compose Multiplatform 1.11.1, Kotlin 2.4.21, AGP 9.5.2, Gradle 9.9.2, compileSdk 36; 1.12+ needs compileSdk 37; Arabic RTL screen with IBM Plex checked on Linux (Xvfb). **Windows run: not verified** (no Windows machine), so K1.4 must confirm it.
 - [x] K0.5 Write `docs/kmp/architecture.md` (the target diagram above), `docs/kmp/platform-matrix.md` and `docs/kmp/adr/README.md`.  
   - commit: `00600b0` · evidence: `architecture.md`, `platform-matrix.md`, `adr/README.md`; repo claims grep-checked on `264b942`. Conflicts found for later tasks are listed in `architecture.md`: `Product` imports `AppNumberFormat` (module cycle, K2.2/K2.4), several models import `java.*` (K2.2), `PdfPageSink` exposes `android.graphics.Canvas` (K6). Mermaid rendering not verified.
-- [ ] K0.6 Arabic report to the owner, plus the list of decisions needed: K1.3, K5 charts, K6.1 PDF.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K0.6 Arabic report to the owner, plus the list of decisions needed: K1.3, K5 charts, K6.1 PDF.  
+  - report delivered to the owner in the working session on 2026-12-22. Decisions: K1.3 decided (ADR-0002); K5.5 charts and K6.1 PDF stay open until their spikes.
 
 ### K1 — Build foundation
 - [x] K1.1 Add Compose Multiplatform, KMP and Room KMP versions to the catalog (no usage yet). Build green.  
@@ -37,7 +37,7 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
 - [x] K1.4 Add a `desktopApp` module with `main()`, an empty window titled "مدير المبيعات", RTL, the app icon, and Arabic font resources. `./gradlew :desktopApp:run` works.  
   - commit: `40fc2ad` · evidence: `:desktopApp:test` 2/2 (resources packaged; title drawn on the right half); `:desktopApp:run` showed the window under Xvfb on Linux with IBM Plex Sans Arabic. Fonts are copied from `salesmanager/res/font` at build time, not duplicated. Window title bar and taskbar icon not visible without a window manager: not verified.
 - [x] K1.5 CI: add a `windows-latest` job that compiles desktop and runs desktop tests (no packaging yet). Linux jobs unchanged.  
-  - commit: `c1c0d18` · evidence: job `desktop (Windows)` added to `seller-qa.yml`; Linux jobs unchanged. CI result: pending.
+  - commit: `c1c0d18` · evidence: job `desktop (Windows)` added to `seller-qa.yml`; Linux jobs unchanged. CI: `desktop (Windows)` job succeeded on `c1c0d18` (run 51028456518, `windows-latest`, JDK 17): `:desktopApp:test` and `:shared:core-model:desktopTest` executed. The rendered screenshot is in artifact `desktop-windows-reports`; not viewed by eye yet.
 - [x] K1.6 Docs: `docs/kmp/developer-setup.md` (JDK, running desktop and Android, IDE plugin).  
   - commit: the commit titled "docs(kmp): K1.6 developer setup" (hash backfilled later) · evidence: `developer-setup.md`; desktop, shared and Android commands were run on Linux. Windows commands and the IDE plugin not verified.
 

@@ -82,6 +82,6 @@ A throwaway spike (local branch `spike/k0.4-desktop`, not pushed, not merged) te
 
 ## Not verified
 
-- **Running on Windows 10/11.** No Windows machine was available. To be confirmed by the owner with K1.4, or by the Windows CI job (K1.5).
+- **A visible window on Windows 10/11.** The Windows CI job (K1.5, `windows-latest`) compiles the desktop app and passes its off-screen render and RTL test. The window itself, the installer and Arabic shaping on Windows have not been looked at by a person.
 - JDK 17 (used by CI) for the desktop application; the spike used JDK 21.
 - R8 release build with Compose Multiplatform in the seller app; Room KSP on several targets (K3.1).
