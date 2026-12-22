@@ -1,9 +1,9 @@
 # ADR-0002: Desktop Firebase strategy
 
-- Status: **Proposed: awaiting owner decision**
+- Status: **Accepted**: option (c) with the three conditions under "Recommendation"
 - Date: 2026-12-22
 - Task: K1.3
-- Owner approval: pending (hard rule 7 of the master prompt)
+- Owner approval: given on 2026-12-22 (hard rule 7 of the master prompt). Inputs 2 to 5 at the end are still pending.
 
 Labels used below: **[observed]** = run in the spike; **[docs]** = stated by a linked source; **[code]** = read in this
 repository; **not verified** = neither. Everything ran on Linux with Java 21 against the local Firebase Emulator Suite
@@ -173,7 +173,7 @@ Conditions to attach to an approval:
 
 ## Inputs required from the owner
 
-1. **Decision:** approve (c) with the three conditions, or choose (a) or (b).
+1. ~~**Decision:** approve (c) with the three conditions, or choose (a) or (b).~~ Done: (c) approved.
 2. The **rules text** of the Realtime Database and of Firestore (Rules tab of each), including the `.indexOn` entries.
 3. **How are `merchants/{id}` documents keyed in Firestore?** The seller writes to `merchants/{activationCode}/...`, but the admin app
    creates merchants with `add()` (an automatic id, `MerchantAdminService.kt`), and `FirestoreMigrationHelper` lists ids of both

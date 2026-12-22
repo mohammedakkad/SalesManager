@@ -22,7 +22,7 @@ Since K1.2 there is also `:shared:core-model`: the KMP module exists with its so
 | `:shared:core-model` | KMP | Domain models and value types | K1.2 |
 | `:shared:core-domain` | KMP | Repository interfaces, use cases, `MerchantContext`, pure parts of `AppNumberFormat` | K2.4, K2.5 |
 | `:shared:core-data` | KMP | Room entities, DAOs, repository implementations, DataStore, backup crypto | K3.1 |
-| `:shared:core-remote` | KMP | Remote interfaces; Firebase on Android; desktop implementation undecided (K1.3) | K4.1 |
+| `:shared:core-remote` | KMP | Remote interfaces; Firebase on Android and, per ADR-0002, `firebase-java-sdk` on desktop | K4.1 |
 | `:shared:core-pdf` | KMP | PDF layout engine and `PdfPageSink`; desktop sink undecided (K6.1) | K6.2 |
 | `:shared:seller-ui` | KMP | Compose Multiplatform screens, view models, navigation, theme, resources | K5.1 |
 | `:salesmanager` | Android application, thin | `Application`, `MainActivity`, FCM, WorkManager, CameraX, Android DI | shrinks from K2 on |

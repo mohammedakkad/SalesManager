@@ -15,9 +15,9 @@ No desktop code is on this branch at this commit, so every desktop entry is a pl
 | Database | Room, `core/data/local/db/AppDatabase.kt`: version 25, file `sales_manager.db` | Room KMP with `BundledSQLiteDriver`, `%APPDATA%\SalesManager\salesmanager.db` | Shared entities and DAOs; driver and path per platform | K3.1 to K3.3 | Not started |
 | Preferences | DataStore `settings`, `core/data/local/DataStoreProvider.kt` | DataStore KMP with a file path | Shared `DataStore<Preferences>`; path per platform | K3.4 | Not started |
 | Dependency injection | Koin, `sm/di/SalesManagerModule.kt` | Koin | Shared modules plus one platform module per app | K1.4 onwards | Not started |
-| Firebase Realtime Database and Firestore | Firebase Android SDK: `core/data/remote`, `core/data/repository`, `sm/sales/outbox/FirebaseOutboxTransport.kt`, `sm/ui/settings/sessions/SessionsViewModel.kt` | Undecided | Remote interfaces in `:shared:core-remote` | K1.3, K4.1 to K4.4 | **Undecided** (ADR-0002) |
-| Firebase Auth | Not used by the seller; only `admin/src/main/java/com/trader/admin/ui/auth/AuthViewModel.kt` | Undecided | Activation interface | K1.3, K4.3 | **Undecided** (ADR-0002) |
-| Push messages | FCM, `sm/ChatNotificationService.kt` | No push; realtime listeners while open, plus tray notifications | Notification interface | K8.3 | Not started; the listener part depends on K1.3 |
+| Firebase Realtime Database and Firestore | Firebase Android SDK: `core/data/remote`, `core/data/repository`, `sm/sales/outbox/FirebaseOutboxTransport.kt`, `sm/ui/settings/sessions/SessionsViewModel.kt` | `dev.gitlive:firebase-java-sdk` 0.8.6 in `desktopMain` (ADR-0002) | Remote interfaces in `:shared:core-remote` | K1.3, K4.1 to K4.4 | Not started (ADR-0002 accepted) |
+| Firebase Auth | Not used by the seller; only `admin/src/main/java/com/trader/admin/ui/auth/AuthViewModel.kt` | `dev.gitlive:firebase-java-sdk` 0.8.6 in `desktopMain` (ADR-0002) | Activation interface | K1.3, K4.3 | Not started (ADR-0002 accepted) |
+| Push messages | FCM, `sm/ChatNotificationService.kt` | No push; realtime listeners while open, plus tray notifications | Notification interface | K8.3 | Not started; listeners come from the ADR-0002 SDK |
 | Local notifications | `sm/service/NotificationService.kt`, `core/util/ExpiryNotificationHelper.kt`, workers | Tray notifications while the app runs | Notification interface | K8.3 | Not started |
 | Background work | WorkManager: `core/worker/StatusCheckWorker.kt`, `sm/sales/outbox/SaleOutboxWork.kt`, `sm/worker/LowStockCheckWorker.kt`, `sm/worker/UnpaidDebtWorker.kt`, `sm/update/BackgroundUpdateWorker.kt` | Coroutine scheduler while the app runs | Scheduler interface; shared job logic | K4.5 | Not started |
 | Network state | `core/util/NetworkMonitor.kt` (`ConnectivityManager`) | Not specified in the master prompt | Network monitor interface | None assigned (needed by K4.5) | Gap |
@@ -33,7 +33,7 @@ No desktop code is on this branch at this commit, so every desktop entry is a pl
 
 ## Notes
 
-- **Firebase offline cache:** `sm/SalesManagerApp.kt` calls `FirebaseDatabase.setPersistenceEnabled(true)`. Whether desktop can match it is not verified; it is a K1.3 criterion.
+- **Firebase offline cache:** `sm/SalesManagerApp.kt` calls `FirebaseDatabase.setPersistenceEnabled(true)`. Whether desktop can match it is not verified; ADR-0002 treats the desktop RTDB disk queue as unofficial.
 - **Security rules:** the repository holds no Firebase rules, so what the server allows an unauthenticated client to do is not verified.
 - **Database file names differ** (`sales_manager.db` on Android, `salesmanager.db` in K3.3). The files are never shared, so this is harmless, but it should be deliberate.
 - **Update feed:** the Android checker reads `releases/latest` and returns no update when that release has no `salesmanager-release.apk`. If K9.3 publishes
