@@ -101,6 +101,7 @@ dependencies {
     testImplementation(libs.test.mockwebserver)
     testImplementation(libs.test.koin)
     implementation(project(":app"))
+    implementation(project(":shared:seller-ui"))
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.activity.compose)
     // ── ML Kit Barcode ────────────────────────────────────────

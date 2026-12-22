@@ -60,6 +60,7 @@ test-pdfbox = { module = "org.apache.pdfbox:pdfbox", version = "3.0.8" }
 
 androidx-core-ktx             = { group = "androidx.core",            name = "core-ktx",                    version.ref = "coreKtx" }
 androidx-lifecycle-runtime    = { group = "androidx.lifecycle",       name = "lifecycle-runtime-ktx",        version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-core = { group = "androidx.lifecycle", name = "lifecycle-viewmodel",         version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel  = { group = "androidx.lifecycle",       name = "lifecycle-viewmodel-compose",  version.ref = "lifecycle" }
 androidx-activity-compose     = { group = "androidx.activity",        name = "activity-compose",             version.ref = "activityCompose" }
 androidx-datastore-core       = { group = "androidx.datastore",       name = "datastore-preferences-core",   version.ref = "datastore" }
