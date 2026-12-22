@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
+import com.trader.core.domain.model.randomUuidString
 
 
 /**
@@ -32,7 +32,7 @@ private fun String.filterPositiveDecimal(): String {
 }
 
 data class UnitDraft(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = randomUuidString(),
     val unitType: UnitType = UnitType.PIECE,
     val unitLabel: String = "حبة",
     val price: String = "",
