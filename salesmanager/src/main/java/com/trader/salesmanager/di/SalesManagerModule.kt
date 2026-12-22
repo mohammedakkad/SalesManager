@@ -243,6 +243,9 @@ val salesManagerModule = module {
         ReturnRepositoryImpl(get(), get(), get(), get(), NO_PINNED_MERCHANT, get(), get(),
             outboxJournal = commands::journalReturn)
     }
+    single<com.trader.core.domain.repository.SessionRepository> {
+        com.trader.core.data.repository.SessionRepositoryImpl(get())
+    }
     single<ReportsRepository> {
         ReportsRepositoryImpl(get(), get(), get())
     }
@@ -365,7 +368,7 @@ val salesManagerModule = module {
     }
     viewModel {
         SessionsViewModel(
-            sessionDao = get(),
+            sessions = get(),
             merchant = get()
         )
     }
