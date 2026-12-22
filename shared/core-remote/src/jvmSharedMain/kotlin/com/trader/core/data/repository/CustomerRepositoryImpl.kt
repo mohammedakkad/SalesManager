@@ -20,7 +20,8 @@ class CustomerRepositoryImpl(
     private val transactionDao: TransactionDao,
     private val sync: FirebaseSyncService,
     private val activationRepo: ActivationRepository,
-    private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val journal: RemoteWriteJournal = RemoteWriteJournal(null),
 ) : CustomerRepository {
 
 
@@ -33,15 +34,17 @@ class CustomerRepositoryImpl(
             activationRepo.observeMerchantCode()
             .distinctUntilChanged()
             .collectLatest {
-                code ->
+                code -> coroutineScope {
                 // collectLatest cancels the previous merchant listener even on logout.
-                if (code.isBlank()) return@collectLatest
+                if (code.isBlank()) return@coroutineScope
+                launch { resendUnconfirmed(code) }
                 sync.observeCustomers(code).recoverSellerRealtime().collect {
                     list ->
                     list.forEach {
                         if (it.id != -1L) dao.mergeSyncedCustomer(CustomerEntity.fromDomain(it))
                     }
                 }
+            }
             }
         }
     }
@@ -73,23 +76,13 @@ class CustomerRepositoryImpl(
     override suspend fun insertCustomer(c: Customer): Long {
         val entity = CustomerEntity.fromDomain(c.copy(syncStatus = SyncStatus.PENDING))
         val id = dao.insertCustomer(entity)
-        syncScope.launch {
-            try {
-                sync.pushCustomer(code(), c.copy(id = id))
-                dao.markCustomerSynced(id)
-            } catch (_: Exception) {}
-        }
+        push(c.copy(id = id))
         return id
     }
 
     override suspend fun updateCustomer(c: Customer) {
         dao.updateCustomer(CustomerEntity.fromDomain(c.copy(syncStatus = SyncStatus.PENDING)))
-        syncScope.launch {
-            try {
-                sync.pushCustomer(code(), c)
-                dao.markCustomerSynced(c.id)
-            } catch (_: Exception) {}
-        }
+        push(c)
     }
 
     override suspend fun deleteCustomer(c: Customer) {
@@ -97,10 +90,48 @@ class CustomerRepositoryImpl(
         // ✅ تحويل العمليات للزبون الزائر قبل الحذف — يمنع CASCADE DELETE
         transactionDao.reassignToVisitor(c.id)
         dao.deleteCustomer(CustomerEntity.fromDomain(c))
-        syncScope.launch {
-            try {
-                sync.deleteCustomer(code(), c.id)
-            } catch (_: Exception) {}
+        // The merchant is read now: by the time the write is sent another account may be active.
+        val merchantId = code()
+        syncScope.launch { bestEffort { delete(journal.begin(merchantId, KIND, c.id, null)) } }
+    }
+
+    private suspend fun push(c: Customer) {
+        val merchantId = code()
+        syncScope.launch { bestEffort { send(journal.begin(merchantId, KIND, c.id, fingerprint(c)), c) } }
+    }
+
+    /** The row counts as synced only when the server confirmed its latest content. */
+    private suspend fun send(entry: RemoteWriteJournal.Entry, c: Customer) {
+        sync.pushCustomer(entry.merchantId, c)
+        if (journal.confirm(entry)) dao.markCustomerSynced(c.id)
+    }
+
+    private suspend fun delete(entry: RemoteWriteJournal.Entry) {
+        sync.deleteCustomer(entry.merchantId, entry.id)
+        journal.confirm(entry)
+    }
+
+    /** Writes this merchant made that never got a confirmation, for example because the app was closed offline. */
+    private suspend fun resendUnconfirmed(merchantId: String) = bestEffort {
+        journal.pending(merchantId, KIND).forEach { entry ->
+            val row = dao.getCustomerById(entry.id)?.toDomain()
+            bestEffort {
+                when {
+                    entry.fingerprint == null -> if (row == null) delete(entry)
+                    // Another account may have reused this id since; only the content this merchant wrote is sent.
+                    row != null && fingerprint(row) == entry.fingerprint -> send(entry, row)
+                }
+            }
         }
     }
+
+    private fun fingerprint(c: Customer) = RemoteWriteJournal.fingerprint(c.name, c.phone, c.createdAt)
+
+    private suspend fun bestEffort(block: suspend () -> Unit) {
+        try { block() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) {}
+    }
+
+    private companion object { const val KIND = "customer" }
 }

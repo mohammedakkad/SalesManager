@@ -150,6 +150,9 @@ val salesManagerModule = module {
     }
 
     // ── Repositories ─────────────────────────────────────────────
+    single {
+        com.trader.core.data.repository.RemoteWriteJournal(androidContext().appDataStore)
+    }
     single<ActivationRepository> {
         ActivationRepositoryImpl(
             androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get()
@@ -171,13 +174,13 @@ val salesManagerModule = module {
     single { com.trader.salesmanager.sales.outbox.SaleOutboxLifecycle(androidContext(), get(), get()) }
 
     single<CustomerRepository> {
-        CustomerRepositoryImpl(get(), get(), get(), get())
+        CustomerRepositoryImpl(get(), get(), get(), get(), journal = get())
     }
     single<TransactionRepository> {
         TransactionRepositoryImpl(get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get())
     }
     single<PaymentMethodRepository> {
-        PaymentMethodRepositoryImpl(get(), get(), get(), get(), get())
+        PaymentMethodRepositoryImpl(get(), get(), get(), get(), get(), journal = get())
     }
     single<CashBoxRepository> {
         CashBoxRepositoryImpl(get(), get(), get(), get(), get(), get())

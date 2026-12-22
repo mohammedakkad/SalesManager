@@ -22,18 +22,21 @@ data class MerchantData(
     val cashBoxMovements: List<CashBoxMovement> = emptyList()
 )
 
-/** Merchant data that syncs live between devices. Every call is scoped to one [merchantCode]. */
+/**
+ * Merchant data that syncs live between devices. Every call is scoped to one [merchantCode].
+ * A push or delete returns only after the server confirmed it, so it suspends while the device is offline.
+ */
 interface SyncRemote {
     suspend fun fetchAllData(merchantCode: String): MerchantData
     fun observeCustomers(merchantCode: String): Flow<List<Customer>>
-    fun pushCustomer(merchantCode: String, c: Customer)
-    fun deleteCustomer(merchantCode: String, id: Long)
+    suspend fun pushCustomer(merchantCode: String, c: Customer)
+    suspend fun deleteCustomer(merchantCode: String, id: Long)
     fun observeTransactions(merchantCode: String): Flow<List<AppTransaction>>
     suspend fun pushTransaction(merchantCode: String, t: AppTransaction)
     suspend fun deleteTransaction(merchantCode: String, id: Long)
     fun observePaymentMethods(merchantCode: String): Flow<List<PaymentMethod>>
-    fun pushPaymentMethod(merchantCode: String, m: PaymentMethod)
-    fun deletePaymentMethod(merchantCode: String, id: Long)
+    suspend fun pushPaymentMethod(merchantCode: String, m: PaymentMethod)
+    suspend fun deletePaymentMethod(merchantCode: String, id: Long)
     fun observeInvoiceItems(merchantCode: String): Flow<List<InvoiceItem>>
     suspend fun pushInvoiceItems(merchantCode: String, items: List<InvoiceItem>)
     suspend fun deleteInvoiceItemsForTransaction(merchantCode: String, transactionId: Long)

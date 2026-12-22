@@ -1,8 +1,8 @@
 package com.trader.salesmanager.sales.outbox
 
-import androidx.room.withTransaction
 import com.google.gson.Gson
 import com.trader.core.data.local.db.AppDatabase
+import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.entity.SaleOutboxEntity
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +27,7 @@ class OutboxDispatcher(
         if(event==null) {
             if(currentMerchant()!=merchant) return DispatchResult.PAUSED
             // Recover status rows left by an older worker, even when no new sale is submitted.
-            db.withTransaction {
+            db.inTransaction {
                 if(!db.saleOutboxDao().hasOutstandingFor(merchant)) acknowledgeDrainedQueue(merchant)
                 currentCoroutineContext().ensureActive()
             }
@@ -47,7 +47,7 @@ class OutboxDispatcher(
                     val changed=db.saleOutboxDao().finishAttempt(event.eventId,event.aggregateRevision,token,"CONFLICTING",0,clock(),result.reason.take(160))
                     if(changed==1) DispatchResult.CONFLICT else DispatchResult.STALE
                 }
-                is RemoteDelivery.Applied -> db.withTransaction {
+                is RemoteDelivery.Applied -> db.inTransaction {
                     val changed=db.saleOutboxDao().acknowledge(event.eventId,event.aggregateRevision,token,clock(),result.receipt.take(200))
                     if(changed==1) {
                         if(!db.saleOutboxDao().hasOutstandingFor(merchant)) acknowledgeDrainedQueue(merchant)

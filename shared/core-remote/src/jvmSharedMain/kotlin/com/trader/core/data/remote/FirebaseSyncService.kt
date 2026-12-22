@@ -746,14 +746,14 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    override fun pushCustomer(merchantCode: String, c: Customer) {
+    override suspend fun pushCustomer(merchantCode: String, c: Customer) {
         db.reference.child("merchants").child(merchantCode).child("customers")
             .child(c.id.toString())
-            .setValue(mapOf("id" to c.id, "name" to c.name, "phone" to c.phone, "createdAt" to c.createdAt))
+            .setValue(mapOf("id" to c.id, "name" to c.name, "phone" to c.phone, "createdAt" to c.createdAt)).await()
     }
 
-    override fun deleteCustomer(merchantCode: String, id: Long) {
-        db.reference.child("merchants").child(merchantCode).child("customers").child(id.toString()).removeValue()
+    override suspend fun deleteCustomer(merchantCode: String, id: Long) {
+        db.reference.child("merchants").child(merchantCode).child("customers").child(id.toString()).removeValue().await()
     }
 
     override suspend fun pushTransaction(merchantCode: String, t: AppTransaction) {
@@ -806,13 +806,13 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         db.reference.child("merchants").child(merchantCode).child("transactions").child(id.toString()).removeValue().await()
     }
 
-    override fun pushPaymentMethod(merchantCode: String, m: PaymentMethod) {
+    override suspend fun pushPaymentMethod(merchantCode: String, m: PaymentMethod) {
         db.reference.child("merchants").child(merchantCode).child("payment_methods")
-            .child(m.id.toString()).setValue(mapOf("id" to m.id, "name" to m.name, "type" to m.type.name))
+            .child(m.id.toString()).setValue(mapOf("id" to m.id, "name" to m.name, "type" to m.type.name)).await()
     }
 
-    override fun deletePaymentMethod(merchantCode: String, id: Long) {
-        db.reference.child("merchants").child(merchantCode).child("payment_methods").child(id.toString()).removeValue()
+    override suspend fun deletePaymentMethod(merchantCode: String, id: Long) {
+        db.reference.child("merchants").child(merchantCode).child("payment_methods").child(id.toString()).removeValue().await()
     }
 
     override suspend fun pushInvoiceItems(merchantCode: String, items: List<InvoiceItem>) {
