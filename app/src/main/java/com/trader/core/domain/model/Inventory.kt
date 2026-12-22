@@ -39,5 +39,3 @@ data class InventorySessionItem(
     val difference: Double
         get() = (actualQuantity ?: systemQuantity) - systemQuantity
 }
-
-enum class InventoryStatus { IN_PROGRESS, FINISHED }
