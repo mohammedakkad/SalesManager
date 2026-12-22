@@ -7,6 +7,7 @@ import com.trader.core.data.remote.ChatService
 import com.trader.core.data.remote.CloudinaryUploader
 import com.trader.core.data.remote.FirebaseSyncService
 import com.trader.core.data.remote.ProductFirestoreService
+import com.trader.core.data.local.appDataStore
 import com.trader.core.data.repository.ActivationRepositoryImpl
 import com.trader.core.data.repository.CashBoxRepositoryImpl
 import com.trader.core.data.repository.ChatRepositoryImpl
@@ -194,7 +195,7 @@ val salesManagerModule = module {
         LowStockAlertRepositoryImpl(get(), get(), get())
     }
     single<LowStockSettingsRepository> {
-        LowStockSettingsRepositoryImpl(androidContext())
+        LowStockSettingsRepositoryImpl(androidContext().appDataStore)
     }
     single<StockRepository> {
         StockRepositoryImpl(

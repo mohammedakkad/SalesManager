@@ -1,10 +1,10 @@
 package com.trader.core.data.repository
 
-import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import com.trader.core.data.local.appDataStore
 import com.trader.core.domain.repository.LowStockAlertSettings
 import com.trader.core.domain.repository.LowStockSettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -12,11 +12,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class LowStockSettingsRepositoryImpl(
-    private val context: Context
+    private val dataStore: DataStore<Preferences>
 ) : LowStockSettingsRepository {
 
     override val settings: Flow<LowStockAlertSettings> =
-        context.appDataStore.data.map { preferences ->
+        dataStore.data.map { preferences ->
             LowStockAlertSettings(
                 enabled = preferences[ENABLED_KEY] ?: true,
                 preferredHour = preferences[PREFERRED_HOUR_KEY]
@@ -27,12 +27,12 @@ class LowStockSettingsRepositoryImpl(
     override suspend fun getSettings(): LowStockAlertSettings = settings.first()
 
     override suspend fun setEnabled(enabled: Boolean) {
-        context.appDataStore.edit { it[ENABLED_KEY] = enabled }
+        dataStore.edit { it[ENABLED_KEY] = enabled }
     }
 
     override suspend fun setPreferredHour(hour: Int) {
         require(hour in 0..23)
-        context.appDataStore.edit { it[PREFERRED_HOUR_KEY] = hour }
+        dataStore.edit { it[PREFERRED_HOUR_KEY] = hour }
     }
 
     companion object {
