@@ -2,12 +2,6 @@ package com.trader.core.domain.model
 
 import com.google.firebase.Timestamp
 
-enum class MessageStatus {
-    SENDING,    // pending في الـ local (لم يُرفع بعد)
-    SENT,       // وصلت لـ Firestore          ✓ رمادي
-    READ        // قرأها الطرف الثاني         ✓✓ ملون
-}
-
 data class ChatMessage(
     val id: String = "",
     val text: String = "",
