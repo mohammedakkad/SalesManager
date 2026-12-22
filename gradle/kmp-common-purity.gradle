@@ -10,7 +10,8 @@ def purity = tasks.register('checkCommonMainPurity') {
     inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(stamp)
     doLast {
-        def forbidden = ~/(?<![\w.])(?:(?:java|javax|android|dalvik|com\.google\.firebase|com\.google\.gson)\.[A-Za-z]|(?:System|Math|Thread|Runtime|Class|Integer|String)\.[a-z]\w*\()/
+        // "fun String.x(" declares a Kotlin extension; it is not a use of java.lang.
+        def forbidden = ~/(?<![\w.])(?<!\bfun )(?:(?:java|javax|android|dalvik|com\.google\.firebase|com\.google\.gson)\.[A-Za-z]|(?:System|Math|Thread|Runtime|Class|Integer|String)\.[a-z]\w*\()/
         def noise = ~/(?s)\/\*.*?\*\/|\/\/[^\n]*|"""(?:.*?)"""|"(?:\\.|[^"\\\n])*"/
         def violations = []
         sources.files.sort().each { file ->
