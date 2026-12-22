@@ -10,6 +10,7 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
 dependencies {
+    implementation(project(":shared:core-data"))
     implementation(compose.desktop.currentOs)
     implementation(libs.cmp.material3)
     testImplementation(libs.test.kotlin)

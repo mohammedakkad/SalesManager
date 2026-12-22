@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.android.kmp.library)
     // Compose compiler for the same class stability these entities had when :app compiled them.
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room)
 }
 
 kotlin {
@@ -38,8 +40,18 @@ kotlin {
             api(libs.room.runtime)
             implementation(libs.cmp.runtime)
         }
+        androidMain.dependencies { api(libs.room.ktx) }
+        val desktopMain by getting
+        desktopMain.dependencies { implementation(libs.androidx.sqlite.bundled) }
         commonTest.dependencies { implementation(libs.test.kotlin) }
     }
 }
+
+dependencies {
+    add("kspAndroid", libs.room.compiler)
+    add("kspDesktop", libs.room.compiler)
+}
+
+room { schemaDirectory("$projectDir/schemas") }
 
 apply(from = rootProject.file("gradle/kmp-common-purity.gradle"))

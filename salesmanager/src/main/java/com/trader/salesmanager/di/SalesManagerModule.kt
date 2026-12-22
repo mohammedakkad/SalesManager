@@ -1,5 +1,6 @@
 package com.trader.salesmanager.di
 
+import com.trader.core.data.local.db.build
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.manager.EmployeeSessionManager
 import com.trader.core.data.remote.ChatService

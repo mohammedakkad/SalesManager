@@ -1,8 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.androidx.room)
     jacoco
 }
 
@@ -12,7 +10,7 @@ android {
     defaultConfig {
         minSdk = 24
     }
-    sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")
+    sourceSets.getByName("test").assets.srcDir(rootProject.file("shared/core-data/schemas"))
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11; targetCompatibility = JavaVersion.VERSION_11
@@ -49,7 +47,6 @@ dependencies {
     api(libs.koin.compose)
     api(libs.room.runtime)
     api(libs.room.ktx)
-    ksp(libs.room.compiler)
     api(platform(libs.firebase.bom))
     api(libs.firebase.database)
     api(libs.firebase.auth)
@@ -66,8 +63,6 @@ dependencies {
     api(libs.coil.network.okhttp)
 }
 apply(from = rootProject.file("gradle/qa-coverage.gradle"))
-
-room { schemaDirectory("$projectDir/schemas") }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) } }
 
