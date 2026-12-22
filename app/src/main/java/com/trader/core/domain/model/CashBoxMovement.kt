@@ -13,10 +13,3 @@ data class CashBoxMovement(
     val merchantId: String = "",
     val syncStatus: SyncStatus = SyncStatus.PENDING
 )
-
-enum class AdjustmentReason {
-    CORRECTION,
-    COUNT,
-    TRANSFER,
-    OTHER
-}
