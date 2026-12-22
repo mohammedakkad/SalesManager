@@ -9,11 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.util.UUID
 
-sealed class RemoteDelivery {
-    data class Applied(val receipt: String): RemoteDelivery()
-    data class Conflict(val reason: String): RemoteDelivery()
-}
-fun interface OutboxTransport { suspend fun deliver(event: SaleOutboxEntity): RemoteDelivery }
 enum class DispatchResult { IDLE, ACKNOWLEDGED, RETRY, CONFLICT, PAUSED, STALE }
 
 class OutboxDispatcher(

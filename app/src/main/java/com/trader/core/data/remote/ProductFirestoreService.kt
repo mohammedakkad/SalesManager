@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
-class ProductFirestoreService {
+class ProductFirestoreService : ProductRemote {
     private val db = FirebaseFirestore.getInstance()
     private fun merchantRef(merchantId: String) =
     db.collection("merchants").document(merchantId)
@@ -21,18 +21,18 @@ class ProductFirestoreService {
 
     // ── رفع ──────────────────────────────────────────────────────
 
-    suspend fun uploadProduct(merchantId: String, product: Product) {
+    override suspend fun uploadProduct(merchantId: String, product: Product) {
         merchantRef(merchantId).collection("products").document(product.id)
         .set(product.toMap()).await()
     }
 
-    suspend fun uploadUnit(merchantId: String, unit: ProductUnit) {
+    override suspend fun uploadUnit(merchantId: String, unit: ProductUnit) {
         // ✅ الموقع الجديد داخل المنتج
         unitsRef(merchantId, unit.productId).document(unit.id)
         .set(unit.toMap()).await()
     }
 
-    suspend fun deleteProduct(merchantId: String, productId: String) {
+    override suspend fun deleteProduct(merchantId: String, productId: String) {
         // احذف الوحدات أولاً ثم المنتج
         val units = unitsRef(merchantId, productId).get().await()
         if (units.documents.isNotEmpty()) {
@@ -45,16 +45,16 @@ class ProductFirestoreService {
         merchantRef(merchantId).collection("products").document(productId).delete().await()
     }
 
-    suspend fun deleteUnit(merchantId: String, unitId: String, productId: String) {
+    override suspend fun deleteUnit(merchantId: String, unitId: String, productId: String) {
         unitsRef(merchantId, productId).document(unitId).delete().await()
     }
 
-    suspend fun uploadMovement(merchantId: String, movement: StockMovement) {
+    override suspend fun uploadMovement(merchantId: String, movement: StockMovement) {
         merchantRef(merchantId).collection("stock_movements").document(movement.id)
         .set(movement.toMap()).await()
     }
 
-    suspend fun uploadInvoiceItems(merchantId: String, items: List<InvoiceItem>) {
+    override suspend fun uploadInvoiceItems(merchantId: String, items: List<InvoiceItem>) {
         if (items.isEmpty()) return
         val batch = db.batch()
         items.forEach {
@@ -69,7 +69,7 @@ class ProductFirestoreService {
 
     // ── سحب كامل عند إعادة التثبيت / التفعيل ────────────────────
 
-    suspend fun fetchAllProducts(merchantId: String): List<Product> {
+    override suspend fun fetchAllProducts(merchantId: String): List<Product> {
         return run {
             merchantRef(merchantId).collection("products")
             .get().await()
@@ -94,7 +94,7 @@ class ProductFirestoreService {
     }
 
     // ✅ جلب وحدات منتج معين من subcollection
-    suspend fun fetchUnitsForProduct(merchantId: String, productId: String): List<ProductUnit> {
+    override suspend fun fetchUnitsForProduct(merchantId: String, productId: String): List<ProductUnit> {
         val documents = unitsRef(merchantId, productId).get().await().documents
         // Reject a malformed monetary/stock snapshot as a whole. Dropping only one
         // unit could make reconciliation interpret that missing row as a deletion.
@@ -129,7 +129,7 @@ class ProductFirestoreService {
 
     // ── مراقبة real-time ──────────────────────────────────────────
 
-    fun observeProducts(merchantId: String): Flow<List<Product>> = callbackFlow {
+    override fun observeProducts(merchantId: String): Flow<List<Product>> = callbackFlow {
         val listener = merchantRef(merchantId).collection("products")
         .addSnapshotListener {
             snapshot, error ->
@@ -166,11 +166,11 @@ class ProductFirestoreService {
     // ✅ المسار الصحيح: units داخل subcollection المنتج
     // يحتاج productId لأن الوحدات مخزنة في products/{productId}/units/{unitId}
 
-    suspend fun getRemoteQuantity(merchantId: String, unitId: String, productId: String): Double? =
+    override suspend fun getRemoteQuantity(merchantId: String, unitId: String, productId: String): Double? =
         unitsRef(merchantId, productId).document(unitId)
             .get().await().getDouble("quantityInStock")
 
-    suspend fun updateRemoteQuantity(merchantId: String, unitId: String, qty: Double, productId: String) {
+    override suspend fun updateRemoteQuantity(merchantId: String, unitId: String, qty: Double, productId: String) {
         unitsRef(merchantId, productId).document(unitId)
             .update("quantityInStock", qty, "updatedAt", System.currentTimeMillis()).await()
     }

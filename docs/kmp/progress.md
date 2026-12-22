@@ -72,8 +72,8 @@ Branch: `feat/kmp-android-desktop` (merged with `production` @ 44229d1, PRs #52/
   - commit: "feat(kmp): K3.6 ..." · evidence: `BackupCrypto`, `BackupPayload`, `BackupMigrator`, the ZIP/JSON codec and the database collect/restore logic are in `:shared:core-data` jvmSharedMain (packages unchanged); `BackupManager` keeps its API on Android. A backup exported by the Android code **before** the move restores on desktop (`DesktopBackupTest`), and a desktop export restores on Android (`DesktopBackupRestoreTest`). Desktop checks ran on Linux and in the Windows CI job; on a physical device and with a large real backup: not verified. No desktop UI for backup yet.
 
 ### K4 — Remote layer (after K1.3 approval)
-- [ ] K4.1 Define the remote interfaces in commonMain (activation, merchant status, sync, chat, products, outbox transport) from the current classes, signatures only.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K4.1 Define the remote interfaces in commonMain (activation, merchant status, sync, chat, products, outbox transport) from the current classes, signatures only.  
+  - commit: "feat(kmp): K4.1 ..." · evidence: `ActivationRemote`, `SyncRemote`, `ProductRemote` (core-domain commonMain, no Firebase types) and `OutboxTransport`/`RemoteDelivery` (core-data commonMain) are implemented by the current Android classes, so the compiler checks the signatures; `ChatService` implements the existing `ChatRepository`; merchant status already has `MerchantStatusRepository`. Left out: `fetchMerchantActivationData` (returns a Firebase type, no callers) and the admin-only `MerchantAdminService`.
 - [ ] K4.2 Move the Android Firebase implementations to `:shared:core-remote` androidMain, unchanged.  
   - commit: _pending_ · evidence: _pending_
 - [ ] K4.3 Desktop implementation according to ADR-0002, one service per task:  
