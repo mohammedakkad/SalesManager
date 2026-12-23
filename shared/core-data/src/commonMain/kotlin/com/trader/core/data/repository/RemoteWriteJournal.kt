@@ -49,8 +49,14 @@ class RemoteWriteJournal(private val store: DataStore<Preferences>?) {
     fun release(entry: Entry) = sending.update { it - entry.token }
 
     /** The entries to send again: unconfirmed and not already being sent. */
-    suspend fun unsent(merchantId: String, kind: String): List<Entry> =
-        pending(merchantId, kind).filterNot { it.token in sending.value }
+    suspend fun unsent(merchantId: String, kind: String): List<Entry> {
+        val idle = pending(merchantId, kind).filterNot { it.token in sending.value }
+        if (idle.isEmpty()) return idle
+        // A write may have been confirmed and released since the first read. It leaves the store before it is
+        // released, so the second read no longer has it.
+        val stillPending = pending(merchantId, kind).mapTo(mutableSetOf()) { it.token }
+        return idle.filter { it.token in stillPending }
+    }
 
     suspend fun pending(merchantId: String, kind: String): List<Entry> {
         val prefix = "$PREFIX$merchantId|$kind|"
