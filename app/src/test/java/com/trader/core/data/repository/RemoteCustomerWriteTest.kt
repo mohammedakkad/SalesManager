@@ -10,6 +10,7 @@ import com.trader.core.domain.model.SyncStatus
 import com.trader.core.domain.repository.ActivationRepository
 import io.mockk.*
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.junit.*
@@ -44,8 +45,9 @@ class RemoteCustomerWriteTest {
 
     /** One run of the app with one merchant signed in. [server] completes when the server confirms a write. */
     private inner class Run(val merchant: String, server: CompletableDeferred<Unit>) {
-        val pushed = mutableListOf<Pair<String, String>>()
-        val deleted = mutableListOf<Pair<String, Long>>()
+        // Written by the sync threads while the test reads them.
+        val pushed = CopyOnWriteArrayList<Pair<String, String>>()
+        val deleted = CopyOnWriteArrayList<Pair<String, Long>>()
         private val sync = mockk<FirebaseSyncService> {
             every { observeCustomers(any()) } returns emptyFlow()
             coEvery { pushCustomer(any(), any()) } coAnswers {
