@@ -32,6 +32,12 @@ jobs:
           restore-keys: |
             gradle-downloads-${{ runner.os }}-seller-
             gradle-downloads-${{ runner.os }}-
+      # Robolectric downloads its Android images itself, outside Gradle and without a retry.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-seller-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-${{ runner.os }}-seller-
       - name: Generate offline packaging fixture (never production Firebase)
         run: python3 scripts/generate-offline-firebase.py
       - name: Test, coverage, lint and debug assembly
@@ -91,6 +97,12 @@ jobs:
           restore-keys: |
             gradle-downloads-${{ runner.os }}-device-
             gradle-downloads-${{ runner.os }}-
+      # Robolectric downloads its Android images itself, outside Gradle and without a retry.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-device-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-${{ runner.os }}-device-
       - name: Enable hosted-runner KVM access
         run: sudo chmod a+rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
