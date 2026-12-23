@@ -69,7 +69,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.trader.core.util.rememberPlainTextCopier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_navigate_back
+import com.trader.salesmanager.sharedui.resources.settings_backup_last
+import com.trader.salesmanager.sharedui.resources.settings_backup_title
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -80,7 +84,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.trader.core.data.local.appDataStore
 import com.trader.core.domain.repository.LowStockAlertSettings
 import com.trader.core.domain.repository.LowStockSettingsRepository
-import com.trader.salesmanager.R
 import com.trader.salesmanager.ui.settings.backup.LAST_BACKUP_AT_KEY
 import com.trader.salesmanager.ui.settings.backup.formatLastBackupRelative
 import com.trader.salesmanager.ui.theme.Cyan500
@@ -126,7 +129,7 @@ fun SettingsScreen(
     val lastBackupAtFlow = remember(context) { context.appDataStore.data.map { it[LAST_BACKUP_AT_KEY] } }
     val lastBackupAt by lastBackupAtFlow.collectAsState(initial = null)
     val backupSubtitle = stringResource(
-        R.string.settings_backup_last,
+        Res.string.settings_backup_last,
         formatLastBackupRelative(lastBackupAt)
     )
     val lowStockSettings by lowStockSettingsRepository.settings
@@ -185,7 +188,7 @@ fun SettingsScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onNavigateUp) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cd_navigate_back), tint = Color.White)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = Color.White)
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -269,7 +272,7 @@ fun SettingsScreen(
 
                 SettingItem(
                     icon = Icons.Rounded.Backup,
-                    title = stringResource(R.string.settings_backup_title),
+                    title = stringResource(Res.string.settings_backup_title),
                     subtitle = backupSubtitle,
                     color = Cyan500,
                     onClick = onNavigateToBackup

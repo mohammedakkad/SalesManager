@@ -27,13 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.settings_digits_arabic_indic
+import com.trader.salesmanager.sharedui.resources.settings_digits_subtitle
+import com.trader.salesmanager.sharedui.resources.settings_digits_title
+import com.trader.salesmanager.sharedui.resources.settings_digits_western
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.trader.core.util.format.AppNumberFormat
 import com.trader.core.data.local.appDataStore
 import com.trader.core.util.format.DigitSystemPreference
-import com.trader.salesmanager.R
 import com.trader.salesmanager.ui.theme.Emerald500
 import kotlinx.coroutines.launch
 
@@ -44,8 +48,8 @@ fun DigitSystemSettingItem() {
     val scope = rememberCoroutineScope()
     val current = AppNumberFormat.digits
     val options = listOf(
-        AppNumberFormat.DigitSystem.ARABIC_INDIC to stringResource(R.string.settings_digits_arabic_indic),
-        AppNumberFormat.DigitSystem.LATIN to stringResource(R.string.settings_digits_western)
+        AppNumberFormat.DigitSystem.ARABIC_INDIC to stringResource(Res.string.settings_digits_arabic_indic),
+        AppNumberFormat.DigitSystem.LATIN to stringResource(Res.string.settings_digits_western)
     )
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -62,9 +66,9 @@ fun DigitSystemSettingItem() {
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_digits_title), style = MaterialTheme.typography.titleSmall,
+                    Text(stringResource(Res.string.settings_digits_title), style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.settings_digits_subtitle), style = MaterialTheme.typography.bodySmall,
+                    Text(stringResource(Res.string.settings_digits_subtitle), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

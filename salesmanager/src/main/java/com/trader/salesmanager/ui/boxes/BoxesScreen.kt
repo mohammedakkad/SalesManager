@@ -74,7 +74,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -86,7 +87,6 @@ import com.trader.core.domain.model.CashBox
 import com.trader.core.domain.model.CashBoxMovement
 import com.trader.core.domain.model.CashBoxMovementType
 import com.trader.core.domain.model.PaymentType
-import com.trader.salesmanager.R
 import com.trader.salesmanager.ui.components.AnimatedCounter
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.theme.Cyan500
@@ -114,8 +114,13 @@ fun BoxesScreen(
     val scrollState = rememberScrollState()
     val context = LocalContext.current
 
+    val errorText = when (val error = uiState.error) {
+        null -> null
+        BoxesError.InvalidAmount -> stringResource(Res.string.boxes_error_invalid_amount)
+        is BoxesError.Failed -> stringResource(Res.string.boxes_error_generic, error.message)
+    }
     LaunchedEffect(uiState.error) {
-        uiState.error?.let { msg ->
+        errorText?.let { msg ->
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             viewModel.clearError()
         }
@@ -187,13 +192,13 @@ fun BoxesScreen(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                stringResource(R.string.boxes_title),
+                                stringResource(Res.string.boxes_title),
                                 color = Color.White,
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                stringResource(R.string.boxes_subtitle),
+                                stringResource(Res.string.boxes_subtitle),
                                 color = Color.White.copy(0.8f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -214,7 +219,7 @@ fun BoxesScreen(
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
-                                stringResource(R.string.boxes_total_balance),
+                                stringResource(Res.string.boxes_total_balance),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -229,9 +234,9 @@ fun BoxesScreen(
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 stringResource(
-                                    R.string.boxes_initialized_count,
-                                    uiState.initializedCount,
-                                    uiState.boxes.size
+                                    Res.string.boxes_initialized_count,
+                                    AppNumberFormat.number(uiState.initializedCount, "%d"),
+                                    AppNumberFormat.number(uiState.boxes.size, "%d")
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -247,12 +252,12 @@ fun BoxesScreen(
                 if (!uiState.isLoading && uiState.boxes.isEmpty()) {
                     EmptyState(
                         icon = Icons.Rounded.Inbox,
-                        title = stringResource(R.string.boxes_empty_title),
-                        subtitle = stringResource(R.string.boxes_empty_subtitle)
+                        title = stringResource(Res.string.boxes_empty_title),
+                        subtitle = stringResource(Res.string.boxes_empty_subtitle)
                     )
                 } else {
                     Text(
-                        stringResource(R.string.boxes_section_title),
+                        stringResource(Res.string.boxes_section_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 12.dp)
@@ -275,7 +280,7 @@ fun BoxesScreen(
                     Spacer(Modifier.height(28.dp))
 
                     Text(
-                        stringResource(R.string.boxes_movements_title),
+                        stringResource(Res.string.boxes_movements_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 12.dp)
@@ -292,8 +297,8 @@ fun BoxesScreen(
                         ) {
                             EmptyState(
                                 icon = Icons.Rounded.Receipt,
-                                title = stringResource(R.string.boxes_movements_empty_title),
-                                subtitle = stringResource(R.string.boxes_movements_empty_subtitle)
+                                title = stringResource(Res.string.boxes_movements_empty_title),
+                                subtitle = stringResource(Res.string.boxes_movements_empty_subtitle)
                             )
                         }
                     } else {
@@ -366,11 +371,11 @@ private fun BoxCard(
                         Text(
                             if (box.isInitialized) {
                                 stringResource(
-                                    R.string.boxes_last_update,
+                                    Res.string.boxes_last_update,
                                     formatRelativeTime(box.updatedAt)
                                 )
                             } else {
-                                stringResource(R.string.boxes_awaiting_initial)
+                                stringResource(Res.string.boxes_awaiting_initial)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -385,7 +390,7 @@ private fun BoxCard(
                         IconButton(onClick = onAdjustBalance) {
                             Icon(
                                 Icons.Rounded.Tune,
-                                contentDescription = stringResource(R.string.boxes_adjust_balance),
+                                contentDescription = stringResource(Res.string.boxes_adjust_balance),
                                 tint = color
                             )
                         }
@@ -401,7 +406,7 @@ private fun BoxCard(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
-                                stringResource(R.string.boxes_set_initial),
+                                stringResource(Res.string.boxes_set_initial),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -422,7 +427,7 @@ private fun BoxCard(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(0.3f))
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            stringResource(R.string.boxes_box_movements_title),
+                            stringResource(Res.string.boxes_box_movements_title),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -430,7 +435,7 @@ private fun BoxCard(
                         Spacer(Modifier.height(8.dp))
                         if (boxMovements.isEmpty()) {
                             Text(
-                                stringResource(R.string.boxes_movements_empty_subtitle),
+                                stringResource(Res.string.boxes_movements_empty_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 8.dp)
@@ -562,11 +567,11 @@ private fun AdjustBalanceDialog(
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         icon = { Icon(Icons.Rounded.Edit, null, tint = Cyan500) },
-        title = { Text(stringResource(R.string.boxes_adjust_dialog_title), fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(Res.string.boxes_adjust_dialog_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    stringResource(R.string.boxes_adjust_dialog_body, box.paymentMethodName),
+                    stringResource(Res.string.boxes_adjust_dialog_body, box.paymentMethodName),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -575,8 +580,8 @@ private fun AdjustBalanceDialog(
                     enabled = !isSaving,
                     value = amountInput,
                     onValueChange = { amountInput = it },
-                    label = { Text(stringResource(R.string.boxes_amount_label)) },
-                    placeholder = { Text(stringResource(R.string.boxes_amount_placeholder)) },
+                    label = { Text(stringResource(Res.string.boxes_amount_label)) },
+                    placeholder = { Text(stringResource(Res.string.boxes_amount_placeholder)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -586,14 +591,14 @@ private fun AdjustBalanceDialog(
                     enabled = !isSaving,
                     value = noteInput,
                     onValueChange = { noteInput = it },
-                    label = { Text(stringResource(R.string.boxes_note_label)) },
+                    label = { Text(stringResource(Res.string.boxes_note_label)) },
                     singleLine = false,
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    stringResource(R.string.boxes_reason_label),
+                    stringResource(Res.string.boxes_reason_label),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -604,7 +609,7 @@ private fun AdjustBalanceDialog(
                             enabled = !isSaving,
                             selected = selectedReason == reason,
                             onClick = { selectedReason = reason },
-                            label = { Text(reasonLabel(reason)) },
+                            label = { Text(stringResource(reason.label)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Cyan500.copy(0.15f),
                                 selectedLabelColor = Cyan500
@@ -625,11 +630,11 @@ private fun AdjustBalanceDialog(
                 },
                 enabled = !isSaving && amountInput.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = Cyan500)
-            ) { Text(stringResource(R.string.boxes_save)) }
+            ) { Text(stringResource(Res.string.boxes_save)) }
         },
         dismissButton = {
             OutlinedButton(onClick = onDismiss, enabled = !isSaving) {
-                Text(stringResource(R.string.boxes_cancel))
+                Text(stringResource(Res.string.boxes_cancel))
             }
         },
         shape = RoundedCornerShape(20.dp)
@@ -647,11 +652,11 @@ private fun InitialBalanceDialog(
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         icon = { Icon(Icons.Rounded.Savings, null, tint = Emerald500) },
-        title = { Text(stringResource(R.string.boxes_initial_dialog_title), fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(Res.string.boxes_initial_dialog_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    stringResource(R.string.boxes_initial_dialog_body, box.paymentMethodName),
+                    stringResource(Res.string.boxes_initial_dialog_body, box.paymentMethodName),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -660,8 +665,8 @@ private fun InitialBalanceDialog(
                     enabled = !isSaving,
                     value = input,
                     onValueChange = { input = it },
-                    label = { Text(stringResource(R.string.boxes_amount_label)) },
-                    placeholder = { Text(stringResource(R.string.boxes_amount_placeholder)) },
+                    label = { Text(stringResource(Res.string.boxes_amount_label)) },
+                    placeholder = { Text(stringResource(Res.string.boxes_amount_placeholder)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -673,11 +678,11 @@ private fun InitialBalanceDialog(
                 onClick = { onConfirm(input.trim()) },
                 enabled = !isSaving && input.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = Emerald500)
-            ) { Text(stringResource(R.string.boxes_save)) }
+            ) { Text(stringResource(Res.string.boxes_save)) }
         },
         dismissButton = {
             OutlinedButton(onClick = onDismiss, enabled = !isSaving) {
-                Text(stringResource(R.string.boxes_cancel))
+                Text(stringResource(Res.string.boxes_cancel))
             }
         },
         shape = RoundedCornerShape(20.dp)
@@ -686,17 +691,9 @@ private fun InitialBalanceDialog(
 
 @Composable
 private fun movementTypeLabel(type: CashBoxMovementType): String = when (type) {
-    CashBoxMovementType.INITIAL_BALANCE -> stringResource(R.string.boxes_movement_initial)
-    CashBoxMovementType.TRANSACTION_EFFECT -> stringResource(R.string.boxes_movement_transaction)
-    CashBoxMovementType.MANUAL_ADJUSTMENT -> stringResource(R.string.boxes_movement_adjustment)
-}
-
-@Composable
-private fun reasonLabel(reason: AdjustmentReason): String = when (reason) {
-    AdjustmentReason.CORRECTION -> stringResource(R.string.boxes_reason_correction)
-    AdjustmentReason.COUNT -> stringResource(R.string.boxes_reason_count)
-    AdjustmentReason.TRANSFER -> stringResource(R.string.boxes_reason_transfer)
-    AdjustmentReason.OTHER -> stringResource(R.string.boxes_reason_other)
+    CashBoxMovementType.INITIAL_BALANCE -> stringResource(Res.string.boxes_movement_initial)
+    CashBoxMovementType.TRANSACTION_EFFECT -> stringResource(Res.string.boxes_movement_transaction)
+    CashBoxMovementType.MANUAL_ADJUSTMENT -> stringResource(Res.string.boxes_movement_adjustment)
 }
 
 private fun boxVisual(name: String, type: PaymentType): Pair<ImageVector, Color> {
@@ -728,9 +725,9 @@ private fun movementVisual(movement: CashBoxMovement): Pair<ImageVector, Color> 
 private fun formatRelativeTime(millis: Long): String {
     val diff = System.currentTimeMillis() - millis
     return when {
-        diff < 60_000L -> stringResource(R.string.boxes_time_now)
-        diff < 3_600_000L -> stringResource(R.string.boxes_time_minutes, diff / 60_000)
-        diff < 86_400_000L -> stringResource(R.string.boxes_time_hours, diff / 3_600_000)
+        diff < 60_000L -> stringResource(Res.string.boxes_time_now)
+        diff < 3_600_000L -> stringResource(Res.string.boxes_time_minutes, AppNumberFormat.number(diff / 60_000, "%d"))
+        diff < 86_400_000L -> stringResource(Res.string.boxes_time_hours, AppNumberFormat.number(diff / 3_600_000, "%d"))
         else -> AppNumberFormat.formatDate("dd/MM", Date(millis))
     }
 }

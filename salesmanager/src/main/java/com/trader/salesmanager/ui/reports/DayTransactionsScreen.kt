@@ -1,7 +1,10 @@
 package com.trader.salesmanager.ui.reports
 
-import com.trader.salesmanager.R
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_clear_search
+import com.trader.salesmanager.sharedui.resources.cd_filter
+import com.trader.salesmanager.sharedui.resources.cd_navigate_back
 import com.trader.core.util.format.AppNumberFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -130,7 +133,7 @@ fun DayTransactionsScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onNavigateUp) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cd_navigate_back), tint = Color.White)
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = Color.White)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -154,7 +157,7 @@ fun DayTransactionsScreen(
                                     .clip(CircleShape)
                                     .background(Color.White.copy(0.15f))
                             ) {
-                                Icon(Icons.Rounded.Tune, stringResource(R.string.cd_filter), tint = Color.White)
+                                Icon(Icons.Rounded.Tune, stringResource(Res.string.cd_filter), tint = Color.White)
                             }
                         }
                     }
@@ -181,7 +184,7 @@ fun DayTransactionsScreen(
                         trailingIcon = {
                             AnimatedVisibility(state.query.isNotEmpty()) {
                                 IconButton(onClick = { viewModel.setQuery("") }) {
-                                    Icon(Icons.Rounded.Close, stringResource(R.string.cd_clear_search), tint = Color.White.copy(0.7f))
+                                    Icon(Icons.Rounded.Close, stringResource(Res.string.cd_clear_search), tint = Color.White.copy(0.7f))
                                 }
                             }
                         },

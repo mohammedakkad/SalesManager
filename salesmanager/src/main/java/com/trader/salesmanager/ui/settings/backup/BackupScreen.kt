@@ -73,6 +73,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.salesmanager.R
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_navigate_back
+import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.ui.theme.Cyan500
 import com.trader.salesmanager.ui.theme.Emerald100
 import com.trader.salesmanager.ui.theme.Emerald500
@@ -198,7 +201,7 @@ fun BackupScreen(
                                 .clip(CircleShape)
                                 .background(Color.White.copy(0.2f))
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cd_navigate_back), tint = Color.White)
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = Color.White)
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {

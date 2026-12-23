@@ -1,7 +1,9 @@
 package com.trader.salesmanager.ui.transactions.list
 
-import com.trader.salesmanager.R
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_navigate_back
+import com.trader.salesmanager.sharedui.resources.cd_new_transaction
 import com.trader.core.util.format.AppNumberFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -90,7 +92,7 @@ fun TransactionsScreen(
                 containerColor = Cyan500, contentColor = Color.White,
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Icon(Icons.Rounded.Add, stringResource(R.string.cd_new_transaction))
+                Icon(Icons.Rounded.Add, stringResource(Res.string.cd_new_transaction))
             }
         }
     ) {
@@ -105,7 +107,7 @@ fun TransactionsScreen(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onNavigateUp) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cd_navigate_back), tint = Color.White)
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = Color.White)
                         }
                         Spacer(Modifier.width(8.dp))
                         Column {

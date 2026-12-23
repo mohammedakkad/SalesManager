@@ -44,7 +44,7 @@ kotlin {
             api(libs.cmp.ui)
             api(libs.cmp.foundation) // material3 alone would bring an older foundation
             api(libs.cmp.material3)
-            implementation(libs.cmp.components.resources)
+            api(libs.cmp.components.resources)
         }
         named("jvmSharedMain") {
             dependencies { implementation(libs.gson) } // the invoice draft passed between screens
@@ -59,7 +59,10 @@ kotlin {
     }
 }
 
-compose.resources { packageOfResClass = "com.trader.salesmanager.sharedui.resources" }
+compose.resources {
+    packageOfResClass = "com.trader.salesmanager.sharedui.resources"
+    publicResClass = true // the screens that still live in :salesmanager use the same strings
+}
 
 jacoco { toolVersion = "0.8.12" }
 tasks.withType<Test>().configureEach {

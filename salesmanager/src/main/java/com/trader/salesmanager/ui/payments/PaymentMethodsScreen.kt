@@ -1,7 +1,10 @@
 package com.trader.salesmanager.ui.payments
 
-import com.trader.salesmanager.R
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_add_payment_method
+import com.trader.salesmanager.sharedui.resources.cd_delete_payment_method
+import com.trader.salesmanager.sharedui.resources.cd_navigate_back
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -65,12 +68,12 @@ fun PaymentMethodsScreen(onNavigateUp: () -> Unit, viewModel: PaymentMethodsView
         topBar = {
             TopAppBar(
                 title = { Text("طرق الدفع", fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onNavigateUp) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_navigate_back)) } },
+                navigationIcon = { IconButton(onClick = onNavigateUp) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.cd_navigate_back)) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary, navigationIconContentColor = MaterialTheme.colorScheme.onPrimary)
             )
         },
-        floatingActionButton = { FloatingActionButton(onClick = { showDialog = true }) { Icon(Icons.Default.Add, stringResource(R.string.cd_add_payment_method)) } }
+        floatingActionButton = { FloatingActionButton(onClick = { showDialog = true }) { Icon(Icons.Default.Add, stringResource(Res.string.cd_add_payment_method)) } }
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(uiState.methods, key = { it.id }) { method ->
@@ -79,7 +82,7 @@ fun PaymentMethodsScreen(onNavigateUp: () -> Unit, viewModel: PaymentMethodsView
                         Icon(Icons.Default.Payment, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Text(method.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                        IconButton(onClick = { viewModel.deleteMethod(method) }) { Icon(Icons.Default.Delete, stringResource(R.string.cd_delete_payment_method), tint = MaterialTheme.colorScheme.error) }
+                        IconButton(onClick = { viewModel.deleteMethod(method) }) { Icon(Icons.Default.Delete, stringResource(Res.string.cd_delete_payment_method), tint = MaterialTheme.colorScheme.error) }
                     }
                 }
             }

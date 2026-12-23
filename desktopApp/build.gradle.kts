@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":shared:core-remote"))
     implementation(project(":shared:seller-ui"))
     implementation(compose.desktop.currentOs)
+    testImplementation(libs.test.mockk)
+    testImplementation(libs.test.coroutines)
     testImplementation(libs.test.kotlin)
 }
 

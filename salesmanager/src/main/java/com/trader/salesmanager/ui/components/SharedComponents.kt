@@ -48,8 +48,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.res.stringResource
-import com.trader.salesmanager.R
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_navigate_back
+import com.trader.salesmanager.sharedui.resources.search_clear
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.trader.salesmanager.ui.theme.Cyan500
@@ -208,7 +210,7 @@ fun ModernSearchBar(
                 exit = scaleOut() + fadeOut()
             ) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.search_clear), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.search_clear), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
@@ -268,7 +270,7 @@ fun GradientTopBar(
         navigationIcon = {
             if (onNavigateUp != null) {
                 IconButton(onClick = onNavigateUp) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_navigate_back), tint = Color.White)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(Res.string.cd_navigate_back), tint = Color.White)
                 }
             }
         },

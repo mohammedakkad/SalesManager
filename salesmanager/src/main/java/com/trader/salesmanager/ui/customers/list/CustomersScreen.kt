@@ -1,7 +1,9 @@
 package com.trader.salesmanager.ui.customers.list
 
-import com.trader.salesmanager.R
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_delete_customer
+import com.trader.salesmanager.sharedui.resources.cd_navigate_back
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -175,7 +177,7 @@ fun CustomersScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (showNavigateUp) {
                             IconButton(onClick = onNavigateUp) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.cd_navigate_back), tint = Color.White)
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = Color.White)
                             }
                             Spacer(Modifier.width(8.dp))
                         }
@@ -359,7 +361,7 @@ private fun CustomerCard(customer: Customer, onClick: () -> Unit, onDelete: () -
             // ✅ إخفاء زر الحذف للزبون الزائر (id = -1)
             if (customer.id != -1L) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.cd_delete_customer), tint = DebtRed.copy(alpha = 0.7f))
+                    Icon(Icons.Rounded.DeleteOutline, stringResource(Res.string.cd_delete_customer), tint = DebtRed.copy(alpha = 0.7f))
                 }
             }
             Icon(

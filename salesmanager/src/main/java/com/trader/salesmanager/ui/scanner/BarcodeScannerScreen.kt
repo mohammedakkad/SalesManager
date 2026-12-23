@@ -1,7 +1,10 @@
 package com.trader.salesmanager.ui.scanner
 
-import com.trader.salesmanager.R
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_close_scanner
+import com.trader.salesmanager.sharedui.resources.cd_torch_off
+import com.trader.salesmanager.sharedui.resources.cd_torch_on
 import android.Manifest
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -215,7 +218,7 @@ fun BarcodeScannerScreen(
             Arrangement.SpaceBetween, Alignment.CenterVertically) {
             IconButton(onClick = onDismiss,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(0.5f))
-            ) { Icon(Icons.Rounded.Close, stringResource(R.string.cd_close_scanner), tint = Color.White) }
+            ) { Icon(Icons.Rounded.Close, stringResource(Res.string.cd_close_scanner), tint = Color.White) }
 
             Text("مسح الباركود", color = Color.White,
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -225,7 +228,7 @@ fun BarcodeScannerScreen(
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(0.5f))
             ) {
                 Icon(if (torchEnabled) Icons.Rounded.FlashOff else Icons.Rounded.FlashOn,
-                    stringResource(if (torchEnabled) R.string.cd_torch_off else R.string.cd_torch_on), tint = if (torchEnabled) Cyan500 else Color.White)
+                    stringResource(if (torchEnabled) Res.string.cd_torch_off else Res.string.cd_torch_on), tint = if (torchEnabled) Cyan500 else Color.White)
             }
         }
     }

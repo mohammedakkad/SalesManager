@@ -346,7 +346,7 @@ val salesManagerModule = module {
         PaymentMethodsViewModel(get())
     }
     viewModel {
-        BoxesViewModel(get(), get(), androidContext())
+        BoxesViewModel(get(), get())
     }
     single {
         BackupManager(

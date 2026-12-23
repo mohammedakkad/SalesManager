@@ -56,7 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.*
+import com.trader.core.util.format.AppNumberFormat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,7 +66,6 @@ import com.trader.core.domain.model.SyncStatus
 import com.trader.core.sync.GlobalSyncState
 import com.trader.core.sync.UnsyncedItem
 import com.trader.core.sync.UnsyncedItemType
-import com.trader.salesmanager.R
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.theme.DebtRed
 import com.trader.salesmanager.ui.theme.Emerald500
@@ -95,7 +96,7 @@ private fun SyncedIconButton(onClick: () -> Unit) {
     ) {
         Icon(
             Icons.Rounded.CloudDone,
-            contentDescription = stringResource(R.string.sync_status_synced_desc),
+            contentDescription = stringResource(Res.string.sync_status_synced_desc),
             tint = Color.White.copy(alpha = 0.85f),
             modifier = Modifier.size(22.dp)
         )
@@ -122,7 +123,7 @@ private fun PendingIconButton(onClick: () -> Unit) {
     ) {
         Icon(
             Icons.Rounded.CloudSync,
-            contentDescription = stringResource(R.string.sync_status_pending_desc),
+            contentDescription = stringResource(Res.string.sync_status_pending_desc),
             tint = UnpaidAmber,
             modifier = Modifier
                 .size(22.dp)
@@ -151,7 +152,7 @@ private fun FailedIconButton(onClick: () -> Unit) {
     ) {
         Icon(
             Icons.Rounded.SyncProblem,
-            contentDescription = stringResource(R.string.sync_status_failed_desc),
+            contentDescription = stringResource(Res.string.sync_status_failed_desc),
             tint = DebtRed,
             // Single-colour icon: layer alpha equals tint alpha, but is applied without recomposition.
             modifier = Modifier.size(22.dp).graphicsLayer { alpha = pulseAlpha; compositingStrategy = CompositingStrategy.ModulateAlpha }
@@ -207,8 +208,8 @@ fun SyncStatusBottomSheet(
             if (unsyncedItems.isEmpty()) {
                 EmptyState(
                     icon = Icons.Rounded.CheckCircle,
-                    title = stringResource(R.string.sync_sheet_empty_title),
-                    subtitle = stringResource(R.string.sync_sheet_empty_subtitle)
+                    title = stringResource(Res.string.sync_sheet_empty_title),
+                    subtitle = stringResource(Res.string.sync_sheet_empty_subtitle)
                 )
             } else {
                 LazyColumn(
@@ -240,20 +241,20 @@ private fun SheetHeader(syncState: GlobalSyncState) {
             is GlobalSyncState.AllSynced -> SheetHeaderData(
                 Icons.Rounded.CloudDone,
                 PaidGreen,
-                stringResource(R.string.sync_sheet_title_synced),
-                stringResource(R.string.sync_sheet_subtitle_synced)
+                stringResource(Res.string.sync_sheet_title_synced),
+                stringResource(Res.string.sync_sheet_subtitle_synced)
             )
             is GlobalSyncState.Pending -> SheetHeaderData(
                 Icons.Rounded.CloudSync,
                 UnpaidAmber,
-                stringResource(R.string.sync_sheet_title_pending),
-                stringResource(R.string.sync_sheet_subtitle_pending, syncState.count)
+                stringResource(Res.string.sync_sheet_title_pending),
+                stringResource(Res.string.sync_sheet_subtitle_pending, AppNumberFormat.number(syncState.count, "%d"))
             )
             is GlobalSyncState.Failed -> SheetHeaderData(
                 Icons.Rounded.SyncProblem,
                 DebtRed,
-                stringResource(R.string.sync_sheet_title_failed),
-                stringResource(R.string.sync_sheet_subtitle_failed, syncState.count)
+                stringResource(Res.string.sync_sheet_title_failed),
+                stringResource(Res.string.sync_sheet_subtitle_failed, AppNumberFormat.number(syncState.count, "%d"))
             )
         }
         Box(
@@ -316,7 +317,7 @@ private fun RetryButton(
             Spacer(Modifier.width(8.dp))
         }
         Text(
-            stringResource(R.string.sync_sheet_retry_button),
+            stringResource(Res.string.sync_sheet_retry_button),
             color = Color.White,
             fontWeight = FontWeight.SemiBold
         )
@@ -337,9 +338,9 @@ private fun UnsyncedItemRow(item: UnsyncedItem) {
         UnsyncedItemType.INVOICE_ITEM -> Icons.Rounded.Receipt
     }
     val statusLabel = when (item.syncStatus) {
-        SyncStatus.FAILED -> stringResource(R.string.sync_status_failed_label)
-        SyncStatus.PENDING -> stringResource(R.string.sync_status_pending_label)
-        else -> stringResource(R.string.sync_status_synced_label)
+        SyncStatus.FAILED -> stringResource(Res.string.sync_status_failed_label)
+        SyncStatus.PENDING -> stringResource(Res.string.sync_status_pending_label)
+        else -> stringResource(Res.string.sync_status_synced_label)
     }
 
     Surface(

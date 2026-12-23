@@ -1,8 +1,9 @@
 package com.trader.salesmanager.ui.home
 
-import com.trader.salesmanager.R
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.cd_new_transaction
 import com.trader.core.util.format.AppNumberFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -114,7 +115,7 @@ fun HomeScreen(
                 // The label lives on the icon: Material 3 clears the text's semantics while the
                 // FAB is not fully expanded, and clearing it here avoids a double announcement.
                 icon = {
-                    Icon(Icons.Rounded.Add, stringResource(R.string.cd_new_transaction))
+                    Icon(Icons.Rounded.Add, stringResource(Res.string.cd_new_transaction))
                 },
                 text = {
                     Text("عملية جديدة", fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics { })
