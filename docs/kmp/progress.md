@@ -102,7 +102,7 @@ Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed
 
 ### K6 — PDF on desktop
 - [ ] K6.1 **Decision spike (ADR-0004):** how the desktop renders Arabic PDF with correct shaping and bidi. Evaluate:  
-  - commit: _pending_ · evidence: _pending_
+  - commit: _pending_ · evidence: spike done, ADR-0004 proposes PDFBox with Java's text shaping (verifier 10/10, layout logs equal to Android 13/13); waits for the owner's decision
 - [ ] K6.2 Move the PDF layout engine (design tokens, components, pagination, layout log) to `:shared:core-pdf` commonMain behind `PdfPageSink`.  
   - commit: _pending_ · evidence: _pending_
 - [ ] K6.3 Desktop sink and save dialog ("حفظ PDF" to Documents, then open the folder).  

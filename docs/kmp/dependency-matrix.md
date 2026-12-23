@@ -164,7 +164,7 @@ Notes on the candidates:
 - `dev.gitlive:firebase-*` 2.8.0 publish `android` and `jvm` variants. Their JVM POM depends on an artifact named `firebase-java-sdk` 0.6.3 (not inspected). The metadata does not tell whether Realtime Database streaming, Firestore listeners and offline behaviour work on desktop: **not verified, needs the K1.3 spike**.
 - `com.google.firebase:firebase-admin` 9.12.0 is JVM, but it is the privileged server SDK (service-account credentials). It is listed only as evidence and is not suitable for a client app.
 - `org.jetbrains.kotlinx:kotlinx-datetime`: the latest version string reported by Maven metadata is `0.8.0-0.6.x-compat` (a compatibility build). Choose the version in K2.3: **not verified**.
-- `org.jetbrains.skiko:skiko`: KMP metadata only. Whether it can write Arabic-shaped PDF is **not verified** (K6.1 spike).
+- `org.jetbrains.skiko:skiko`: KMP metadata only. It cannot write PDF: no PDF class up to 0.158.0 (K6.1 spike, ADR-0004).
 
 ## Newer versions and compileSdk 37
 
@@ -184,7 +184,7 @@ Feeding **K5.5 (charts)**
 5. Vico 1.15.0 (pinned) is Android-only (AAR). Vico 3.x is KMP (first 3.0.0) with a different API. 3.3.1 needs compileSdk 37, but 3.2.3 needs only 36, so both a Canvas chart and Vico 3.2.3 were possible. ADR-0003 chose the Canvas chart; Vico was removed in K5.5.
 
 Feeding **K6.1 (PDF)**
-6. `android.graphics.pdf` is a platform API (no artifact). PDFBox 3.0.8 is JVM-only and already used by `qa/pdf-verifier`; Arabic shaping is unverified. Skiko 0.156.1 is KMP; PDF capability unverified.
+6. `android.graphics.pdf` is a platform API (no artifact). PDFBox 3.0.8 is JVM-only and already used by `qa/pdf-verifier`; it writes correct Arabic when it receives shaped glyphs (K6.1 spike). Skiko has no PDF support up to 0.158.0. See ADR-0004.
 
 New findings
 7. **androidx Compose, Navigation and `lifecycle-viewmodel-compose` 2.10.0 are Android + jvmstubs.** The seller UI cannot compile for desktop with them: the move to `org.jetbrains.compose.*` and `org.jetbrains.androidx.*` is part of K1.1 and K5. This is why `commonMain` in `:shared:seller-ui` needs Compose Multiplatform versions, not the BOM.

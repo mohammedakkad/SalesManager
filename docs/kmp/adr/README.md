@@ -28,7 +28,7 @@ An index entry marked "Not started" has a reserved number and no file.
 | [0001](0001-module-layout-and-plugins.md) | Module layout and plugins | K0.4 | Accepted (Windows run not verified) |
 | [0002](0002-desktop-firebase-strategy.md) | Desktop Firebase strategy | K1.3 | Accepted |
 | [0003](0003-charts.md) | Charts on desktop | K5.5 | Accepted |
-| 0004 | Arabic PDF on desktop | K6.1 | Not started |
+| [0004](0004-arabic-pdf.md) | Arabic PDF on desktop | K6.1 | Proposed |
 
 Also planned by the master prompt, with no number yet:
 
