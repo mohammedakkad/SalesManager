@@ -98,7 +98,7 @@ Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed
 - [x] K5.4 Navigation: move the navigation graph to multiplatform navigation. Android deep links and pending navigation keep working.  
   - commit: "feat(kmp): K5.4 share the navigation graph" · evidence: `SellerNavHost` in `:shared:seller-ui` commonMain owns all 28 routes, their arguments, the bottom bar, the start-up gate, the account alerts and pending navigation. Screens are still Android files, so each platform supplies them through `SellerScreens` (`AndroidSellerScreens` today, desktop with K7). `AppNavigation` keeps its signature, and the Android navigation tests pass unchanged. Notification extras keep their values (`PendingNavigation`); the manifest has no URI deep links. `SellerNavHostTest` runs the graph on desktop: tabs, pending destination, arguments, invoice draft round trip, disabled merchant. Route encoding is checked against Android's `Uri.encode`. No androidx version changed in the seller's release classpath.
 - [ ] K5.5 Charts: decide (ADR-0003) between a multiplatform Vico version and a shared Canvas chart. The chart pixel test must keep passing on Android.  
-  - commit: _pending_ · evidence: _pending_
+  - commit: _pending_ · evidence: both options built and compared in ADR-0003 (proposed: shared Canvas chart); waits for the owner's decision
 
 ### K6 — PDF on desktop
 - [ ] K6.1 **Decision spike (ADR-0004):** how the desktop renders Arabic PDF with correct shaping and bidi. Evaluate:  
