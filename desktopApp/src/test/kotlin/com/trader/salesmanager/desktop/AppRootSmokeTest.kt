@@ -48,7 +48,15 @@ class AppRootSmokeTest {
         try {
             assertEquals(DarkBackground, scene.render().toComposeImageBitmap().toPixelMap()[0, 0])
             theme.darkMode.value = false
-            assertEquals(LightBackground, scene.render(1).toComposeImageBitmap().toPixelMap()[0, 0])
+            // The change reaches the scene asynchronously: draw frames until it is visible.
+            val deadline = System.nanoTime() + 5_000_000_000
+            var frame = 1L
+            var background = DarkBackground
+            while (background == DarkBackground && System.nanoTime() < deadline) {
+                background = scene.render(frame++ * 16_000_000).toComposeImageBitmap().toPixelMap()[0, 0]
+                Thread.sleep(5)
+            }
+            assertEquals(LightBackground, background)
         } finally {
             scene.close()
         }
