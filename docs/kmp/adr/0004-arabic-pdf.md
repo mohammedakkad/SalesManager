@@ -1,8 +1,9 @@
 # ADR-0004: Arabic PDF on desktop
 
-- Status: **Proposed**, waiting for the owner's decision
+- Status: **Accepted**: option B, PDFBox with Java's text shaping
 - Date: 2026-12-23
 - Task: K6.1
+- Owner approval: given on 2026-12-23
 
 ## Context
 
@@ -39,11 +40,11 @@ PDFBox receives glyph numbers that are already shaped, so it needs no Arabic sup
 The Android reference is native Robolectric drawing (SDK 33) of the same inputs. The PDFs that a device made in CI could
 not be downloaded here, so files were not compared with files.
 
-## Proposal
+## Decision
 
 Option B. It needs no native library, so its tests also run in shared modules without Skiko.
 
-## Conditions for K6.2 to K6.4
+## Conditions for K6.3 and K6.4
 
 1. **Text extraction:** the isolate marks around numbers must be written in visual order, with an invisible space after
    every cell. Without them the verifier drops to 8/10, although the page looks right.

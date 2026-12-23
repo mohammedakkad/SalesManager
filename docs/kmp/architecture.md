@@ -25,7 +25,7 @@ Since K1.4 there is also `:desktopApp`, an empty window with no dependency on ot
 | `:shared:core-domain` | KMP | Repository interfaces, use cases, `MerchantContext`, pure parts of `AppNumberFormat` | K2.4, K2.5 |
 | `:shared:core-data` | KMP | Room entities, DAOs, repository implementations, DataStore, backup crypto | K3.1 |
 | `:shared:core-remote` | KMP | Remote interfaces; Firebase on Android and, per ADR-0002, `firebase-java-sdk` on desktop | K4.1 |
-| `:shared:core-pdf` | KMP | PDF layout engine and `PdfPageSink`; desktop sink undecided (K6.1) | K6.2 |
+| `:shared:core-pdf` | KMP | PDF layout engine and `PdfPageSink`; desktop sink with PDFBox (ADR-0004, K6.3) | K6.2 |
 | `:shared:seller-ui` | KMP | Compose Multiplatform screens, view models, navigation, theme, resources | K5.1 |
 | `:salesmanager` | Android application, thin | `Application`, `MainActivity`, FCM, WorkManager, CameraX, Android DI | shrinks from K2 on |
 | `:desktopApp` | JVM application, thin | `main()`, window, tray, desktop DI, scheduler, packaging | K1.4 |
@@ -122,7 +122,7 @@ These were found while checking the target against the code.
 | `Employee.kt` and `ReturnModels.kt` import `java.util.UUID`; `GetDashboardAnalyticsUseCase.kt` imports `java.util.Calendar`; several models call `System.currentTimeMillis()` | Cannot enter `commonMain` unchanged (rule 4), although the inventory says "move as-is" | K2.2, K2.5 |
 | `SyncStatusObserver` imports DAOs, but the inventory places `core/sync` in `core-remote` | Creates a cycle with `core-data`; `core-data` fits better | K3.5, K4.1 |
 | The inventory places Firebase repositories in `core-data`; K4.2 moves Firebase implementations to `core-remote` | This page follows K4.2 | K4.2 |
-| `PdfPageSink.beginPage` returns `android.graphics.Canvas`, and 19 files in `util/pdf` use `android.text` or `android.graphics` | The sink cannot enter `commonMain` unchanged; text measurement also needs an abstraction | K6.1, K6.2 |
+| Resolved in K6.2: `PdfPageSink` handed out an Android canvas | `PdfCanvas` and `PdfTextMeasurer` in `:shared:core-pdf` commonMain replace it; Android keeps `StaticLayout` behind them | K6.2 |
 | `sm/util/export` imports UI types from `ui/reports` and `ui/theme`, but the inventory places it in `core-data` | Must be split; its UI parts belong in `seller-ui` | K7 |
 | 14 files in `sm/ui` import `com.trader.core.data` directly | Breaks the rule that `seller-ui` does not depend on `core-data` | K5.1, K7 |
 

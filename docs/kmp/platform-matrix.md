@@ -23,7 +23,7 @@ No desktop code is on this branch at this commit, so every desktop entry is a pl
 | Network state | `core/util/NetworkMonitor.kt` (`ConnectivityManager`) | Not specified in the master prompt | Network monitor interface | None assigned (needed by K4.5) | Gap |
 | Device identity | `core/device/DeviceFingerprintProvider.kt`; no other Kotlin file references it | Not specified in the master prompt | Fingerprint interface, if the class is kept | None assigned | Gap |
 | Barcode | CameraX and ML Kit, `sm/ui/scanner/BarcodeScannerScreen.kt` | USB/HID scanner as keyboard input; camera deferred | Barcode source interface | K7, K8.2 | Not started |
-| PDF | `sm/util/pdf`; sink `sm/util/pdf/core/AndroidPdfPageSink.kt` uses `PdfDocument` | Undecided; Arabic shaping is the main risk | `PdfPageSink` exists but exposes `android.graphics.Canvas`; text measurement needs its own abstraction | K6.1 to K6.4 | **Undecided** (ADR-0004) |
+| PDF | Shared engine; `AndroidPdfPageSink` writes with `PdfDocument` | Shared engine; PDFBox with Java's text shaping | `PdfPageSink`, `PdfCanvas`, `PdfTextMeasurer` in `:shared:core-pdf` | K6.1 to K6.4 | Engine shared; desktop sink arrives with K6.3 ([ADR-0004](adr/0004-arabic-pdf.md)) |
 | Charts | `SalesTrendChart` (Compose Canvas) | same component | `SalesTrendChart` in `:shared:seller-ui` | K5.5 | Decided ([ADR-0003](adr/0003-charts.md)); the reports charts move with K7 |
 | Share | Intents: `sm/util/InvoiceSharer.kt`, `sm/util/export/ExportManager.kt` | Open the file or its folder | Share/print interface | K6.3, K7 | Not started |
 | Print | `PrintManager`, `sm/util/pdf/PdfPrintManager.kt` | System print dialog | Share/print interface | K7 | Not started |

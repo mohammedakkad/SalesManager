@@ -207,7 +207,7 @@ jobs:
             gradle-downloads-${{ runner.os }}-
       - name: Compile and test the desktop target
         shell: bash
-        run: ./gradlew --configure-on-demand --no-configuration-cache --no-daemon :desktopApp:test :shared:core-model:desktopTest :shared:core-domain:compileKotlinDesktop :shared:core-remote:compileKotlinDesktop :shared:core-data:desktopTest :shared:seller-ui:desktopTest
+        run: ./gradlew --configure-on-demand --no-configuration-cache --no-daemon :desktopApp:test :shared:core-model:desktopTest :shared:core-domain:compileKotlinDesktop :shared:core-remote:compileKotlinDesktop :shared:core-data:desktopTest :shared:seller-ui:desktopTest :shared:core-pdf:desktopTest
       - name: Preserve test reports and the rendered screen
         if: always()
         uses: actions/upload-artifact@v4

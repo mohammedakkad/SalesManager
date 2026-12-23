@@ -101,10 +101,10 @@ Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed
   - commit: "feat(kmp): K5.5 draw the sales chart with shared Canvas code" · evidence: both options were built and compared (ADR-0003); the owner chose the shared Canvas chart. `SalesTrendChart` replaces the only Vico chart and Vico is removed. `DashboardChartNativeUiTest` (pixels, descriptions, theme change) passes unchanged on Android; `SalesTrendChartTest` checks the desktop drawing, also with a negative day, one day and no days; `ChartAxisTest` checks the axis. Not verified: frame times on a device.
 
 ### K6 — PDF on desktop
-- [ ] K6.1 **Decision spike (ADR-0004):** how the desktop renders Arabic PDF with correct shaping and bidi. Evaluate:  
-  - commit: _pending_ · evidence: spike done, ADR-0004 proposes PDFBox with Java's text shaping (verifier 10/10, layout logs equal to Android 13/13); waits for the owner's decision
-- [ ] K6.2 Move the PDF layout engine (design tokens, components, pagination, layout log) to `:shared:core-pdf` commonMain behind `PdfPageSink`.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K6.1 **Decision spike (ADR-0004):** how the desktop renders Arabic PDF with correct shaping and bidi. Evaluate:  
+  - commit: `e97be58` · evidence: ADR-0004, accepted by the owner: PDFBox with Java's text shaping. In the spike the unchanged verifier passed 10/10 on desktop files and the layout logs equalled Android's for 13/13 documents.
+- [x] K6.2 Move the PDF layout engine (design tokens, components, pagination, layout log) to `:shared:core-pdf` commonMain behind `PdfPageSink`.  
+  - commit: "feat(kmp): K6.2 share the PDF layout engine" · evidence: design, components, pagination and layout log are in `:shared:core-pdf` commonMain; the three documents are in jvmSharedMain because `AppNumberFormat` uses Java formatting. Android keeps `PdfDocument` and `StaticLayout` behind `PdfCanvas` and `PdfTextMeasurer`. The 19 pages that `PdfLayoutRenderTest` draws are byte-identical before and after the move. Tests changed only in imports, the logo wrapper and the bitmap sink. `SharedPdfDocumentsTest` runs the documents on both targets with a fake text engine.
 - [ ] K6.3 Desktop sink and save dialog ("حفظ PDF" to Documents, then open the folder).  
   - commit: _pending_ · evidence: _pending_
 - [ ] K6.4 Run all PDF tests (statement > 25 rows, invoice, monthly report) on both targets. Compare Android and desktop page counts and layout logs; they must be identical.  

@@ -1,9 +1,9 @@
 // Report every compiled production Kotlin class; no coverage exclusions.
 // Code that moved from :app to :shared:* (KMP migration) stays in :app's reports, with the execution data of
 // the shared modules' own Android host tests. Each shared module has one owner, so no class is counted twice.
-// The view models that moved out of :salesmanager stay in its reports.
+// The view models and the PDF engine that moved out of :salesmanager stay in its reports.
 def sharedModules = project.path == ':app' ? ['core-model', 'core-domain', 'core-data', 'core-remote'] :
-        project.path == ':salesmanager' ? ['seller-ui'] : []
+        project.path == ':salesmanager' ? ['seller-ui', 'core-pdf'] : []
 // Configure them now: with --configure-on-demand, configuring them later (while task dependencies are
 // resolved) fails with "ClassLoaderScope must be locked".
 sharedModules.each { evaluationDependsOn(":shared:$it") }

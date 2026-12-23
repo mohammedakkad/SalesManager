@@ -22,6 +22,7 @@ import com.trader.salesmanager.ui.reports.PaymentShare
 import com.trader.salesmanager.util.pdf.CustomerStatementPdfGenerator
 import com.trader.salesmanager.util.pdf.InvoicePdfGenerator
 import com.trader.salesmanager.util.pdf.ReportPdfGenerator
+import com.trader.salesmanager.util.pdf.generate
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date

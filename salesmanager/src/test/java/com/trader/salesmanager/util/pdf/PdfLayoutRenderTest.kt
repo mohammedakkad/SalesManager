@@ -15,6 +15,8 @@ import com.trader.core.domain.model.TransactionReturnStatus
 import com.trader.salesmanager.util.pdf.components.PdfHeader
 import com.trader.salesmanager.util.pdf.core.PdfDocumentBuilder
 import com.trader.salesmanager.util.pdf.core.PdfFonts
+import com.trader.salesmanager.util.pdf.core.asPdfImage
+import com.trader.salesmanager.util.pdf.core.install
 import com.trader.salesmanager.util.pdf.design.PdfOptions
 import com.trader.salesmanager.util.pdf.design.PdfSpacing
 import org.junit.Assert.assertEquals
@@ -111,7 +113,7 @@ class PdfLayoutRenderTest {
                     InvoiceItem("w", 303, "p", "جبنة بيضاء", "weight-unit", "كغ", 2.625, 15.0, 39.375),
                     InvoiceItem("x", 303, "q", "Pepsi 330ml", "can", "علبة", 6.0, 2.5, 15.0)
                 ),
-                Customer(7, "سامر"), "بقالة النور", logo = logo, priorDebtBalance = 10.0, currentDebtBalance = 43.75,
+                Customer(7, "سامر"), "بقالة النور", logo = logo.asPdfImage(), priorDebtBalance = 10.0, currentDebtBalance = 43.75,
                 returnSummary = ReturnSummary(TransactionReturnStatus.PARTIALLY_RETURNED, 5.625, mapOf("weight-unit" to .375)),
                 printedAt = printedAt
             ), sink)

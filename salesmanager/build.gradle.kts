@@ -102,6 +102,7 @@ dependencies {
     testImplementation(libs.test.koin)
     implementation(project(":app"))
     implementation(project(":shared:seller-ui"))
+    implementation(project(":shared:core-pdf"))
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.activity.compose)
     // ── ML Kit Barcode ────────────────────────────────────────
