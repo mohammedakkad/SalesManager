@@ -45,33 +45,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import com.patrykandpatrick.vico.compose.axis.horizontal.rememberBottomAxis
-import com.patrykandpatrick.vico.compose.axis.vertical.rememberStartAxis
-import com.patrykandpatrick.vico.compose.chart.Chart
-import com.patrykandpatrick.vico.compose.chart.layout.fullWidth
-import com.patrykandpatrick.vico.compose.chart.line.lineChart
-import com.patrykandpatrick.vico.compose.chart.line.lineSpec
-import com.patrykandpatrick.vico.compose.chart.scroll.rememberChartScrollSpec
-import com.patrykandpatrick.vico.compose.component.shape.shader.fromBrush
-import com.patrykandpatrick.vico.compose.m3.style.m3ChartStyle
-import com.patrykandpatrick.vico.compose.style.ProvideChartStyle
-import com.patrykandpatrick.vico.core.axis.AxisPosition
-import com.patrykandpatrick.vico.core.axis.formatter.AxisValueFormatter
-import com.patrykandpatrick.vico.core.chart.DefaultPointConnector
-import com.patrykandpatrick.vico.core.chart.layout.HorizontalLayout
-import com.patrykandpatrick.vico.core.component.shape.shader.DynamicShaders
-import com.patrykandpatrick.vico.core.entry.ChartEntryModelProducer
-import com.patrykandpatrick.vico.core.entry.entryOf
 import com.trader.core.domain.model.DailySales
 import com.trader.core.domain.model.TopDebtorCustomer
 import com.trader.core.domain.model.TopSellingProduct
 import com.trader.salesmanager.ui.components.AnimatedCounter
+import com.trader.salesmanager.ui.components.SalesTrendChart
+import com.trader.salesmanager.ui.components.compactAmount
 import com.trader.salesmanager.ui.theme.Cyan500
 import com.trader.salesmanager.ui.theme.DebtRed
 import com.trader.salesmanager.ui.theme.Emerald500
@@ -79,7 +63,6 @@ import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
 import java.util.Calendar
-import java.util.Locale
 
 @Composable
 fun AnalyticsDashboardSection(
@@ -394,21 +377,14 @@ fun SalesChartCard(
     sales: List<DailySales>,
     modifier: Modifier = Modifier
 ) {
-    val modelProducer = remember { ChartEntryModelProducer() }
     val labels = remember(sales) { sales.map { arabicDayName(it.dayStartMillis) } }
-    val entries = remember(sales) {
-        sales.mapIndexed { index, day -> entryOf(index, day.totalSales) }
-    }
+    val values = remember(sales) { sales.map { it.totalSales } }
     val accessibleValues = remember(sales, labels) {
         "المبيعات خلال 7 أيام: " + if (sales.isEmpty()) "لا توجد بيانات" else
             sales.mapIndexed { index, day ->
                 "${labels[index]}: ${AppNumberFormat.number(day.totalSales, "%.2f")}"
             }.joinToString("; ")
     }
-    LaunchedEffect(entries) {
-        modelProducer.setEntriesSuspending(entries)
-    }
-
     DashboardCard(modifier) {
         SectionHeader(
             title = "المبيعات خلال 7 أيام",
@@ -417,68 +393,15 @@ fun SalesChartCard(
             color = Emerald500
         )
         Spacer(Modifier.height(12.dp))
-        val chartStyle = m3ChartStyle(
-            axisLabelColor = appColors.textSecondary,
-            axisGuidelineColor = appColors.divider,
-            axisLineColor = appColors.border,
-            entityColors = listOf(Emerald500, Cyan500),
-            elevationOverlayColor = Emerald500
+        SalesTrendChart(
+            values = values,
+            labels = labels,
+            amountLabel = ::compactAmount,
+            description = accessibleValues,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(210.dp)
         )
-        val lineBackground = remember {
-            DynamicShaders.fromBrush(
-                Brush.verticalGradient(
-                    listOf(
-                        Emerald500.copy(alpha = 0.28f),
-                        Cyan500.copy(alpha = 0.04f)
-                    )
-                )
-            )
-        }
-        val salesLine = remember(lineBackground) {
-            lineSpec(
-                lineColor = Emerald500,
-                lineThickness = 3.dp,
-                lineBackgroundShader = lineBackground,
-                pointConnector = DefaultPointConnector(cubicStrength = 0.35f)
-            )
-        }
-        val bottomFormatter = remember(labels) {
-            AxisValueFormatter<AxisPosition.Horizontal.Bottom> { value, _ ->
-                labels.getOrElse(value.toInt()) { "" }
-            }
-        }
-        val startFormatter = remember {
-            AxisValueFormatter<AxisPosition.Vertical.Start> { value, _ ->
-                compactAmount(value)
-            }
-        }
-
-        ProvideChartStyle(chartStyle) {
-            Chart(
-                chart = lineChart(lines = listOf(salesLine), spacing = 28.dp),
-                chartModelProducer = modelProducer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp)
-                    .semantics { contentDescription = accessibleValues },
-                startAxis = rememberStartAxis(
-                    valueFormatter = startFormatter,
-                    tickLength = 0.dp
-                ),
-                bottomAxis = rememberBottomAxis(
-                    valueFormatter = bottomFormatter,
-                    guideline = null,
-                    tickLength = 0.dp
-                ),
-                chartScrollSpec = rememberChartScrollSpec(isScrollEnabled = false),
-                isZoomEnabled = false,
-                runInitialAnimation = true,
-                horizontalLayout = HorizontalLayout.fullWidth(
-                    scalableStartPadding = 8.dp,
-                    scalableEndPadding = 8.dp
-                )
-            )
-        }
     }
 }
 
@@ -584,11 +507,4 @@ private fun formatQuantity(value: Double): String =
         AppNumberFormat.number(value, "%,.0f")
     } else {
         AppNumberFormat.number(value, "%,.1f")
-    }
-
-private fun compactAmount(value: Float): String =
-    when {
-        value >= 1_000_000f -> AppNumberFormat.number(value / 1_000_000f, "%.1f م")
-        value >= 1_000f -> AppNumberFormat.number(value / 1_000f, "%.0f ألف")
-        else -> AppNumberFormat.number(value, "%.0f")
     }

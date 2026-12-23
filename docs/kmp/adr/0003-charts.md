@@ -1,8 +1,9 @@
 # ADR-0003: Charts on Android and desktop
 
-- Status: **Proposed**, waiting for the owner's decision
+- Status: **Accepted**: option A, the shared Canvas chart
 - Date: 2026-12-23
 - Task: K5.5
+- Owner approval: given on 2026-12-23
 
 ## Context
 
@@ -29,8 +30,13 @@ Not verified: drawing on Windows, frame times on a device, behaviour under the R
 Both show whole axis steps and complete first and last day names. The current chart cuts those names and shows steps
 such as 963 thousand.
 
-## Proposal
+## Decision
 
 Option A. The app needs one static line without markers, zoom or scroll, the reports already use the same technique,
-and it leaves one dependency less to keep in step with Compose and compileSdk. Choose B if interactive charts are
+and it leaves one dependency less to keep in step with Compose and compileSdk. Reconsider B if interactive charts are
 planned.
+
+## Result
+
+`SalesTrendChart` in `:shared:seller-ui` commonMain draws the chart on both platforms and Vico is removed. Beyond the
+spike it also handles days with a negative total (the axis extends below zero) and never shows two equal axis labels.

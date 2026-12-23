@@ -181,7 +181,7 @@ Feeding **K1.3 (desktop Firebase)**
 4. New finding: `com.google.firebase.auth` is imported only in `:admin`. Neither `:app` nor `:salesmanager` imports it, so seller activation may not need Firebase Auth. Confirm in the K1.3 spike, because it changes the auth part of the decision.
 
 Feeding **K5.5 (charts)**
-5. Vico 1.15.0 (pinned) is Android-only (AAR). Vico 3.x is KMP (first 3.0.0) with a different API. 3.3.1 needs compileSdk 37, but 3.2.3 needs only 36, so both a Canvas chart and Vico 3.2.3 are possible now (ADR-0003).
+5. Vico 1.15.0 (pinned) is Android-only (AAR). Vico 3.x is KMP (first 3.0.0) with a different API. 3.3.1 needs compileSdk 37, but 3.2.3 needs only 36, so both a Canvas chart and Vico 3.2.3 were possible. ADR-0003 chose the Canvas chart; Vico was removed in K5.5.
 
 Feeding **K6.1 (PDF)**
 6. `android.graphics.pdf` is a platform API (no artifact). PDFBox 3.0.8 is JVM-only and already used by `qa/pdf-verifier`; Arabic shaping is unverified. Skiko 0.156.1 is KMP; PDF capability unverified.
