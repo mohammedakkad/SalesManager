@@ -43,21 +43,21 @@ sealed class Screen(val route: String) {
     object Inventory : Screen("inventory")
     object AddProduct : Screen("add_product?barcode={barcode}") {
         fun createRoute(barcode: String? = null) =
-            if (barcode != null) "add_product?barcode=${android.net.Uri.encode(barcode)}" else "add_product?barcode="
+            if (barcode != null) "add_product?barcode=${encodeRouteValue(barcode)}" else "add_product?barcode="
     }
 
     object EditProduct : Screen("edit_product/{productId}") {
-        fun createRoute(productId: String) = "edit_product/${android.net.Uri.encode(productId)}"
+        fun createRoute(productId: String) = "edit_product/${encodeRouteValue(productId)}"
     }
 
     object ProductDetail : Screen("product_detail/{productId}") {
-        fun createRoute(productId: String) = "product_detail/${android.net.Uri.encode(productId)}"
+        fun createRoute(productId: String) = "product_detail/${encodeRouteValue(productId)}"
     }
 
     object InventorySession : Screen("inventory_session")
     object InvoiceItems : Screen("invoice_items/{customerName}") {
         fun createRoute(customerName: String) =
-            "invoice_items/${android.net.Uri.encode(customerName)}"
+            "invoice_items/${encodeRouteValue(customerName)}"
     }
 
     object StockReports : Screen("stock_reports")
@@ -70,3 +70,21 @@ sealed class Screen(val route: String) {
     // ── Phase 4.3 — RBAC / Employees ──────────────────────────
     object EmployeeManagement : Screen("employee_management")
 }
+
+/**
+ * Percent-encodes [value] for a route, exactly like Android's `Uri.encode`, so that a barcode or a name cannot become
+ * another path segment or parameter. Navigation decodes it once.
+ */
+internal fun encodeRouteValue(value: String): String = buildString {
+    for (byte in value.encodeToByteArray()) {
+        val code = byte.toInt() and 0xFF
+        val char = code.toChar()
+        if (char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in "_-!.~'()*") {
+            append(char)
+        } else {
+            append('%').append(HEX[code shr 4]).append(HEX[code and 0xF])
+        }
+    }
+}
+
+private const val HEX = "0123456789ABCDEF"

@@ -11,7 +11,7 @@ No desktop code is on this branch at this commit, so every desktop entry is a pl
 | Capability | Android today | Desktop (Windows) target | Target abstraction | Task | Status |
 |---|---|---|---|---|---|
 | UI | Jetpack Compose in `sm/ui`; RTL forced by `sm/ui/locale/AppLocale.kt` and `sm/ui/theme/Theme.kt` | Compose Multiplatform Desktop, Arabic and RTL | Shared screens in `:shared:seller-ui` | K0.4 (check), K5.2, K7 | Not started |
-| Navigation | `sm/ui/navigation/AppNavigation.kt` (androidx, Android-only) | Multiplatform navigation | Shared graph in `:shared:seller-ui` | K5.4 | Not started |
+| Navigation | `AppNavigation` passes the Android screens to the shared graph | Multiplatform navigation | Shared graph in `:shared:seller-ui` | K5.4 | Graph shared; desktop screens arrive with K7 |
 | Database | Room, `core/data/local/db/AppDatabase.kt`: version 25, file `sales_manager.db` | Room KMP with `BundledSQLiteDriver`, `%APPDATA%\SalesManager\salesmanager.db` | Shared entities and DAOs; driver and path per platform | K3.1 to K3.3 | Not started |
 | Preferences | DataStore `settings`, `core/data/local/DataStoreProvider.kt` | DataStore KMP with a file path | Shared `DataStore<Preferences>`; path per platform | K3.4 | Not started |
 | Dependency injection | Koin, `sm/di/SalesManagerModule.kt` | Koin | Shared modules plus one platform module per app | K1.4 onwards | Not started |

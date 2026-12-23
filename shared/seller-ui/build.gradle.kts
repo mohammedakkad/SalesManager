@@ -45,7 +45,11 @@ kotlin {
             api(libs.cmp.foundation) // material3 alone would bring an older foundation
             api(libs.cmp.material3)
             api(libs.cmp.components.resources)
+            implementation(libs.cmp.material.icons)
+            implementation(libs.cmp.navigation.compose)
+            implementation(libs.cmp.lifecycle.runtime.compose)
         }
+        androidMain.dependencies { implementation(libs.androidx.activity.compose) } // the system back action
         named("jvmSharedMain") {
             dependencies { implementation(libs.gson) } // the invoice draft passed between screens
         }

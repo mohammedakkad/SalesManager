@@ -23,6 +23,7 @@ import com.trader.core.ui.WideScreenContainer
 import com.trader.salesmanager.ui.locale.AppLocale
 import com.trader.salesmanager.ui.locale.wrap
 import com.trader.salesmanager.ui.navigation.AppNavigation
+import com.trader.salesmanager.ui.navigation.PendingNavigation
 import com.trader.salesmanager.ui.theme.SalesManagerTheme
 import com.trader.salesmanager.update.AppUpdateViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -102,7 +103,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_NAVIGATE_TO = "navigate_to"
         const val EXTRA_INSTALL_UPDATE = "install_update"
-        const val NAV_SETTINGS = "settings"
-        const val NAV_LOW_STOCK = "inventory_low_stock"
+        const val NAV_SETTINGS = PendingNavigation.SETTINGS
+        const val NAV_LOW_STOCK = PendingNavigation.LOW_STOCK
     }
 }

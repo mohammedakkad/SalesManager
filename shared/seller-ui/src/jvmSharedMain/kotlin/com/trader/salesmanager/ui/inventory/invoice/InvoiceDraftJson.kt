@@ -27,12 +27,15 @@ internal fun parseInvoiceDraft(json: String): List<InvoiceDraftLine> = JsonParse
     )
 }
 
-internal fun invoiceDraftJson(lines: List<InvoiceLineItem>): String = JsonArray().apply {
+/** The names are for reading only: the lines are rebuilt from the ids. */
+fun invoiceDraftJson(lines: List<InvoiceLineItem>): String = JsonArray().apply {
     lines.forEach { line ->
         require(line.displayQty.isFinite() && line.effectivePrice.isFinite())
         add(JsonObject().apply {
             addProperty("productId", line.product.product.id)
+            addProperty("productName", line.product.product.name)
             addProperty("unitId", line.selectedUnit.id)
+            addProperty("unitLabel", line.selectedUnit.unitLabel)
             addProperty("displayQty", line.displayQty)
             addProperty("displayWeightUnit", line.displayWeightUnit.name)
             addProperty("price", line.effectivePrice)
