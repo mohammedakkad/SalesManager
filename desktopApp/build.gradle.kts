@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":shared:core-data"))
     implementation(project(":shared:core-remote"))
     implementation(project(":shared:seller-ui"))
+    implementation(project(":shared:core-pdf"))
     implementation(compose.desktop.currentOs)
     testImplementation(libs.cmp.ui.test.junit4)
     testImplementation(libs.test.mockk)
@@ -26,6 +27,9 @@ dependencies {
 tasks.processResources {
     from(rootProject.file("salesmanager/src/main/assets/licenses/IBMPlexSansArabic-OFL.txt")) { into("licenses") }
 }
+
+// Linux needs a UTF-8 locale for Arabic file names; Windows ignores it.
+tasks.test { environment("LC_ALL", "C.UTF-8") }
 
 // The Firebase identifiers of a desktop build come from the environment or ~/.gradle/gradle.properties, never
 // from the repository. Without all four the app is built without remote access.

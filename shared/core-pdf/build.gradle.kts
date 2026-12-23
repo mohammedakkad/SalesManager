@@ -35,6 +35,14 @@ kotlin {
             api(project(":shared:core-model")) // invoices, customers and AppNumberFormat
         }
         androidMain.dependencies { implementation(libs.androidx.core.ktx) }
+        named("desktopMain") { dependencies { implementation(libs.pdfbox); implementation(libs.skiko.awt) } } // ADR-0004
+        // The desktop app brings the native part itself, with Compose.
+        named("desktopTest") {
+            dependencies {
+                runtimeOnly(libs.jbr.api) // the app's version; Maven Central does not serve the one Skiko names
+                runtimeOnly(if (System.getProperty("os.name").startsWith("Windows")) libs.skiko.windows else libs.skiko.linux)
+            }
+        }
         named("jvmSharedTest") { dependencies { implementation(libs.test.junit) } }
     }
 }

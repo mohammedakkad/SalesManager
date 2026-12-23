@@ -42,7 +42,7 @@ not be downloaded here, so files were not compared with files.
 
 ## Decision
 
-Option B. It needs no native library, so its tests also run in shared modules without Skiko.
+Option B. Shaping and writing need no native library.
 
 ## Conditions for K6.3 and K6.4
 
@@ -54,5 +54,19 @@ Option B. It needs no native library, so its tests also run in shared modules wi
    font. Android takes them from system fonts; the desktop needs a fallback font as well. Not tried.
 4. Extraction shows two small faults: a space inside words such as "التاريخ" and swapped round brackets. Whether the
    Android files have them too is not verified.
+
+## Result of K6.3
+
+1. **Text extraction:** done as described; the unchanged verifier passes 10/10 on the desktop's files.
+2. **Line breaks:** `AndroidLineBreaker` follows Android: no break after a hyphen, whole addresses move to the next line,
+   words are shaped one by one. Java's own break rules are older than Android's (they cut before "،"), so the places come
+   from ICU inside Skiko, which the desktop app ships with Compose anyway. `android-lines.tsv` holds 736 paragraphs laid
+   out by Android's `StaticLayout`: lines and heights are identical, widths differ by at most 0.1 pt + 0.1 %. A test in
+   `:salesmanager` keeps the file equal to Android. It turns hinting off, as `Paint` does on screens of 213 dpi and more.
+   The first comparison in this ADR ran with hinting on.
+3. **Fallback fonts:** Segoe UI, Arial, Segoe UI Symbol and Segoe UI Emoji of Windows, when they allow embedding.
+   Hebrew and Cyrillic are tested on Linux with DejaVu. Chinese, Japanese and Korean are not covered: they show the
+   "missing character" box.
+4. The words and brackets of the test page are now extracted correctly.
 
 Not verified: Windows, printing, Acrobat. The files were drawn with Poppler and read with PDFBox and Poppler.
