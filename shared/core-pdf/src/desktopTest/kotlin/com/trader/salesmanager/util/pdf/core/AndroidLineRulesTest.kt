@@ -11,7 +11,8 @@ import org.junit.Test
 class AndroidLineRulesTest {
     private class Case(val name: String, val text: String, val width: Float, val style: PdfTextStyle, val maxLines: Int, val result: List<String>)
 
-    private val cases = checkNotNull(javaClass.getResource("/android-lines.tsv")).readText().trim('\n').lines().map { row ->
+    // Git on Windows checks the file out with CRLF.
+    private val cases = checkNotNull(javaClass.getResource("/android-lines.tsv")).readText().trimEnd('\r', '\n').lines().map { row ->
         val c = row.split('\t')
         val text = Regex("\\\\u([0-9a-f]{4})").replace(c[0].replace("\\n", "\n")) { it.groupValues[1].toInt(16).toChar().toString() }
         Case(c.take(5).joinToString(" / "), text, c[1].toFloat(), PdfTextStyle(c[2].toFloat(), c[3] == "bold"), c[4].toInt(), c.drop(5))
