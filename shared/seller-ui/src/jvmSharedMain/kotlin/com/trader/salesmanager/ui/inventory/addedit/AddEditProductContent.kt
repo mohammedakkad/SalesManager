@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.inventory.addedit
 
+import com.trader.salesmanager.ui.input.LocalComputerInput
 import com.trader.salesmanager.ui.input.OnUsbScan
 import com.trader.salesmanager.ui.input.submitOnEnter
 import org.jetbrains.compose.resources.stringResource
@@ -125,7 +126,7 @@ fun AddEditProductContent(
         Modifier
         .fillMaxSize()
         .background(appColors.screenBackground)
-        .submitOnEnter(state.isValid && !state.isSaving, viewModel::save)
+        .submitOnEnter(LocalComputerInput.current, state.isValid && !state.isSaving, viewModel::save)
         .imePadding()
         .verticalScroll(rememberScrollState())
     ) {

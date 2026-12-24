@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.trader.salesmanager.ui.input.LocalComputerInput
 import com.trader.salesmanager.ui.input.submitOnEnter
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -666,7 +667,7 @@ private fun InitialBalanceDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
-                        .submitOnEnter(!isSaving && input.isNotBlank()) { onConfirm(input.trim()) }
+                        .submitOnEnter(LocalComputerInput.current, !isSaving && input.isNotBlank()) { onConfirm(input.trim()) }
                 )
             }
         },

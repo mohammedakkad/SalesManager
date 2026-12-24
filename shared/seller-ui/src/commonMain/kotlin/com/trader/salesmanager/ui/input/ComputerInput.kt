@@ -42,10 +42,12 @@ internal fun OnUsbScan(onScan: (String) -> Unit) {
     LaunchedEffect(input) { input.scans.collect { current(it) } }
 }
 
-/** On a computer, Enter in a field that has no other use for it presses the form's button. */
-@Composable
-internal fun Modifier.submitOnEnter(enabled: Boolean, onSubmit: () -> Unit): Modifier {
-    if (LocalComputerInput.current == null) return this
+/**
+ * On a computer, Enter in a field that has no other use for it presses the form's button. [input] is the page's
+ * [LocalComputerInput]: a composable modifier would run again with every typed character (RecompositionGuardTest).
+ */
+internal fun Modifier.submitOnEnter(input: ComputerInput?, enabled: Boolean, onSubmit: () -> Unit): Modifier {
+    if (input == null) return this
     return onKeyEvent { event ->
         val submits = enabled && event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.NumPadEnter)
         if (submits) onSubmit()
