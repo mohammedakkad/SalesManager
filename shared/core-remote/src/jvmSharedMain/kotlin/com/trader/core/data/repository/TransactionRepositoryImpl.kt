@@ -1,6 +1,7 @@
 package com.trader.core.data.repository
 
-import androidx.room.withTransaction
+import com.trader.core.data.local.db.inTransaction
+import com.trader.core.data.local.db.isInTransaction
 import com.trader.core.data.local.dao.*
 import com.trader.core.data.local.entity.TransactionEntity
 import com.trader.core.data.remote.recoverSellerRealtime
@@ -44,7 +45,7 @@ class TransactionRepositoryImpl(
      * If the user deactivates (code → ""), the sync collector is cancelled automatically.
      */
     private suspend fun localFence(body: suspend () -> Unit) {
-        if (outboxDatabase == null) body() else outboxDatabase.withTransaction { body() }
+        if (outboxDatabase == null) body() else outboxDatabase.inTransaction { body() }
     }
 
     private fun startRealtimeSync() {
@@ -136,7 +137,7 @@ class TransactionRepositoryImpl(
             oldPaymentMethodId = null, oldAmount = 0.0, oldWasPaid = false,
             newPaymentMethodId = t.paymentMethodId, newAmount = t.amount, newWasPaid = t.isPaid
         )
-        if (outboxDatabase?.inTransaction() != true) syncScope.launch {
+        if (outboxDatabase?.isInTransaction() != true) syncScope.launch {
             if (outboxDatabase?.saleOutboxDao()?.manages(id) == true) return@launch
             runCatching { sync.pushTransaction(code(), t.copy(id = id)) }
                 .onSuccess { transactionDao.markSynced(id) }
@@ -159,7 +160,7 @@ class TransactionRepositoryImpl(
             newAmount = t.amount,
             newWasPaid = t.isPaid
         )
-        if (outboxDatabase?.inTransaction() != true) syncScope.launch {
+        if (outboxDatabase?.isInTransaction() != true) syncScope.launch {
             if (outboxDatabase?.saleOutboxDao()?.manages(t.id) == true) return@launch
             runCatching {
                 sync.pushTransaction(code(), t)

@@ -16,8 +16,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import com.trader.core.data.remote.recoverSellerRealtime
 import java.util.UUID
-import com.trader.core.util.NetworkMonitor
-import androidx.room.withTransaction
+import com.trader.core.util.ConnectivityStatus
+import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.db.upsertProductWithUnitsAndClean
 
@@ -26,7 +26,7 @@ class ProductRepositoryImpl(
     private val database: AppDatabase,
     private val remote: ProductFirestoreService,
     private val activationRepo: ActivationRepository,
-    private val networkMonitor: NetworkMonitor,
+    private val networkMonitor: ConnectivityStatus,
     private val useOutboxFence: Boolean = false,
     private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 ) : ProductRepository {
@@ -80,9 +80,9 @@ class ProductRepositoryImpl(
                             } catch (_: Exception) {
                                 return@launch
                             }
-                            database.withTransaction {
-                                if (activationRepo.getMerchantCode() != code) return@withTransaction
-                                if (useOutboxFence && (database.saleOutboxDao().hasOutstandingFor(code) || database.saleOutboxDao().latestSequence() != sequenceBefore)) return@withTransaction
+                            database.inTransaction {
+                                if (activationRepo.getMerchantCode() != code) return@inTransaction
+                                if (useOutboxFence && (database.saleOutboxDao().hasOutstandingFor(code) || database.saleOutboxDao().latestSequence() != sequenceBefore)) return@inTransaction
                                 when {
                                     units.isNotEmpty() -> database.upsertProductWithUnitsAndClean(remoteProduct.toEntity(), units.map { it.toEntity() })
                                     local == null -> dao.insertProduct(remoteProduct.toEntity())

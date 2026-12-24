@@ -13,7 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import androidx.room.withTransaction
+import com.trader.core.data.local.db.inTransaction
+import com.trader.core.data.local.db.isInTransaction
 import java.util.UUID
 
 class StockRepositoryImpl(
@@ -131,7 +132,7 @@ class StockRepositoryImpl(
         val merchantId = activation?.getMerchantCode() ?: this.merchantId
         if (activation != null) require(merchantId.isNotBlank()) { "Merchant session ended" }
         require(delta.isFinite()) { "Stock adjustment must be finite" }
-        val callerTransaction = outboxDatabase?.inTransaction() == true
+        val callerTransaction = outboxDatabase?.isInTransaction() == true
         suspend fun persistMovement(): StockMovement {
             val currentQty = productDao.getQuantity(unitId) ?: 0.0
             val sum = currentQty + delta
@@ -154,7 +155,7 @@ class StockRepositoryImpl(
         // Seller supplies this database: serialize the read/modify/ledger write,
         // including standalone manual adjustments. Existing caller transactions nest.
         val movement = if (outboxDatabase != null) {
-            outboxDatabase.withTransaction { persistMovement() }
+            outboxDatabase.inTransaction { persistMovement() }
         } else {
             persistMovement()
         }

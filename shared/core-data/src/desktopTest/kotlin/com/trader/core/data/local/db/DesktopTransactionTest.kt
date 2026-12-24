@@ -6,7 +6,12 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 
 class DesktopTransactionTest {
@@ -40,5 +45,16 @@ class DesktopTransactionTest {
             }
         }
         assertNull(db.customerDao().getCustomerById(id))
+    }
+
+    // Uploads ask this: work inside a sale waits for its commit, work started elsewhere does not.
+    @Test fun onlyTheWorkInsideTheTransactionIsToldAboutIt() = runBlocking {
+        assertFalse(db.isInTransaction())
+        db.inTransaction {
+            assertTrue(db.isInTransaction())
+            db.inTransaction { assertTrue(db.isInTransaction()) }
+            assertFalse(CoroutineScope(Dispatchers.IO).async { db.isInTransaction() }.await())
+        }
+        assertFalse(db.isInTransaction())
     }
 }

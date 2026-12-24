@@ -1,13 +1,12 @@
 package com.trader.core.data.local.db
 
-import androidx.room.withTransaction
 import com.trader.core.data.local.entity.*
 
 suspend fun AppDatabase.upsertProductWithUnits(
     product: ProductEntity,
     units: List<ProductUnitEntity>
 ) {
-    withTransaction {
+    inTransaction {
         productDao().insertProduct(product) // المنتج ثانياً
         productDao().insertUnits(units) // الوحدات أولاً
 
@@ -18,7 +17,7 @@ suspend fun AppDatabase.upsertProductWithUnitsAndClean(
     product: ProductEntity,
     units: List<ProductUnitEntity>
 ) {
-    withTransaction {
+    inTransaction {
         productDao().insertProduct(product)
         productDao().insertUnits(units)
         productDao().deleteRemovedUnits(product.id, units.map {
@@ -35,7 +34,7 @@ suspend fun AppDatabase.recordCashBoxBalanceChange(
     movement: CashBoxMovementEntity,
     markAsInitial: Boolean = false
 ) {
-    withTransaction {
+    inTransaction {
         require(delta.isFinite() && absoluteBalance?.isFinite() != false && movement.amountDelta.isFinite()) {
             "Cash change must be finite"
         }
@@ -47,7 +46,7 @@ suspend fun AppDatabase.recordCashBoxBalanceChange(
             delta != 0.0 ->
                 cashBoxDao().applyDelta(boxId, delta, updatedAt)
         }
-        val box = cashBoxDao().getById(boxId) ?: return@withTransaction
+        val box = cashBoxDao().getById(boxId) ?: return@inTransaction
         // Validate after SQL arithmetic, within the same transaction, so overflow
         // rolls back the balance and every enclosing transfer/ledger mutation.
         require(box.currentBalance.isFinite()) { "Cash balance overflow" }

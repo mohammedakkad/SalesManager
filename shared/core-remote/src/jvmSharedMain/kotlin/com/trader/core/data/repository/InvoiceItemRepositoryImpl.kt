@@ -1,6 +1,7 @@
 package com.trader.core.data.repository
 
-import androidx.room.withTransaction
+import com.trader.core.data.local.db.inTransaction
+import com.trader.core.data.local.db.isInTransaction
 import com.trader.core.data.local.dao.InvoiceItemDao
 import com.trader.core.data.local.entity.toEntity
 import com.trader.core.data.remote.ProductFirestoreService
@@ -45,7 +46,7 @@ class InvoiceItemRepositoryImpl(
                         items.forEach { item ->
                             if (activation != null && activation.getMerchantCode() != code) return@forEach
                             if (outboxDatabase == null) dao.insertAll(listOf(item.toEntity()))
-                            else outboxDatabase.withTransaction {
+                            else outboxDatabase.inTransaction {
                                 if (!outboxDatabase.saleOutboxDao().manages(item.transactionId)) dao.insertAll(listOf(item.toEntity()))
                             }
                         }
@@ -59,7 +60,7 @@ class InvoiceItemRepositoryImpl(
     override suspend fun saveItems(items: List<InvoiceItem>) {
         val merchantId = activation?.getMerchantCode() ?: this.merchantId
         dao.insertAll(items.map { it.toEntity() })
-        if (outboxDatabase?.inTransaction() != true) syncScope.launch {
+        if (outboxDatabase?.isInTransaction() != true) syncScope.launch {
             if (activation != null && activation.getMerchantCode() != merchantId) return@launch
             if (items.any { outboxDatabase?.saleOutboxDao()?.manages(it.transactionId) == true }) return@launch
             var firestoreOk = false
@@ -77,7 +78,7 @@ class InvoiceItemRepositoryImpl(
     override suspend fun deleteItemsForTransaction(transactionId: Long) {
         val merchantId = activation?.getMerchantCode() ?: this.merchantId
         dao.deleteForTransaction(transactionId)
-        if (outboxDatabase?.inTransaction() != true) syncScope.launch {
+        if (outboxDatabase?.isInTransaction() != true) syncScope.launch {
             if (activation != null && activation.getMerchantCode() != merchantId) return@launch
             if (outboxDatabase?.saleOutboxDao()?.manages(transactionId) == true) return@launch
             try {
@@ -133,7 +134,7 @@ class InvoiceItemRepositoryImpl(
         pending.forEach { snapshot ->
             if (outboxDatabase == null) {
                 dao.finishUpload(snapshot, firestoreSynced && realtimeSynced)
-            } else outboxDatabase.withTransaction {
+            } else outboxDatabase.inTransaction {
                 if (!outboxDatabase.saleOutboxDao().manages(snapshot.transactionId)) {
                     dao.finishUpload(snapshot, firestoreSynced && realtimeSynced)
                 }

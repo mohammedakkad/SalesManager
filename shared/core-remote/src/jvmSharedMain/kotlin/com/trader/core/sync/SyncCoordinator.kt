@@ -6,7 +6,7 @@ import com.trader.core.domain.repository.InvoiceItemRepository
 import com.trader.core.domain.repository.ReturnRepository
 import com.trader.core.domain.repository.StockRepository
 import com.trader.core.domain.repository.TransactionRepository
-import com.trader.core.util.NetworkMonitor
+import com.trader.core.util.ConnectivityStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * - يجب أن يكون single() في Koin لضمان نسخة واحدة فقط طوال عمر التطبيق.
  */
 class SyncCoordinator(
-    private val networkMonitor: NetworkMonitor,
+    private val networkMonitor: ConnectivityStatus,
     private val stockRepository: StockRepository,
     private val invoiceItemRepository: InvoiceItemRepository,
     private val cashBoxRepository: CashBoxRepository,

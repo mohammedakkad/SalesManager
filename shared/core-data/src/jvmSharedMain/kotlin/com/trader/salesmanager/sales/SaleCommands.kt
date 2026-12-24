@@ -1,6 +1,6 @@
 package com.trader.salesmanager.sales
 
-import androidx.room.withTransaction
+import com.trader.core.data.local.db.inTransaction
 import com.google.gson.Gson
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.entity.*
@@ -11,7 +11,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /** Seller aggregate writer. All collaborators here are local DAOs; no remote repository is used. */
-class SaleCommands internal constructor(private val db: AppDatabase, private val authorizedMerchant: (suspend () -> String)? = null, private val beforeCommit: suspend () -> Unit = {}) : com.trader.core.domain.repository.SaleActions {
+class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: (suspend () -> String)? = null, private val beforeCommit: suspend () -> Unit = {}) : com.trader.core.domain.repository.SaleActions {
     override suspend fun create(operationId: String, merchantId: String, sale: Transaction, items: List<InvoiceItem>): Long {
         require(sale.id == 0L)
         val hash = hash(listOf(sale, items))
@@ -72,7 +72,7 @@ class SaleCommands internal constructor(private val db: AppDatabase, private val
         return old.id
     }
 
-    internal suspend fun journalReturn(invoice: ReturnInvoice, items: List<ReturnItem>, persist: suspend () -> ReturnInvoice): ReturnInvoice {
+    suspend fun journalReturn(invoice: ReturnInvoice, items: List<ReturnItem>, persist: suspend () -> ReturnInvoice): ReturnInvoice {
         if (!db.saleOutboxDao().manages(invoice.originalTransactionId)) return persist()
         var result: ReturnInvoice? = null
         recordReturn("return:${invoice.id}", invoice.merchantId, invoice.originalTransactionId,
@@ -138,11 +138,11 @@ class SaleCommands internal constructor(private val db: AppDatabase, private val
 
     private suspend fun mutation(op: String, merchant: String, kind: String, hash: String, aggregateId: Long, items: List<InvoiceItem>, method: Long?, body: suspend () -> Long): Long {
         authorizedMerchant?.let { require(it() == merchant) { "Merchant session changed" } }
-        return db.withTransaction {
+        return db.inTransaction {
         require(op.isNotBlank() && merchant.isNotBlank())
         db.saleOperationDao().get(merchant, op)?.let {
             check(it.kind == kind && it.requestHash == hash) { "Operation ID reused for another request" }
-            return@withTransaction it.transactionId
+            return@inTransaction it.transactionId
         }
         val oldItems = db.invoiceItemDao().getForTransactionOnce(aggregateId)
         val unitRefs = (oldItems.map { it.productId to it.unitId } + items.map { it.productId to it.unitId }).toSet()

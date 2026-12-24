@@ -1,6 +1,6 @@
 package com.trader.core.data.repository
 
-import androidx.room.withTransaction
+import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.entity.*
 import com.trader.core.data.remote.recoverSellerRealtime
@@ -54,8 +54,8 @@ class ReturnRepositoryImpl(
                         // 1. Upsert remote changes
                         remoteReturns.forEach { (invoice, items) ->
                             try {
-                              db.withTransaction {
-                                if (outboxJournal != null && db.saleOutboxDao().manages(invoice.originalTransactionId)) return@withTransaction
+                              db.inTransaction {
+                                if (outboxJournal != null && db.saleOutboxDao().manages(invoice.originalTransactionId)) return@inTransaction
                                 dao.mergeRemoteReturn(
                                     invoice.copy(syncStatus = SyncStatus.SYNCED).toEntity(),
                                     items.map { it.toEntity() }
@@ -70,7 +70,7 @@ class ReturnRepositoryImpl(
 
                         // 2. Cleanup locally deleted remote records
                         val localIds = dao.getAllReturnIds()
-                        localIds.forEach { localId -> db.withTransaction {
+                        localIds.forEach { localId -> db.inTransaction {
                             val aggregateId = dao.getById(localId)?.originalTransactionId
                             if (outboxJournal == null || aggregateId == null || !db.saleOutboxDao().manages(aggregateId)) {
                                 if (localId !in remoteIds) dao.deleteReturnInvoiceById(localId)
@@ -103,14 +103,14 @@ class ReturnRepositoryImpl(
         val activeMerchant = if (outboxJournal == null) merchantId else activationRepo.getMerchantCode()
         require(activeMerchant.isNotBlank()) { "Merchant session ended" }
         val invoiceWithMerchant = returnInvoice.copy(merchantId = activeMerchant, syncStatus = SyncStatus.PENDING)
-        val persist: suspend () -> ReturnInvoice = { db.withTransaction {
+        val persist: suspend () -> ReturnInvoice = { db.inTransaction {
             val existing = dao.getById(returnInvoice.id)
             if (existing != null) {
                 require(existing.toDomain().copy(syncStatus = SyncStatus.PENDING) == invoiceWithMerchant &&
                     dao.getReturnItems(existing.id).sortedBy { it.id } == items.map { it.toEntity() }.sortedBy { it.id }) {
                     "Return ID already exists with a different payload"
                 }
-                return@withTransaction existing.toDomain()
+                return@inTransaction existing.toDomain()
             }
             val originalTx = requireNotNull(transactionRepo.getTransactionById(returnInvoice.originalTransactionId)) {
                 "Original transaction not found"

@@ -1,6 +1,7 @@
 package com.trader.core.data.repository
 
-import androidx.room.withTransaction
+import com.trader.core.data.local.db.inTransaction
+import com.trader.core.data.local.db.isInTransaction
 import com.trader.core.data.local.dao.CashBoxDao
 import com.trader.core.data.local.dao.CashBoxMovementDao
 import com.trader.core.data.local.dao.PaymentMethodDao
@@ -53,8 +54,8 @@ class CashBoxRepositoryImpl(
                             sync.observeCashBoxes(merchantCode).recoverSellerRealtime().collect { list ->
                                 list.forEach { remote ->
                                     boxMutex.withLock {
-                                      database.withTransaction {
-                                        if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return@withTransaction
+                                      database.inTransaction {
+                                        if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return@inTransaction
                                         val local = dao.getById(remote.id)
                                         if (local == null || local.syncStatus == SyncStatus.SYNCED.name) {
                                             dao.upsert(
@@ -197,8 +198,8 @@ class CashBoxRepositoryImpl(
         return movementId
     }
 
-    private fun pushBoxAsync(boxId: String) {
-        if (database.inTransaction()) return
+    private suspend fun pushBoxAsync(boxId: String) {
+        if (database.isInTransaction()) return
         syncScope.launch {
             val merchantCode = code()
             if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return@launch
@@ -214,8 +215,8 @@ class CashBoxRepositoryImpl(
         }
     }
 
-    private fun pushMovementAsync(movementId: String) {
-        if (database.inTransaction()) return
+    private suspend fun pushMovementAsync(movementId: String) {
+        if (database.isInTransaction()) return
         syncScope.launch {
             val merchantCode = code()
             if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return@launch
@@ -301,7 +302,7 @@ class CashBoxRepositoryImpl(
             val changes = deltas.filterValues { it != 0.0 }
             // Provisioning may fetch a remote box; keep network I/O outside the Room transaction.
             changes.keys.forEach { ensureBoxExists(it) }
-            database.withTransaction {
+            database.inTransaction {
                 changes.forEach { (paymentMethodId, delta) ->
                     val boxId = paymentMethodId.toString()
                     val movementId = recordChange(
@@ -317,7 +318,7 @@ class CashBoxRepositoryImpl(
             }
         }
         // A standalone caller owns this commit; an outer sale/return transaction owns its outbox dispatch.
-        if (!database.inTransaction()) recorded.forEach { (boxId, movementId) ->
+        if (!database.isInTransaction()) recorded.forEach { (boxId, movementId) ->
             pushBoxAsync(boxId)
             pushMovementAsync(movementId)
         }

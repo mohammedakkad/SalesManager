@@ -1,12 +1,11 @@
 package com.trader.core.data.repository
 
-import android.content.Context
-import androidx.room.withTransaction
+import androidx.datastore.core.DataStore
+import com.trader.core.data.local.db.inTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import androidx.datastore.preferences.core.*
-import com.trader.core.data.local.appDataStore
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -28,7 +27,7 @@ import com.trader.core.domain.model.SyncStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 class ActivationRepositoryImpl(
-    private val context: Context,
+    private val store: DataStore<Preferences>,
     private val firebaseService: FirebaseSyncService,
     private val customerDao: CustomerDao,
     private val transactionDao: TransactionDao,
@@ -51,24 +50,24 @@ class ActivationRepositoryImpl(
         firebaseService.validateCodeDetailed(code)
 
     override suspend fun isActivated() =
-        context.appDataStore.data.map {
+        store.data.map {
             it[IS_ACTIVATED] ?: false
         }.first()
 
     override suspend fun getMerchantCode() =
-        context.appDataStore.data.map {
+        store.data.map {
             it[MERCHANT_CODE] ?: ""
         }.first()
 
     override fun observeMerchantCode(): Flow<String> =
-        context.appDataStore.data.map {
+        store.data.map {
             it[MERCHANT_CODE] ?: ""
         }.distinctUntilChanged()
 
     override suspend fun saveActivationStatus(activated: Boolean, code: String) {
         // Signing in while another merchant's database is open would write this merchant's data into it.
         if (activated && code.isNotEmpty()) check(dataGate.isOpenFor(code)) { "Restart before signing in" }
-        context.appDataStore.edit {
+        store.edit {
             it[IS_ACTIVATED] = activated
             it[MERCHANT_CODE] = code
         }
@@ -78,7 +77,7 @@ class ActivationRepositoryImpl(
     }
 
     override suspend fun deactivate() {
-        context.appDataStore.edit {
+        store.edit {
             it[IS_ACTIVATED] = false
             it[MERCHANT_CODE] = ""
         }
@@ -232,9 +231,9 @@ class ActivationRepositoryImpl(
             }
         } catch(cancelled:CancellationException) { throw cancelled }
         catch(error:Exception) { return }
-        db.withTransaction {
+        db.inTransaction {
             // A sale, tombstone, logout or account switch may have committed while the network was pending.
-            if(getMerchantCode()!=code || !isActivated() || db.saleOutboxDao().hasHistoryFor(code)) return@withTransaction
+            if(getMerchantCode()!=code || !isActivated() || db.saleOutboxDao().hasHistoryFor(code)) return@inTransaction
             data.customers.forEach { customerDao.insertCustomer(CustomerEntity.fromDomain(it)) }
             data.paymentMethods.forEach { paymentMethodDao.insertPaymentMethod(PaymentMethodEntity.fromDomain(it)) }
             val itemTransactions=data.invoiceItems.map { it.transactionId }.toSet()
