@@ -40,7 +40,7 @@ class CustomerJourneyTest {
         show(null) { navigated++ }
         compose.onNodeWithText("إضافة الزبون").assertIsNotEnabled()
         compose.onNodeWithText("اسم الزبون *").performTextInput("أحمد محمد")
-        compose.onNodeWithText("إضافة الزبون").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithText("إضافة الزبون").assertIsDisplayed().assertIsEnabled().performClick()
         compose.waitUntil(5000) { repository.rows.value.size==1 && navigated==1 }
         compose.runOnIdle { assertEquals("أحمد محمد",repository.rows.value.single().name);assertEquals(1,navigated) }
     }
@@ -50,7 +50,7 @@ class CustomerJourneyTest {
         show(7) { navigated++ }
         compose.onNodeWithText("اسم الزبون *").performTextClearance()
         compose.onNodeWithText("اسم الزبون *").performTextInput("عميل جديد")
-        compose.onNodeWithText("حفظ التعديلات").performScrollTo().performClick()
+        compose.onNodeWithText("حفظ التعديلات").assertIsDisplayed().performClick()
         compose.waitUntil(5000) { repository.rows.value.single().name=="عميل جديد" && navigated==1 }
         compose.runOnIdle { assertEquals(7L,repository.rows.value.single().id);assertEquals(1,repository.rows.value.size) }
     }

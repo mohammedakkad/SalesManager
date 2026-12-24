@@ -1,5 +1,10 @@
 package com.trader.salesmanager.ui.components
 
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -199,11 +204,11 @@ fun Tag(text: String, color: Color, container: Color, modifier: Modifier = Modif
     )
 }
 
-/** The button of a page stays at the bottom, on its own ground, and covers nothing. */
+/** The button of a page stays at the bottom, on its own ground, and covers nothing: neither the keyboard nor the system's buttons cover it. */
 @Composable
 fun BottomActionBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier.fillMaxWidth(), color = appColors.cardBackground) {
-        Column {
+        Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))) {
             RowDivider()
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), content = content)

@@ -209,6 +209,11 @@ Rules of the design, written once in `ui/theme` and `ui/components/Ledger.kt`:
 New: a three-page welcome shown once per installation (`WelcomeSettings`, a DataStore flag, no schema change), and `LocalDarkTop`,
 by which a page asks the Android host for light status bar icons.
 
+Found after the first push: two device tests still scrolled to the save button that is docked now, and looking into it showed that
+docked buttons did not keep clear of the Android system buttons and the keyboard (the window is drawn edge to edge). Fixed in
+`BottomActionBar`, the side navigation and the money column of the sale form; `DockedActionInsetsUiTest` fails without the fix.
+Not verified on a real phone: the contrast of the status bar icons and the Android 12+ launch screen.
+
 Limits: on an Android tablet the page is still the centred column of 840 dp. The launcher icon was not changed.
 
 ### K10 — Admin app (same pattern, after the seller is complete)

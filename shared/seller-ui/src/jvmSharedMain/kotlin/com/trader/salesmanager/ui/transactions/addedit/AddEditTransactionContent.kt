@@ -1,5 +1,10 @@
 package com.trader.salesmanager.ui.transactions.addedit
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import com.trader.salesmanager.ui.inventory.invoice.InvoiceLineItem
 import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.PrimaryButton
@@ -135,7 +140,7 @@ fun AddEditTransactionContent(
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) { items() }
                 }
                 Surface(Modifier.width(360.dp).fillMaxHeight(), color = appColors.cardBackground) {
-                    Column(Modifier.padding(20.dp)) {
+                    Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical)).padding(20.dp)) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             customer()
                             payment()

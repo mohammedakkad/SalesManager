@@ -1,5 +1,10 @@
 package com.trader.salesmanager.ui.navigation
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,7 +48,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SideNavigation(currentRoute: String?, onOpen: (String) -> Unit) {
     val section = sectionOf(currentRoute)
-    Column(Modifier.width(212.dp).fillMaxHeight().background(appColors.deep).verticalScroll(rememberScrollState()).padding(12.dp)) {
+    Column(Modifier.width(212.dp).fillMaxHeight().background(appColors.deep)
+        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical)).verticalScroll(rememberScrollState()).padding(12.dp)) {
         Text(
             "مدير المبيعات", Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
             style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
