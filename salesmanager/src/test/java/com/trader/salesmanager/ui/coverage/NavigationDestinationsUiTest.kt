@@ -1,9 +1,12 @@
 package com.trader.salesmanager.ui.coverage
 
-import kotlinx.coroutines.runBlocking
-import com.trader.core.data.repository.WelcomeSettingsImpl
+import org.junit.rules.ExternalResource
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.core.DataStore
+import android.content.Context
 import com.trader.core.data.local.appDataStore
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.compose.ui.test.*
 import com.trader.core.domain.model.*
@@ -34,6 +37,18 @@ import org.robolectric.RobolectricTestRunner
 /** Real NavHost, notification entry points and invoice SavedStateHandle round trips; no real backend. */
 @RunWith(RobolectricTestRunner::class)
 class NavigationDestinationsUiTest:OfflineNavigationFixture() {
+    // Its own settings: the real file is shared by all tests of a process, and a test that ended while it was the first to
+    // read the file leaves it locked for the next ones.
+    private val welcomeShown=booleanPreferencesKey("welcome_shown")
+    private val preferences=MutableStateFlow(emptyPreferences())
+    private val settings=object:DataStore<Preferences> {
+        override val data:Flow<Preferences> = preferences
+        override suspend fun updateData(transform:suspend(Preferences)->Preferences)=transform(preferences.value).also{preferences.value=it}
+    }
+    @get:Rule(order=-1) val ownSettings=object:ExternalResource() {
+        override fun before(){mockkStatic("com.trader.core.data.local.DataStoreProviderKt");every{any<Context>().appDataStore} returns settings}
+        override fun after(){unmockkStatic("com.trader.core.data.local.DataStoreProviderKt")}
+    }
     @Test fun settingsNotificationAcknowledgesExactlyOnceAndOpensCashDestination() {
         var handled=0;show{AppNavigation(MainActivity.NAV_SETTINGS){handled++}}
         ui.onNodeWithText("الصناديق").performScrollTo().performClick()
@@ -64,11 +79,7 @@ class NavigationDestinationsUiTest:OfflineNavigationFixture() {
         var handled=0;show{AppNavigation("unknown-offline-action"){handled++}}
         ui.onNodeWithText("مدير المبيعات").assertExists();assertEquals(0,handled)
     }
-    /** The settings file outlives one test in the same process, so each case states what it starts from. */
-    private fun welcomed(before:Boolean)=runBlocking{
-        activity.appDataStore.edit{it[booleanPreferencesKey("welcome_shown")]=before}
-        assertEquals(before,WelcomeSettingsImpl(activity.appDataStore).wasShown())
-    }
+    private fun welcomed(before:Boolean){preferences.value=preferencesOf(welcomeShown to before)}
     private fun awaitText(text:String)=ui.waitUntil(5000){ui.waitForIdle();ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
     @Test fun notificationCannotBypassAnUnactivatedStartup() {
         welcomed(true);startup.value=StartupState.NeedActivation;var handled=0
@@ -82,7 +93,7 @@ class NavigationDestinationsUiTest:OfflineNavigationFixture() {
         awaitText("تخطّي");ui.onNodeWithText("كود التفعيل").assertDoesNotExist();assertEquals(0,handled)
         ui.onNodeWithText("تخطّي").performClick()
         awaitText("كود التفعيل");assertEquals(0,handled)
-        ui.waitUntil(5000){runBlocking{WelcomeSettingsImpl(activity.appDataStore).wasShown()}}
+        ui.waitUntil(5000){preferences.value[welcomeShown]==true}
     }
     @Test fun freeStartupUsesTheSameLowStockEntryContract() {
         startup.value=StartupState.ProceedFree;var handled=0
