@@ -1,0 +1,69 @@
+package com.trader.salesmanager.desktop.screens
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.width
+import com.trader.core.domain.repository.ThemeSettings
+import com.trader.core.util.format.AppNumberFormat
+import com.trader.salesmanager.ui.theme.SalesManagerTheme
+import java.io.File
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.jetbrains.skia.Image
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+
+/** Opens a shared screen on the desktop, in the app's theme and with Western digits. */
+abstract class ScreenTest {
+    @get:Rule val ui = createComposeRule()
+    private lateinit var digits: AppNumberFormat.DigitSystem
+
+    // A window delivers clicks on the main thread, the test rule on the test's own: let both count as the main thread.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Before fun prepareScreen() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        digits = AppNumberFormat.digits
+        AppNumberFormat.digits = AppNumberFormat.DigitSystem.LATIN
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @After fun restore() {
+        AppNumberFormat.digits = digits
+        Dispatchers.resetMain()
+    }
+
+    protected fun open(screen: @Composable () -> Unit) {
+        ui.setContent { SalesManagerTheme(LightTheme) { screen() } }
+        ui.waitForIdle()
+    }
+
+    /** Kept as a build report, so that the Windows rendering can be checked by eye in CI. */
+    protected fun picture(name: String) {
+        val bitmap = ui.onRoot().captureToImage().asSkiaBitmap()
+        val png = checkNotNull(Image.makeFromBitmap(bitmap).encodeToData()).bytes
+        File("build/reports/screenshots").apply { mkdirs() }.resolve("$name.png").writeBytes(png)
+    }
+
+    /** Right-to-left: [first] is further right than [second]. */
+    protected fun assertRightOf(first: SemanticsNodeInteraction, second: SemanticsNodeInteraction) {
+        val a = first.getBoundsInRoot(); val b = second.getBoundsInRoot()
+        assertTrue(a.width.value > 0 && b.width.value > 0, "not drawn: $a, $b")
+        assertTrue(a.left >= b.right, "not right-to-left: $a, $b")
+    }
+
+    private object LightTheme : ThemeSettings {
+        override val darkMode = MutableStateFlow(false)
+        override suspend fun setDarkMode(dark: Boolean) { darkMode.value = dark }
+    }
+}

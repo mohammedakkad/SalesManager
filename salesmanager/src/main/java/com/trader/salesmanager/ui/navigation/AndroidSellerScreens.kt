@@ -152,7 +152,7 @@ internal object AndroidSellerScreens : SellerScreens {
 
     @Composable
     override fun PaymentMethods(onNavigateUp: () -> Unit) =
-        PaymentMethodsScreen(onNavigateUp = onNavigateUp)
+        PaymentMethodsScreen(onNavigateUp = onNavigateUp, viewModel = koinViewModel())
 
     @Composable
     override fun CashBoxes(onNavigateUp: () -> Unit) =
