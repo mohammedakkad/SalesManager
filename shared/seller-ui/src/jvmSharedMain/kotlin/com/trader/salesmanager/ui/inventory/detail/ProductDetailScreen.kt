@@ -76,18 +76,14 @@ import com.trader.salesmanager.ui.theme.PaidGreen
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
-import org.koin.androidx.compose.koinViewModel
-import org.koin.core.parameter.parametersOf
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun ProductDetailScreen(
     productId: String,
     onNavigateUp: () -> Unit,
     onEdit: (String) -> Unit,
-    viewModel: ProductDetailViewModel = koinViewModel(parameters = { parametersOf(productId) })
+    viewModel: ProductDetailViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDelete by remember { mutableStateOf(false) }

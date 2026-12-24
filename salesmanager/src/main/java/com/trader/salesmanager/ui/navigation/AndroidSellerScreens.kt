@@ -31,6 +31,7 @@ import com.trader.salesmanager.ui.transactions.addedit.AddEditTransactionViewMod
 import com.trader.salesmanager.ui.transactions.details.TransactionDetailsScreen
 import com.trader.salesmanager.ui.transactions.list.TransactionsScreen
 import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** Connects each route of the shared graph to its Android screen. */
 internal object AndroidSellerScreens : SellerScreens {
@@ -222,7 +223,12 @@ internal object AndroidSellerScreens : SellerScreens {
 
     @Composable
     override fun ProductDetail(productId: String, onNavigateUp: () -> Unit, onEdit: (String) -> Unit) =
-        ProductDetailScreen(productId = productId, onNavigateUp = onNavigateUp, onEdit = onEdit)
+        ProductDetailScreen(
+            productId = productId,
+            onNavigateUp = onNavigateUp,
+            onEdit = onEdit,
+            viewModel = koinViewModel(parameters = { parametersOf(productId) })
+        )
 
     @Composable
     override fun InventorySession(onNavigateUp: () -> Unit) =
