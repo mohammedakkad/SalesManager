@@ -99,10 +99,11 @@ abstract class WindowsInstaller @Inject constructor(private val processes: ExecO
     @TaskAction
     fun build() {
         files.delete { delete(output) }
-        val jpackage = File(javaHome.get()).resolve("bin").listFiles()?.firstOrNull { it.nameWithoutExtension == "jpackage" }
+        val jpackage = listOf("jpackage.exe", "jpackage").map { File(javaHome.get()).resolve("bin/$it") }.firstOrNull { it.isFile }
             ?: throw GradleException("No jpackage in ${javaHome.get()}")
+        val path = System.getenv().keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH" // "Path" on Windows
         processes.exec {
-            environment("PATH", wix.get().asFile.path + File.pathSeparator + System.getenv("PATH"))
+            environment(path, wix.get().asFile.path + File.pathSeparator + System.getenv(path).orEmpty())
             commandLine(
                 jpackage.path, "--type", "msi", "--verbose",
                 "--app-image", application.get().asFile.resolve("SalesManager").path,

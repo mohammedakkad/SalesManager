@@ -85,7 +85,7 @@ class DesktopUpdates(
             return pairs.map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0
         }
 
-        private fun numbers(version: String) = version.split('.').map { it.toIntOrNull() ?: return null }.takeIf { it.size == 3 }
+        private fun numbers(version: String): List<Int>? = version.split('.').map { it.toIntOrNull() ?: return null }.takeIf { it.size == 3 }
     }
 }
 
