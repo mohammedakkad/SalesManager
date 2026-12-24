@@ -29,14 +29,14 @@ No desktop code is on this branch at this commit, so every desktop entry is a pl
 | Print | `PrintManager`, `sm/util/pdf/PdfPrintManager.kt` | System print dialog | Share/print interface | K7 | Desktop: `DesktopPdfPrinter` opens the system dialog (K8); not verified on Windows |
 | Backup encryption | `javax.crypto` and BouncyCastle, `sm/ui/settings/backup/BackupCrypto.kt` | Same code and same archive format | None needed: `jvmShared` | K3.6 | Not started |
 | Crash reporting | Crashlytics, enabled in `sm/SalesManagerApp.kt` | Local log file in `%APPDATA%\SalesManager\logs`, no remote service | Crash/log interface | K8.5 | Desktop: `AppLog` (K8.5) |
-| App update | GitHub Releases check in `sm/update/AppUpdateChecker.kt`; APK download and install in `sm/update/AppUpdateDownloader.kt` | GitHub Releases: notify and open the download page | Update interface | K7, K9.4 | Not started; ADR planned |
+| App update | GitHub Releases check in `sm/update/AppUpdateChecker.kt`; APK download and install in `sm/update/AppUpdateDownloader.kt` | GitHub Releases: notify and open the download page | None shared: `DesktopUpdates` in `:desktopApp` | K7, K9.4 | Done ([ADR-0005](adr/0005-desktop-updates.md)); not tried with a real release |
 
 ## Notes
 
 - **Firebase offline cache:** `sm/SalesManagerApp.kt` calls `FirebaseDatabase.setPersistenceEnabled(true)`. Whether desktop can match it is not verified; ADR-0002 treats the desktop RTDB disk queue as unofficial.
 - **Security rules:** the repository holds no Firebase rules, so what the server allows an unauthenticated client to do is not verified.
 - **Database file names differ** (`sales_manager.db` on Android, `salesmanager.db` in K3.3). The files are never shared, so this is harmless, but it should be deliberate.
-- **Update feed:** the Android checker reads `releases/latest` and returns no update when that release has no `salesmanager-release.apk`. If K9.3 publishes
-  a `desktop-v*` release that GitHub marks as latest, Android users stop seeing updates. Resolve this in K9.3 or the update ADR.
+- **Update feed:** the Android checker reads `releases/latest` and returns no update when that release has no `salesmanager-release.apk`. So
+  `release-desktop.yml` publishes `desktop-v*` releases with `make_latest: false`; never mark one as the latest by hand.
 - **Gaps:** network state and device identity have no desktop entry in the master prompt. Network state needs a task before K4.5. Device identity needs one only if the unused class is kept.
 - **Admin app:** its own platform code (`AdminMessagingService.kt`, `AdminAlertsWorker.kt`, Firebase Auth sign-in) is planned in K10.1.

@@ -464,7 +464,7 @@ private fun DarkModeSettingItem() {
 }
 
 @Composable
-private fun SettingItem(
+fun SettingItem(
     icon: ImageVector,
     title: String,
     subtitle: String,

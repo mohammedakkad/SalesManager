@@ -1,5 +1,7 @@
 package com.trader.salesmanager.desktop
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,6 +58,7 @@ import com.trader.salesmanager.ui.reports.ReportsContent
 import com.trader.salesmanager.ui.reports.ReportsViewModel
 import com.trader.salesmanager.ui.returns.ReturnProcessScreen
 import com.trader.salesmanager.ui.returns.ReturnViewModel
+import com.trader.salesmanager.ui.settings.SettingItem
 import com.trader.salesmanager.ui.settings.SettingsContent
 import com.trader.salesmanager.ui.settings.backup.BackupContent
 import com.trader.salesmanager.ui.settings.backup.BackupLedger
@@ -71,8 +74,11 @@ import com.trader.salesmanager.ui.transactions.details.TransactionDetailsContent
 import com.trader.salesmanager.ui.transactions.details.TransactionDetailsViewModel
 import com.trader.salesmanager.ui.transactions.list.TransactionsScreen
 import com.trader.salesmanager.ui.transactions.list.TransactionsViewModel
+import com.trader.salesmanager.ui.theme.Slate600
+import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.util.invoiceText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.koin.core.Koin
 
 /** The view model of the current screen (back stack entry), built from the application's [Koin]. */
@@ -251,8 +257,33 @@ internal class DesktopSellerScreens(private val koin: Koin, private val say: (St
         onNavigateToBackup = onNavigateToBackup,
         onMerchantCodeCopied = { say("تم نسخ الكود") },
         scheduleLowStockCheck = { }, // DesktopLowStockJob follows the stored setting
-        appUpdateItem = { } // K9.4
+        appUpdateItem = { UpdateItem() }
     )
+
+    @Composable
+    private fun UpdateItem() {
+        val updates = remember { koin.get<DesktopUpdates>() }
+        val actions = actions()
+        val scope = rememberCoroutineScope()
+        val release = updates.available
+        SettingItem(
+            icon = Icons.Rounded.SystemUpdate,
+            title = "تحديث التطبيق",
+            subtitle = when {
+                updates.isChecking -> "جاري التحقق..."
+                release != null -> "يوجد تحديث — الإصدار ${release.version} — اضغط لفتح صفحة التنزيل"
+                else -> "الإصدار ${updates.current} — اضغط للتحقق من التحديثات"
+            },
+            color = if (release != null) UnpaidAmber else Slate600,
+            onClick = {
+                if (release != null) actions.open(release.page)
+                else scope.launch {
+                    if (!updates.check()) say("تعذّر التحقق من التحديثات. تأكد من الاتصال بالإنترنت.")
+                    else if (updates.available == null) say("لديك أحدث إصدار")
+                }
+            }
+        )
+    }
 
     @Composable
     override fun Backup(onNavigateUp: () -> Unit) {

@@ -29,6 +29,7 @@ An index entry marked "Not started" has a reserved number and no file.
 | [0002](0002-desktop-firebase-strategy.md) | Desktop Firebase strategy | K1.3 | Accepted |
 | [0003](0003-charts.md) | Charts on desktop | K5.5 | Accepted |
 | [0004](0004-arabic-pdf.md) | Arabic PDF on desktop | K6.1 | Accepted |
+| [0005](0005-desktop-updates.md) | Updates of the Windows application | K9.4 | Accepted |
 
 Also planned by the master prompt, with no number yet:
 

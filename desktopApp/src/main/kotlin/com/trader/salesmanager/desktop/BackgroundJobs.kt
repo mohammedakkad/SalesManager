@@ -49,6 +49,7 @@ suspend fun runBackgroundJobs(
         launch { DesktopStatusJob(activation, graph.get<FirebaseSyncService>(), notifier).run() }
         launch { DesktopOutboxJob(graph.get<OutboxDispatcher>(), activation.observeCode(), database.saleOutboxDao().observeLatestSequence()).run() }
         launch { notifyAboutChat(activation.observeCode(), graph.get<ChatRepository>(), notifier) }
+        launch { graph.get<DesktopUpdates>().run(store, notifier) }
         launch { notifyAboutFailedSync(graph.get<SyncStatusSource>().globalSyncState, notifier) }
     }
 }

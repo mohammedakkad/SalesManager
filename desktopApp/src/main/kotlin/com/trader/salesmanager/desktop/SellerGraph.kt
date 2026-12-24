@@ -25,5 +25,6 @@ fun sellerGraph(
         single { store }
         single { gate }
         single { connectivity }
+        single { DesktopUpdates() }
     }, overrides)
 }.koin

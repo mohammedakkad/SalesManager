@@ -85,6 +85,7 @@ class SellerAppTest : ScreenTest() {
         val graph = sellerGraph(database, store, MerchantDataGate.SingleDatabase, offline, module {
             single<ActivationRepository> { account }
             single<ChatRepository> { chat }
+            single { DesktopUpdates("1.0.0") { """[{"tag_name":"desktop-v1.1.0","draft":false,"prerelease":false,"html_url":"https://github.com/mohammedakkad/SalesManager/releases/tag/desktop-v1.1.0"}]""" } }
         })
         this.graph = graph
         open { SellerApp(graph, input, pending) { pending = null } }
@@ -125,6 +126,12 @@ class SellerAppTest : ScreenTest() {
             ui.waitForIdle()
             picture("app-tab-$tab")
         }
+        pending = PendingNavigation.SETTINGS
+        waitFor("تحديث التطبيق")
+        ui.onNodeWithText("تحديث التطبيق").performScrollTo().performClick()
+        waitFor("يوجد تحديث — الإصدار 1.1.0 — اضغط لفتح صفحة التنزيل")
+        picture("app-settings")
+        ui.onNodeWithContentDescription("رجوع").performClick()
         for (page in listOf("طرق الدفع", "النسخ الاحتياطي")) {
             pending = PendingNavigation.SETTINGS
             waitFor("الإعدادات")
