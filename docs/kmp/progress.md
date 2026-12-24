@@ -183,9 +183,9 @@ builds the repositories, sale commands and synchronization for both applications
 - The blocked page is now centred in a wide window.
 ### K9 — Windows packaging and release
 - [x] K9.1 Compose Desktop native distribution: MSI (x64), bundled runtime, Arabic app name, icon, version from the catalog.  
-  - commit: `b4785ec` · evidence: `:desktopApp:windowsInstaller`; version `desktopApp` in the catalog. The packaged application with its own runtime was started on Linux (sign-in page, database created). Installed size there 254 MB -> 175 MB: unused icons, other systems' SQLite code and other languages of the runtime left out
+  - commit: `b4785ec`, `b0bdd10` · evidence: `:desktopApp:windowsInstaller`; version `desktopApp` in the catalog. The packaged application with its own runtime was started on Linux (sign-in page, database created). Installed size there 254 MB -> 175 MB: unused icons, other systems' SQLite code and other languages of the runtime left out
 - [x] K9.2 CI on `windows-latest`: build the MSI as an artifact on every PR, and install it silently plus launch a smoke test.  
-  - commit: `ebdfea1` · evidence: job `MSI installer (Windows)` with `scripts/desktop-msi-smoke.ps1`: files, Arabic name and shortcuts, window, database, normal end, removal with the data kept. The MSI is an artifact with invented Firebase values. **Not verified yet:** the first run on Windows
+  - commit: `ebdfea1` · evidence: job `MSI installer (Windows)` with `scripts/desktop-msi-smoke.ps1`: files, Arabic name and shortcuts, window, database, normal end, removal with the data kept. The MSI is an artifact with invented Firebase values. Passed on `windows-latest` in run 51595276738: MSI 89.8 MB, installed 151.6 MB, no error in the log. **Not verified:** a merchant's own computer, the update over an older version, and how SmartScreen warns
 - [x] K9.3 Release workflow: attach the MSI to a GitHub Release on tag `desktop-v*` (unsigned).  
   - commit: `178776b` · evidence: `release-desktop.yml`, `make_latest: false`; signing described in [windows-release.md](windows-release.md). **Not verified:** no tag was pushed; it needs four repository secrets first
 - [x] K9.4 Desktop update check: compare the latest GitHub Release, notify, and open the download page.  
