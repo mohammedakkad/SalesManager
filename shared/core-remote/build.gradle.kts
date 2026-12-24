@@ -41,6 +41,7 @@ kotlin {
         }
         named("jvmSharedMain") {
             dependencies {
+                api(libs.koin.core) // sellerDataModule
                 implementation(libs.gson)
             }
         }
