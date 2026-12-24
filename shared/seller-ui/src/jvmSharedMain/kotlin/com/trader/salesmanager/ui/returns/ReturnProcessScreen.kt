@@ -87,9 +87,6 @@ import com.trader.salesmanager.ui.theme.PaidGreen
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
-import org.koin.androidx.compose.koinViewModel
-import org.koin.core.parameter.parametersOf
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +94,7 @@ fun ReturnProcessScreen(
     transactionId: Long,
     onNavigateUp: () -> Unit,
     onReturnSuccess: () -> Unit,
-    viewModel: ReturnViewModel = koinViewModel { parametersOf(transactionId, Unit) }
+    viewModel: ReturnViewModel
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 

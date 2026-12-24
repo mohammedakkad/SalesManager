@@ -88,7 +88,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
         open { AddEditTransactionScreen(null, null, {}, viewModel = vm) }
         val idle = idle()
         val change = after { flows.getValue("uiState").value = s.copy(amount = "1250") }
-        guard("transaction-add", idle, change, maxApp = 15, allowedNamed = setOf("AddEditTransactionScreen"))
+        guard("transaction-add", idle, change, maxApp = 15, allowedNamed = setOf("AddEditTransactionContent"))
     }
 
     @Test fun transactionEdit() {
@@ -97,7 +97,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
         open { AddEditTransactionScreen(41, null, {}, viewModel = vm) }
         val idle = idle()
         val change = after { flows.getValue("uiState").value = s.copy(note = "ملاحظة ٢") }
-        guard("transaction-edit", idle, change, maxApp = 15, allowedNamed = setOf("AddEditTransactionScreen"))
+        guard("transaction-edit", idle, change, maxApp = 15, allowedNamed = setOf("AddEditTransactionContent"))
     }
 
     @Test fun customers() {

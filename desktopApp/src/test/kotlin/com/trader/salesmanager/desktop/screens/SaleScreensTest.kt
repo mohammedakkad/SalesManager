@@ -1,0 +1,133 @@
+package com.trader.salesmanager.desktop.screens
+
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.SavedStateHandle
+import com.trader.core.domain.model.InvoiceItem
+import com.trader.core.domain.model.ReturnSummary
+import com.trader.core.domain.model.Transaction
+import com.trader.core.domain.repository.ActivationRepository
+import com.trader.core.domain.repository.CustomerRepository
+import com.trader.core.domain.repository.InvoiceItemRepository
+import com.trader.core.domain.repository.MerchantContext
+import com.trader.core.domain.repository.PaymentMethodRepository
+import com.trader.core.domain.repository.ProductRepository
+import com.trader.core.domain.repository.ReturnRepository
+import com.trader.core.domain.repository.SaleActions
+import com.trader.core.domain.repository.TransactionRepository
+import com.trader.salesmanager.ui.returns.ReturnProcessScreen
+import com.trader.salesmanager.ui.returns.ReturnViewModel
+import com.trader.salesmanager.ui.transactions.addedit.AddEditTransactionContent
+import com.trader.salesmanager.ui.transactions.addedit.AddEditTransactionViewModel
+import com.trader.salesmanager.ui.transactions.details.InvoiceExportAction
+import com.trader.salesmanager.ui.transactions.details.TransactionDetailsContent
+import com.trader.salesmanager.ui.transactions.details.TransactionDetailsViewModel
+import com.trader.salesmanager.ui.transactions.list.TransactionsScreen
+import com.trader.salesmanager.ui.transactions.list.TransactionsViewModel
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Test
+
+class SaleScreensTest : ScreenTest() {
+    private val sale = Transaction(id = 41, customerId = 7, customerName = "أحمد علي", amount = 9.0, isPaid = false,
+        date = 1767225600000L, hasItems = true)
+    private val item = InvoiceItem(id = "i", transactionId = 41, productId = "water", productName = "ماء معدني",
+        unitId = "u", unitLabel = "حبة", quantity = 2.0, pricePerUnit = 4.5, totalPrice = 9.0)
+    private val sales = mockk<TransactionRepository>(relaxed = true) {
+        every { getAllTransactions() } returns MutableStateFlow(listOf(sale))
+        every { observeTransactionById(41) } returns MutableStateFlow(sale)
+    }
+    private val items = mockk<InvoiceItemRepository>(relaxed = true) {
+        every { getItemsForTransaction(41) } returns MutableStateFlow(listOf(item))
+        coEvery { getItemsForTransactionOnce(41) } returns listOf(item)
+    }
+    private val returns = mockk<ReturnRepository>(relaxed = true) {
+        every { getReturnsByTransaction(41) } returns MutableStateFlow(emptyList())
+        coEvery { getReturnSummary(any(), any()) } returns ReturnSummary.NONE
+        coEvery { getAlreadyReturnedQty(any(), any()) } returns 0.0
+    }
+    private val customers = mockk<CustomerRepository>(relaxed = true) {
+        every { getAllCustomers() } returns MutableStateFlow(emptyList())
+    }
+    private val account = mockk<ActivationRepository>(relaxed = true) { coEvery { getMerchantCode() } returns "M-1" }
+    private val actions = mockk<SaleActions>(relaxed = true)
+
+    @Test fun theListOpensASale() {
+        val viewModel = TransactionsViewModel(sales, actions, account)
+        var opened = 0L
+        open { TransactionsScreen({}, { opened = it }, {}, viewModel) }
+        picture("sales")
+        ui.onNodeWithText("أحمد علي").performClick()
+        assertEquals(41L, opened)
+    }
+
+    @Test fun aSaleIsSavedOnceWithItsAmount() {
+        val payments = mockk<PaymentMethodRepository> { every { getAllPaymentMethods() } returns MutableStateFlow(emptyList()) }
+        coEvery { actions.create(any(), any(), any(), any()) } returns 50
+        val viewModel = AddEditTransactionViewModel(sales, customers, mockk(relaxed = true), mockk(relaxed = true), items,
+            account, actions, SavedStateHandle())
+        var left = 0
+        open { AddEditTransactionContent(null, null, { left++ }, { _, _ -> }, viewModel, payments) }
+        ui.onNode(hasSetTextAction() and hasText("المبلغ الإجمالي ₪ *")).performScrollTo().performTextInput("25.5")
+        picture("sale-add")
+        ui.onNodeWithText("حفظ العملية").performScrollTo().performClick()
+        ui.waitUntil(5_000) { left == 1 }
+        coVerify(exactly = 1) { actions.create(any(), "M-1", match { it.amount == 25.5 }, emptyList()) }
+    }
+
+    @Test fun thePageHandsThePdfAndTheTextToThePlatform() {
+        val viewModel = TransactionDetailsViewModel(41, sales, items, mockk(relaxed = true), returns, customers, actions, account)
+        val done = mutableListOf<Any>()
+        open {
+            TransactionDetailsContent(41, {}, {}, {}, viewModel, isExporting = false, exportAction = null,
+                onExportPdf = { action, state -> done += action; done += state.invoiceItems.size },
+                onShareText = { done += it.transaction!!.id })
+        }
+        assertRightOf(ui.onNodeWithContentDescription("رجوع"), ui.onNodeWithContentDescription("تعديل العملية"))
+        picture("sale-details")
+        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("طباعة"))
+        ui.onNodeWithText("مشاركة PDF").performClick()
+        ui.onNodeWithText("طباعة").performClick()
+        ui.onNodeWithText("مشاركة نصية سريعة").performClick()
+        assertEquals(listOf<Any>(InvoiceExportAction.SHARE, 1, InvoiceExportAction.PRINT, 1, 41L), done)
+    }
+
+    @Test fun aRunningExportBlocksTheButtons() {
+        val viewModel = TransactionDetailsViewModel(41, sales, items, mockk(relaxed = true), returns, customers, actions, account)
+        open {
+            TransactionDetailsContent(41, {}, {}, {}, viewModel, isExporting = true, exportAction = null,
+                onExportPdf = { _, _ -> }, onShareText = {})
+        }
+        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("طباعة"))
+        ui.onNode(hasText("طباعة")).assertIsNotEnabled()
+        ui.onNode(hasText("مشاركة PDF")).assertIsNotEnabled()
+    }
+
+    @Test fun aReturnIsConfirmedBeforeItIsRecorded() {
+        val merchant = mockk<MerchantContext> { coEvery { currentCode() } returns "M-1" }
+        coEvery { returns.processReturn(any(), any()) } answers { firstArg() }
+        val viewModel = ReturnViewModel(returns, items, mockk<ProductRepository>(relaxed = true), merchant, 41)
+        var done = 0
+        open { ReturnProcessScreen(41, {}, { done++ }, viewModel) }
+        picture("return")
+        ui.onNode(hasText("تأكيد الإرجاع ·", substring = true)).performClick()
+        ui.waitForIdle()
+        coVerify(exactly = 0) { returns.processReturn(any(), any()) }
+        ui.onNode(hasText("تأكيد الإرجاع") and hasClickAction() and !hasText("·", substring = true)).performClick()
+        ui.waitUntil(5_000) { done == 1 }
+        coVerify(exactly = 1) { returns.processReturn(match { it.originalTransactionId == 41L }, match { it.single().returnedQuantity == 2.0 }) }
+    }
+}

@@ -73,14 +73,13 @@ import com.trader.salesmanager.ui.theme.Emerald700
 import com.trader.salesmanager.ui.theme.PaidGreen
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.appColors
-import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun TransactionsScreen(
     onNavigateUp: () -> Unit,
     onTransactionClick: (Long) -> Unit,
     onAddTransaction: () -> Unit,
-    viewModel: TransactionsViewModel = koinViewModel()
+    viewModel: TransactionsViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 

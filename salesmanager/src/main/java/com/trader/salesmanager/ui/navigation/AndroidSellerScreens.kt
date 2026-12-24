@@ -100,7 +100,8 @@ internal object AndroidSellerScreens : SellerScreens {
         TransactionsScreen(
             onNavigateUp = onNavigateUp,
             onTransactionClick = onTransactionClick,
-            onAddTransaction = onAddTransaction
+            onAddTransaction = onAddTransaction,
+            viewModel = koinViewModel()
         )
 
     @Composable
@@ -254,7 +255,12 @@ internal object AndroidSellerScreens : SellerScreens {
 
     @Composable
     override fun ReturnProcess(transactionId: Long, onNavigateUp: () -> Unit, onReturnSuccess: () -> Unit) =
-        ReturnProcessScreen(transactionId = transactionId, onNavigateUp = onNavigateUp, onReturnSuccess = onReturnSuccess)
+        ReturnProcessScreen(
+            transactionId = transactionId,
+            onNavigateUp = onNavigateUp,
+            onReturnSuccess = onReturnSuccess,
+            viewModel = koinViewModel { parametersOf(transactionId, Unit) }
+        )
 
     @Composable
     override fun EmployeeManagement(onNavigateUp: () -> Unit) =

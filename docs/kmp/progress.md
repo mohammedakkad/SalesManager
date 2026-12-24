@@ -122,7 +122,8 @@ screens only in tests until the whole set has moved.
 | Payment methods | `2cea507` | nothing | `PaymentMethodsScreenTest` |
 | Customers: list, details, add/edit | `7327a42` | details: dialer, WhatsApp, the statement file with its share sheet | `CustomerScreensTest` |
 | Products: list, details, add/edit | `ea1120e` | camera scanner (optional `BarcodeScanner`; no scan button without it), the Excel file with its share sheet | `ProductScreensTest` |
-| Invoice items | "feat(kmp): K7 share the invoice items screen" | camera scanner | `InvoiceItemsScreenTest` |
+| Invoice items | `c7a63f6` | camera scanner | `InvoiceItemsScreenTest` |
+| Sales: list, details, add/edit; returns | "feat(kmp): K7 share the sale and return screens" | details: the PDF file with its share sheet, the print service, the invoice as WhatsApp text | `SaleScreensTest` |
 
 - Settings: the age of the last backup now follows the digit setting, like the other counts (K5.3). On the desktop the
   low stock alert is stored but nothing sends it yet (K8.3), and copying the merchant code shows no message (K8).
