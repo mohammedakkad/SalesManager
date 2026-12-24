@@ -1,0 +1,49 @@
+name: Release the Windows application
+
+on:
+  push:
+    tags: ['desktop-v*'] # desktop-v1.0.0, the version in gradle/libs.versions.toml
+
+permissions:
+  contents: write
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      # Identifies the Firebase project; what may be read is decided by the security rules (ADR-0002).
+      DESKTOP_FIREBASE_PROJECT_ID: ${{ secrets.DESKTOP_FIREBASE_PROJECT_ID }}
+      DESKTOP_FIREBASE_APPLICATION_ID: ${{ secrets.DESKTOP_FIREBASE_APPLICATION_ID }}
+      DESKTOP_FIREBASE_API_KEY: ${{ secrets.DESKTOP_FIREBASE_API_KEY }}
+      DESKTOP_FIREBASE_DATABASE_URL: ${{ secrets.DESKTOP_FIREBASE_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check the version and the Firebase values
+        shell: bash
+        run: |
+          version=$(sed -n 's/^desktopApp = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          if [ "$GITHUB_REF_NAME" != "desktop-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but gradle/libs.versions.toml has version $version"; exit 1
+          fi
+          for name in PROJECT_ID APPLICATION_ID API_KEY DATABASE_URL; do
+            variable="DESKTOP_FIREBASE_$name"
+            if [ -z "${!variable}" ]; then echo "::error::The repository secret $variable is missing"; exit 1; fi
+          done
+      - name: Test and package
+        shell: bash
+        run: ./gradlew --configure-on-demand --no-configuration-cache --no-daemon :desktopApp:test :desktopApp:windowsInstaller
+      - name: Install, start and remove it
+        shell: pwsh
+        run: ./scripts/desktop-msi-smoke.ps1 -Msi (Get-Item desktopApp/build/installer/*.msi).FullName -Reports desktopApp/build/msi-smoke
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: "مدير المبيعات لويندوز ${{ github.ref_name }}"
+          files: desktopApp/build/installer/*.msi
+          fail_on_unmatched_files: true
+          # The Android application looks for its update in the release that GitHub calls the latest.
+          make_latest: false

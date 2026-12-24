@@ -58,6 +58,8 @@ A desktop build has remote access only when these four values are set, as enviro
 `~/.gradle/gradle.properties`, never in the repository: `DESKTOP_FIREBASE_PROJECT_ID`, `DESKTOP_FIREBASE_APPLICATION_ID`,
 `DESKTOP_FIREBASE_API_KEY`, `DESKTOP_FIREBASE_DATABASE_URL`. Without them the app uses local data only.
 
+The Windows installer, its release and signing: [windows-release.md](windows-release.md).
+
 The contract tests of the remote layer need Java 21 and Node:
 
 ```
