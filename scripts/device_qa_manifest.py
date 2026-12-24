@@ -34,6 +34,7 @@ PDFBOX |= {('com.trader.qa.FinancialPdfBoundaryContentTest', name) for name in (
     'fractionalReturnPreservesNetWeightRefundRoundingAndActualLogoImage',
     'emptyMonthKeepsZeroTotalsAndExplicitNoSalesMessage',
 )}
+PDFBOX |= {('com.trader.qa.ReferencePageCountTest', 'everyFileHasThePagesOfTheReference')}
 
 
 def failure_details(case):

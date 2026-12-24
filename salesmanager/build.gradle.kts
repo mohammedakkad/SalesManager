@@ -69,6 +69,8 @@ android {
     testBuildType = sellerTestBuildType
     // Test-only helpers shared with :admin (never part of an APK).
     sourceSets.getByName("test").kotlin.directories.add("../testing/recomposition")
+    // PDF layout tests shared with the desktop (:shared:core-pdf).
+    sourceSets.getByName("test").kotlin.directories.add("../testing/pdf")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_11; targetCompatibility = JavaVersion.VERSION_11 }
     buildFeatures {
         compose = true

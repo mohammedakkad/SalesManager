@@ -62,11 +62,23 @@ Option B. Shaping and writing need no native library.
    words are shaped one by one. Java's own break rules are older than Android's (they cut before "،"), so the places come
    from ICU inside Skiko, which the desktop app ships with Compose anyway. `android-lines.tsv` holds 736 paragraphs laid
    out by Android's `StaticLayout`: lines and heights are identical, widths differ by at most 0.1 pt + 0.1 %. A test in
-   `:salesmanager` keeps the file equal to Android. It turns hinting off, as `Paint` does on screens of 213 dpi and more.
-   The first comparison in this ADR ran with hinting on.
+   `:salesmanager` keeps the file equal to Android. It turns hinting off, which the app does not do: see the result of K6.4.
 3. **Fallback fonts:** Segoe UI, Arial, Segoe UI Symbol and Segoe UI Emoji of Windows, when they allow embedding.
    Hebrew and Cyrillic are tested on Linux with DejaVu. Chinese, Japanese and Korean are not covered: they show the
    "missing character" box.
 4. The words and brackets of the test page are now extracted correctly.
 
 Not verified: Windows, printing, Acrobat. The files were drawn with Poppler and read with PDFBox and Poppler.
+
+## Result of K6.4
+
+1. `PdfLayoutTests` (`testing/pdf`) runs in `:salesmanager` with Android's text engine and in `:shared:core-pdf` with the
+   desktop's. Page counts and block positions of all 13 test documents are identical; both must equal
+   `testing/pdf/layout-reference.tsv`. The PDF verifier checks the page counts of 10 of them in the files of every device lane.
+2. **Correction to K6.3:** it said that `Paint` turns hinting off on dense screens. In Android's source that line is
+   commented out (Android 7 and the main branch), so phones most likely keep hinting on. Not verified on a phone.
+3. **Remaining difference:** with hinting on, Android rounds the widths of letters to whole points; the desktop does not.
+   Of the 736 test paragraphs, which include very narrow boxes, 96 then have other line contents and 7 another height
+   (line widths differ by 1.5 % in the middle, 11 % at most). So a long name can wrap at another word, and rarely a row
+   can get another height. `hinting = HINTING_OFF` in `PdfTextPainter` would remove the difference, but it moves the
+   letters in Android's PDF files slightly, so it is the owner's decision. Android's output is unchanged.

@@ -5,15 +5,15 @@ import android.graphics.Canvas
 import com.trader.salesmanager.util.pdf.core.AndroidPdfCanvas
 import com.trader.salesmanager.util.pdf.core.AndroidPdfTextMeasurer
 import com.trader.salesmanager.util.pdf.core.PdfCanvas
-import com.trader.salesmanager.util.pdf.core.PdfPageSink
 import java.io.File
 import java.io.FileOutputStream
 
 /** Test/preview sink: renders each page into a bitmap (native Robolectric graphics) and saves PNGs. */
-class BitmapPageSink(private val directory: File, private val name: String, private val scale: Float = 2f) : PdfPageSink {
+class BitmapPageSink(private val directory: File, private val name: String, private val scale: Float = 2f) : PdfLayoutTests.PageSink {
     override val measurer = AndroidPdfTextMeasurer()
     val files = mutableListOf<File>()
     val pages = mutableListOf<Bitmap>()
+    override fun drawnPages() = pages.size
     private var bitmap: Bitmap? = null
 
     override fun beginPage(pageNumber: Int, width: Int, height: Int): PdfCanvas {

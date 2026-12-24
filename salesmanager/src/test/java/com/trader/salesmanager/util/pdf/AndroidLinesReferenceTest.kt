@@ -34,8 +34,8 @@ class AndroidLinesReferenceTest {
             val input = row.split('\t').take(5)
             val text = Regex("\\\\u([0-9a-f]{4})").replace(input[0].replace("\\n", "\n")) { it.groupValues[1].toInt(16).toChar().toString() }
             val style = PdfTextStyle(input[2].toFloat(), input[3] == "bold")
-            // Paint turns hinting off by itself on screens of 213 dpi and more, so on every current phone. The test
-            // environment is a 160 dpi screen, where hinting rounds the widths of letters to whole points.
+            // The app leaves hinting on, which rounds the widths of letters to whole points. The desktop uses the exact
+            // widths, so this compares the rules for breaking lines, not the widths (ADR-0004, result of K6.4).
             painter.paint(style, 0).hinting = Paint.HINTING_OFF
             val layout = painter.layout(text, input[1].toFloat(), style, 0, maxLines = input[4].toInt())
             val widths = (0 until layout.lineCount).joinToString(" ") {
