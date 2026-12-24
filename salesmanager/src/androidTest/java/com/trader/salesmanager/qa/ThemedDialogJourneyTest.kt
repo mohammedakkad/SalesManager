@@ -7,7 +7,6 @@ import android.app.Instrumentation.ActivityResult
 import androidx.core.content.IntentCompat
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
-import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
@@ -195,7 +194,8 @@ class ThemedDialogJourneyTest {
         dark(true);dark(false)
         compose.onNodeWithText(context.getString(R.string.backup_export_confirm)).assertIsEnabled().performClick()
         compose.waitUntil(30000){Intents.getIntents().any{it.action==Intent.ACTION_CHOOSER}}
-        intended(hasAction(Intent.ACTION_CHOOSER))
+        // Exactly one chooser. Not intended(): it goes through Espresso, which also waits for the window to have focus,
+        // and on API 36 another window sometimes keeps the focus.
         val chooser=Intents.getIntents().single{it.action==Intent.ACTION_CHOOSER}
         val send=requireNotNull(IntentCompat.getParcelableExtra(chooser,Intent.EXTRA_INTENT,Intent::class.java))
         assertEquals(Intent.ACTION_SEND,send.action);assertEquals("application/octet-stream",send.type)
