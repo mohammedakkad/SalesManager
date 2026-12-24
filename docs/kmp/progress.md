@@ -108,9 +108,22 @@ Gate before K4.3 (ADR-0002, condition 3): **met**, `firebaseContractTest` passed
 - [x] K6.3 Desktop sink and save dialog ("حفظ PDF" to Documents, then open the folder).  
   - commit: `f99bb9d` · evidence: `DesktopPdfPageSink` writes all 13 test documents; the unchanged `qa/pdf-verifier` passes 10/10 on them. 736 paragraphs have the same lines and heights as on Android with hinting off (corrected in K6.4). `PdfSaver` opens the system dialog "حفظ PDF" in Documents, replaces a file only when the new one is complete, and opens the folder. No screen calls it yet (K7). Not verified: the dialog, the folder and the fallback fonts on a real Windows PC, Acrobat, printing.
 - [x] K6.4 Run all PDF tests (statement > 25 rows, invoice, monthly report) on both targets. Compare Android and desktop page counts and layout logs; they must be identical.  
-  - commit: "test(kmp): K6.4 run the PDF layout tests on both targets" · evidence: `PdfLayoutTests` runs on both targets; page counts and block positions of 13 documents are identical (`testing/pdf/layout-reference.tsv`, 353 lines). The verifier passes 11/11 on the desktop's files, with a new page count check that also runs on every device lane. The 19 Android page images are byte-identical to before. Open for the owner: text in other documents can wrap differently, because Android rounds letter widths (ADR-0004, result of K6.4).
+  - commit: `ea714da` · evidence: `PdfLayoutTests` runs on both targets; page counts and block positions of 13 documents are identical (`testing/pdf/layout-reference.tsv`, 353 lines). The verifier passes 11/11 on the desktop's files, with a new page count check that also runs on every device lane. The 19 Android page images are byte-identical to before. Open for the owner: text in other documents can wrap differently, because Android rounds letter widths (ADR-0004, result of K6.4).
 
 ### K7 — Screens to commonMain (one screen per task, smallest first)
+
+Every screen takes its view model from the platform (`SellerScreens`), so the shared code knows no injection library.
+Files that use Java formatting (`AppNumberFormat`) are in jvmSharedMain, the others in commonMain. The desktop opens the
+screens only in tests until the whole set has moved.
+
+| Screen | Commit | Stays on the platform | Desktop test |
+|---|---|---|---|
+| Settings | "feat(kmp): K7 share the settings screen" | alert schedule (WorkManager), toast after copying, updating the APK | `SettingsScreenTest` |
+| Payment methods | "feat(kmp): K7 share the payment methods screen" | nothing | `PaymentMethodsScreenTest` |
+
+- Settings: the age of the last backup now follows the digit setting, like the other counts (K5.3). On the desktop the
+  low stock alert is stored but nothing sends it yet (K8.3), and copying the merchant code shows no message (K8).
+
 - [ ] move it with its components, without changing behaviour;  
   - commit: _pending_ · evidence: _pending_
 - [ ] Android: its UI tests stay green (they still run on Android);  

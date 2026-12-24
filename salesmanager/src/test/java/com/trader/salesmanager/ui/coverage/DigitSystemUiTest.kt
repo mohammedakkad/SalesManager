@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.datastore.preferences.core.preferencesOf
+import com.trader.core.data.local.appDataStore
+import com.trader.core.data.repository.StoreSettingsImpl
 import com.trader.core.util.format.AppNumberFormat
 import com.trader.core.util.format.DigitSystemPreference
 import com.trader.salesmanager.ui.locale.AppLocale
@@ -65,7 +67,7 @@ class DigitSystemUiTest : AppThemeUiFixture() {
 
     @Config(qualifiers = "en") @Test fun switchingTheSettingRecomposesNumbersAndPersistsTheChoice() {
         showApp {
-            DigitSystemSettingItem()
+            DigitSystemSettingItem(onChange = StoreSettingsImpl(activity.appDataStore)::setDigitSystem)
             Text(AppNumberFormat.number(1234.5, "%,.2f"))
         }
         ui.onNodeWithText("١٬٢٣٤٫٥٠").assertExists()

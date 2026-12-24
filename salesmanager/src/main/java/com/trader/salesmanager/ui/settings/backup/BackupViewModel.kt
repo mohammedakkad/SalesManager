@@ -3,7 +3,7 @@ package com.trader.salesmanager.ui.settings.backup
 import android.content.Context
 import android.util.Log
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
+import com.trader.core.data.repository.LAST_BACKUP_AT_PREFERENCE
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trader.core.data.local.appDataStore
@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
-val LAST_BACKUP_AT_KEY = longPreferencesKey("last_backup_at")
+val LAST_BACKUP_AT_KEY = LAST_BACKUP_AT_PREFERENCE
 
 data class BackupUiState(
     val lastBackupAt: Long? = null,

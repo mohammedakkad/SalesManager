@@ -5,11 +5,6 @@
     <string name="backup_title">النسخ الاحتياطي</string>
     <string name="backup_subtitle">احفظ بياناتك بأمان — يعمل بدون إنترنت</string>
     <string name="backup_last_label">آخر نسخة احتياطية</string>
-    <string name="backup_never">لم تُنشأ بعد</string>
-    <string name="backup_time_now">الآن</string>
-    <string name="backup_time_minutes">منذ %1$d دقيقة</string>
-    <string name="backup_time_hours">منذ %1$d ساعة</string>
-    <string name="backup_time_days">منذ %1$d أيام</string>
     <string name="backup_reassurance">بياناتك محمية بكلمة مرور وتُشفَّر قبل المشاركة — يعمل بالكامل بدون إنترنت.</string>
     <string name="backup_export_title">تصدير نسخة احتياطية</string>
     <string name="backup_export_subtitle">حفظ مشفّر لبياناتك في ملف آمن ومشاركته</string>

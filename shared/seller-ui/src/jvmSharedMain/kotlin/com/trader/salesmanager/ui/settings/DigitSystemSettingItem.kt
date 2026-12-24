@@ -26,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.settings_digits_arabic_indic
@@ -36,15 +35,12 @@ import com.trader.salesmanager.sharedui.resources.settings_digits_western
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.trader.core.util.format.AppNumberFormat
-import com.trader.core.data.local.appDataStore
-import com.trader.core.util.format.DigitSystemPreference
 import com.trader.salesmanager.ui.theme.Emerald500
 import kotlinx.coroutines.launch
 
 /** "نظام الأرقام": Arabic-Indic (default) or Western digits for every screen, invoice and report. */
 @Composable
-fun DigitSystemSettingItem() {
-    val context = LocalContext.current
+fun DigitSystemSettingItem(onChange: suspend (AppNumberFormat.DigitSystem) -> Unit) {
     val scope = rememberCoroutineScope()
     val current = AppNumberFormat.digits
     val options = listOf(
@@ -77,7 +73,7 @@ fun DigitSystemSettingItem() {
                 options.forEachIndexed { index, (system, label) ->
                     SegmentedButton(
                         selected = current == system,
-                        onClick = { scope.launch { DigitSystemPreference.set(context.appDataStore, system) } },
+                        onClick = { scope.launch { onChange(system) } },
                         shape = SegmentedButtonDefaults.itemShape(index, options.size)
                     ) { Text(label) }
                 }

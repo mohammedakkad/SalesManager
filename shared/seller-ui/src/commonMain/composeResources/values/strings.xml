@@ -40,6 +40,11 @@
     <string name="boxes_time_hours">قبل %1$s س</string>
 
     <string name="settings_backup_title">النسخ الاحتياطي</string>
+    <string name="backup_never">لم تُنشأ بعد</string>
+    <string name="backup_time_now">الآن</string>
+    <string name="backup_time_minutes">منذ %1$s دقيقة</string>
+    <string name="backup_time_hours">منذ %1$s ساعة</string>
+    <string name="backup_time_days">منذ %1$s أيام</string>
     <string name="settings_backup_last">آخر نسخة: %1$s</string>
 
     <!-- Sync Status Indicator -->
