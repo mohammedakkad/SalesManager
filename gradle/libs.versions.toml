@@ -1,4 +1,6 @@
 [versions]
+# The Windows application's own version (three numbers, as an MSI needs); the release tag is desktop-v<version>.
+desktopApp = "1.0.0"
 # Desktop only, pinned exactly (ADR-0002): upgrade only when the contract tests pass.
 firebaseJavaSdk       = "0.8.6"
 agp                   = "9.5.2"

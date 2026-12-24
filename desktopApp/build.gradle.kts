@@ -1,3 +1,6 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -7,6 +10,7 @@ plugins {
 }
 
 apply(from = rootProject.file("gradle/desktop-firebase-classpath.gradle"))
+apply(from = rootProject.file("gradle/desktop-packaged-jars.gradle"))
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -18,6 +22,8 @@ dependencies {
     implementation(project(":shared:core-pdf"))
     implementation(libs.cmp.lifecycle.viewmodel.compose)
     implementation(compose.desktop.currentOs)
+    implementation(libs.gson)
+    implementation(libs.cmp.material.icons)
     testImplementation(libs.cmp.ui.test.junit4)
     testImplementation(libs.test.mockk)
     testImplementation(libs.test.coroutines)
@@ -57,5 +63,66 @@ val generateFirebaseConfig by tasks.registering {
 sourceSets.main { resources.srcDir(generateFirebaseConfig) }
 
 compose.desktop {
-    application { mainClass = "com.trader.salesmanager.desktop.MainKt" }
+    application {
+        mainClass = "com.trader.salesmanager.desktop.MainKt"
+        // The installed jars, also for :desktopApp:run, so that what is tried out is what is shipped.
+        disableDefaultConfiguration()
+        dependsOn("packagedJars")
+        fromFiles(layout.buildDirectory.dir("packagedJars").map { it.asFileTree })
+        mainJar.set(layout.buildDirectory.file("packagedJars/desktopApp.jar"))
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi) // the MSI itself is built by windowsInstaller below
+            // Letters outside ASCII do not survive jpackage's arguments; the Arabic name is in packaging/windows/main.wxs.
+            packageName = "SalesManager"
+            description = "SalesManager"
+            vendor = "SalesManager"
+            packageVersion = libs.versions.desktopApp.get()
+            // suggestRuntimeModules, plus elliptic curves for HTTPS and the Arabic names of months and days.
+            modules("java.instrument", "java.naming", "java.sql", "jdk.unsupported", "jdk.crypto.ec", "jdk.localedata")
+            windows { iconFile.set(file("packaging/windows/icon.ico")) }
+        }
+    }
+}
+
+tasks.withType<AbstractJLinkTask>().configureEach { freeArgs.add("--include-locales=ar,en") }
+
+/** The installer. Compose's own packageMsi always passes an empty --resource-dir, so it cannot use packaging/windows. */
+abstract class WindowsInstaller @Inject constructor(private val processes: ExecOperations, private val files: FileSystemOperations) : DefaultTask() {
+    @get:InputDirectory abstract val application: DirectoryProperty
+    @get:InputDirectory abstract val templates: DirectoryProperty
+    @get:Internal abstract val wix: DirectoryProperty
+    @get:Internal abstract val javaHome: Property<String>
+    @get:Input abstract val version: Property<String>
+    @get:Input abstract val upgradeCode: Property<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        files.delete { delete(output) }
+        val jpackage = File(javaHome.get()).resolve("bin").listFiles()?.firstOrNull { it.nameWithoutExtension == "jpackage" }
+            ?: throw GradleException("No jpackage in ${javaHome.get()}")
+        processes.exec {
+            environment("PATH", wix.get().asFile.path + File.pathSeparator + System.getenv("PATH"))
+            commandLine(
+                jpackage.path, "--type", "msi", "--verbose",
+                "--app-image", application.get().asFile.resolve("SalesManager").path,
+                "--resource-dir", templates.get().asFile.path, "--dest", output.get().asFile.path,
+                "--name", "SalesManager", "--description", "SalesManager", "--vendor", "SalesManager", "--app-version", version.get(),
+                "--win-per-user-install", "--win-upgrade-uuid", upgradeCode.get()
+            )
+        }
+    }
+}
+
+tasks.register<WindowsInstaller>("windowsInstaller") {
+    dependsOn("createDistributable", rootProject.tasks.matching { it.name == "unzipWix" })
+    val compose = tasks.named<AbstractJPackageTask>("packageMsi")
+    application = layout.buildDirectory.dir("compose/binaries/main/app")
+    templates = layout.projectDirectory.dir("packaging/windows")
+    wix = compose.flatMap { it.wixToolsetDir }
+    javaHome = compose.flatMap { it.javaHome }
+    version = libs.versions.desktopApp
+    // Windows recognizes updates by this value: it must never change.
+    upgradeCode = "3f0d2f4e-6c0b-4e0c-9a55-2d1b7c9e8a40"
+    output = layout.buildDirectory.dir("installer")
 }

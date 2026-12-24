@@ -1,0 +1,76 @@
+// The jars as they are installed with the Windows application, without what it cannot use:
+// - material-icons-extended has some 10,000 icons; only those named in a class of ours or of a library stay;
+// - the SQLite libraries come with native code for every system and processor; only this build's stays.
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+@CacheableTask
+abstract class PackagedJars extends DefaultTask {
+    static final String ICONS = 'androidx/compose/material/icons/'
+
+    @Classpath abstract ConfigurableFileCollection getJars()
+    /** The folder names of the native code to keep, such as "windows_x64" and "Windows/x86_64". */
+    @Input abstract ListProperty<String> getNatives()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+
+    @TaskAction
+    void run() {
+        File folder = output.get().asFile
+        folder.listFiles()?.each { it.delete() }
+        def all = jars.files.findAll { it.name.endsWith('.jar') }
+        Set<String> used = usedIcons(all.findAll { !isIcons(it) })
+        all.eachWithIndex { jar, index ->
+            Closure<Boolean> keep = null
+            if (isIcons(jar)) keep = { String name -> !name.startsWith(ICONS) || !name.endsWith('.class') || used.contains(name - '.class') }
+            if (jar.name.startsWith('sqlite-jdbc')) keep = { String name -> !name.startsWith('org/sqlite/native/') || natives.get().any { name.contains('/' + it + '/') } }
+            if (jar.name.startsWith('sqlite-bundled-jvm')) keep = { String name -> !name.startsWith('natives/') || natives.get().any { name.contains('/' + it + '/') } }
+            File target = new File(folder, jar.name)
+            if (target.exists()) target = new File(folder, jar.name.replace('.jar', "-${index}.jar"))
+            if (keep == null) target.bytes = jar.bytes else copy(jar, target, keep)
+        }
+    }
+
+    static boolean isIcons(File jar) { jar.name.startsWith('material-icons-extended') }
+
+    /** Every class name of an icon that stands in the constant pool of a class. */
+    static Set<String> usedIcons(Collection<File> jars) {
+        Set<String> found = new HashSet<>()
+        def pattern = java.util.regex.Pattern.compile('androidx/compose/material/icons/[A-Za-z0-9_/$]+')
+        jars.each { jar ->
+            new ZipFile(jar).withCloseable { zip ->
+                zip.entries().findAll { it.name.endsWith('.class') }.each { entry ->
+                    def text = new String(zip.getInputStream(entry).withCloseable { it.bytes }, 'ISO-8859-1')
+                    if (text.contains(ICONS)) {
+                        def matcher = pattern.matcher(text)
+                        while (matcher.find()) found.add(matcher.group())
+                    }
+                }
+            }
+        }
+        return found
+    }
+
+    static void copy(File from, File to, Closure<Boolean> keep) {
+        new ZipFile(from).withCloseable { source ->
+            to.withOutputStream { stream ->
+                new ZipOutputStream(stream).withCloseable { target ->
+                    source.entries().findAll { !it.directory && keep(it.name) }.each { entry ->
+                        def copied = new ZipEntry(entry.name)
+                        copied.time = 315532800000L
+                        target.putNextEntry(copied)
+                        source.getInputStream(entry).withCloseable { target << it }
+                        target.closeEntry()
+                    }
+                }
+            }
+        }
+    }
+}
+
+def windows = System.getProperty('os.name').startsWith('Windows')
+tasks.register('packagedJars', PackagedJars) {
+    jars.from(tasks.named('jar'), configurations.named('runtimeClasspath'))
+    natives = windows ? ['windows_x64', 'Windows/x86_64'] : ['linux_x64', 'Linux/x86_64']
+    output = layout.buildDirectory.dir('packagedJars')
+}
