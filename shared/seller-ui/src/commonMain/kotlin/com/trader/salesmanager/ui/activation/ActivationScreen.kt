@@ -61,13 +61,12 @@ import com.trader.salesmanager.ui.theme.Emerald400
 import com.trader.salesmanager.ui.theme.Emerald500
 import com.trader.salesmanager.ui.theme.Emerald700
 import com.trader.salesmanager.ui.theme.Emerald900
-import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun ActivationScreen(
     onActivated: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onFreeStart: () -> Unit,
-    viewModel: ActivationViewModel = koinViewModel()
+    viewModel: ActivationViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

@@ -72,10 +72,7 @@ import com.trader.salesmanager.ui.theme.Emerald700
 import com.trader.salesmanager.ui.theme.PaidGreen
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.appColors
-import org.koin.androidx.compose.koinViewModel
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 private val HEADER_CONTENT_HEIGHT = 140.dp
 private val OVERLAP = 40.dp
@@ -89,8 +86,8 @@ fun HomeScreen(
     onAddTransaction: () -> Unit,
     onTransactionClick: (Long) -> Unit,
     onCustomerClick: (Long) -> Unit,
-    viewModel: HomeViewModel = koinViewModel(),
-    syncViewModel: SyncStatusViewModel = koinViewModel()
+    viewModel: HomeViewModel,
+    syncViewModel: SyncStatusViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val syncState by syncViewModel.syncState.collectAsStateWithLifecycle()

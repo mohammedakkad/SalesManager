@@ -65,12 +65,11 @@ import com.trader.salesmanager.ui.theme.PaidGreen
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
-import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun StockReportsScreen(
     onNavigateUp: () -> Unit,
-    viewModel: StockReportsViewModel = koinViewModel()
+    viewModel: StockReportsViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableIntStateOf(0) }

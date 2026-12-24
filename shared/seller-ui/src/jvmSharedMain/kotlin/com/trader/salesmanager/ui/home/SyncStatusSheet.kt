@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.home
 
+import com.trader.salesmanager.sharedui.resources.*
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -57,7 +58,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.jetbrains.compose.resources.stringResource
-import com.trader.salesmanager.sharedui.resources.*
 import com.trader.core.util.format.AppNumberFormat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow

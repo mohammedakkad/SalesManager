@@ -84,11 +84,7 @@ import com.trader.salesmanager.ui.theme.PaidGreen
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
-import org.koin.androidx.compose.koinViewModel
-import org.koin.core.parameter.parametersOf
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 // ── Screen ────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,7 +93,7 @@ fun DayTransactionsScreen(
     dateMillis: Long,
     onNavigateUp: () -> Unit,
     onTransactionClick: (Long) -> Unit,
-    viewModel: DayTransactionsViewModel = koinViewModel(parameters = { parametersOf(dateMillis) })
+    viewModel: DayTransactionsViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val dateLabel = remember(dateMillis) {

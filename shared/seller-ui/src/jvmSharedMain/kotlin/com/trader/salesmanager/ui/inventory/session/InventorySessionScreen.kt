@@ -73,15 +73,12 @@ import com.trader.salesmanager.ui.theme.Emerald500
 import com.trader.salesmanager.ui.theme.PaidGreen
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.appColors
-import org.koin.androidx.compose.koinViewModel
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun InventorySessionScreen(
     onNavigateUp: () -> Unit,
-    viewModel: InventorySessionViewModel = koinViewModel()
+    viewModel: InventorySessionViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items by viewModel.sessionItems.collectAsStateWithLifecycle()

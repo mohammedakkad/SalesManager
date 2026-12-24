@@ -91,7 +91,6 @@ import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.koin.androidx.compose.koinViewModel
 
 // ════════════════════════════════════════════════════════════════════
 //  EMPLOYEE MANAGEMENT SCREEN — "2026 Premium" Look
@@ -108,7 +107,7 @@ private const val LIST_STAGGER_MS = 55L
 @Composable
 fun EmployeeManagementScreen(
     onNavigateUp: () -> Unit,
-    viewModel: EmployeeManagementViewModel = koinViewModel()
+    viewModel: EmployeeManagementViewModel
 ) {
     val employees by viewModel.employees.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()

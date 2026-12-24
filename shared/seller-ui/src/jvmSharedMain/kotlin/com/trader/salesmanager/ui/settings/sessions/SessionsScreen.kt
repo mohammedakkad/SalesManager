@@ -35,16 +35,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.core.domain.model.Session
-import org.koin.androidx.compose.koinViewModel
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionsScreen(
     onNavigateUp: () -> Unit,
-    viewModel: SessionsViewModel = koinViewModel()
+    viewModel: SessionsViewModel
 ) {
     val activeSessions by viewModel.activeSessions.collectAsStateWithLifecycle()
     val revoking by viewModel.revoking.collectAsStateWithLifecycle()

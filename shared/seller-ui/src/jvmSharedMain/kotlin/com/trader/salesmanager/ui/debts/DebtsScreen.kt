@@ -52,14 +52,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.theme.DebtRed
-import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun DebtsScreen(
     onNavigateUp: () -> Unit,
     onCustomerClick: (Long) -> Unit,
     showNavigateUp: Boolean = true,
-    viewModel: DebtsViewModel = koinViewModel()
+    viewModel: DebtsViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 

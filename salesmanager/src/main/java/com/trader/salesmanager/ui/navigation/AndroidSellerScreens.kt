@@ -37,7 +37,7 @@ import org.koin.core.parameter.parametersOf
 internal object AndroidSellerScreens : SellerScreens {
     @Composable
     override fun Activation(onActivated: () -> Unit, onFreeStart: () -> Unit) =
-        ActivationScreen(onActivated = onActivated, onFreeStart = onFreeStart)
+        ActivationScreen(onActivated = onActivated, onFreeStart = onFreeStart, viewModel = koinViewModel())
 
     @Composable
     override fun Home(
@@ -54,7 +54,9 @@ internal object AndroidSellerScreens : SellerScreens {
             onNavigateToChat = onNavigateToChat,
             onAddTransaction = onAddTransaction,
             onTransactionClick = onTransactionClick,
-            onCustomerClick = onCustomerClick
+            onCustomerClick = onCustomerClick,
+            viewModel = koinViewModel(),
+            syncViewModel = koinViewModel()
         )
 
     @Composable
@@ -143,7 +145,12 @@ internal object AndroidSellerScreens : SellerScreens {
 
     @Composable
     override fun Debts(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit) =
-        DebtsScreen(onNavigateUp = onNavigateUp, onCustomerClick = onCustomerClick, showNavigateUp = false)
+        DebtsScreen(
+            onNavigateUp = onNavigateUp,
+            onCustomerClick = onCustomerClick,
+            showNavigateUp = false,
+            viewModel = koinViewModel()
+        )
 
     @Composable
     override fun Reports(onNavigateUp: () -> Unit, onViewDayTransactions: (Long) -> Unit) =
@@ -183,7 +190,7 @@ internal object AndroidSellerScreens : SellerScreens {
 
     @Composable
     override fun Sessions(onNavigateUp: () -> Unit) =
-        SessionsScreen(onNavigateUp = onNavigateUp)
+        SessionsScreen(onNavigateUp = onNavigateUp, viewModel = koinViewModel())
 
     @Composable
     override fun Chat(onNavigateUp: () -> Unit) =
@@ -195,7 +202,12 @@ internal object AndroidSellerScreens : SellerScreens {
         onNavigateUp: () -> Unit,
         onTransactionClick: (Long) -> Unit,
     ) =
-        DayTransactionsScreen(dateMillis = dateMillis, onNavigateUp = onNavigateUp, onTransactionClick = onTransactionClick)
+        DayTransactionsScreen(
+            dateMillis = dateMillis,
+            onNavigateUp = onNavigateUp,
+            onTransactionClick = onTransactionClick,
+            viewModel = koinViewModel(parameters = { parametersOf(dateMillis) })
+        )
 
     @Composable
     override fun Inventory(
@@ -233,11 +245,11 @@ internal object AndroidSellerScreens : SellerScreens {
 
     @Composable
     override fun InventorySession(onNavigateUp: () -> Unit) =
-        InventorySessionScreen(onNavigateUp = onNavigateUp)
+        InventorySessionScreen(onNavigateUp = onNavigateUp, viewModel = koinViewModel())
 
     @Composable
     override fun StockReports(onNavigateUp: () -> Unit) =
-        StockReportsScreen(onNavigateUp = onNavigateUp)
+        StockReportsScreen(onNavigateUp = onNavigateUp, viewModel = koinViewModel())
 
     @Composable
     override fun InvoiceItems(
@@ -264,5 +276,5 @@ internal object AndroidSellerScreens : SellerScreens {
 
     @Composable
     override fun EmployeeManagement(onNavigateUp: () -> Unit) =
-        EmployeeManagementScreen(onNavigateUp = onNavigateUp)
+        EmployeeManagementScreen(onNavigateUp = onNavigateUp, viewModel = koinViewModel())
 }
