@@ -23,6 +23,7 @@ import org.jetbrains.skia.Image
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.ExternalResource
 
 /** Opens a shared screen on the desktop, in the app's theme and with Western digits. */
 abstract class ScreenTest {
@@ -33,18 +34,20 @@ abstract class ScreenTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val main = UnconfinedTestDispatcher()
 
+    // The outermost rule: what a test opened is closed first. An event that arrived while the main thread was exchanged failed
+    // the next test.
     @OptIn(ExperimentalCoroutinesApi::class)
+    @get:Rule(order = -10) val mainThread = object : ExternalResource() {
+        override fun before() = Dispatchers.setMain(main)
+        override fun after() = Dispatchers.resetMain()
+    }
+
     @Before fun prepareScreen() {
-        Dispatchers.setMain(main)
         digits = AppNumberFormat.digits
         AppNumberFormat.digits = AppNumberFormat.DigitSystem.LATIN
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    @After fun restore() {
-        AppNumberFormat.digits = digits
-        Dispatchers.resetMain()
-    }
+    @After fun restore() { AppNumberFormat.digits = digits }
 
     protected fun open(screen: @Composable () -> Unit) {
         ui.setContent { SalesManagerTheme(LightTheme) { screen() } }
