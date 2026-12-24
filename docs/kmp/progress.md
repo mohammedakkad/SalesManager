@@ -182,14 +182,14 @@ builds the repositories, sale commands and synchronization for both applications
 - Leaving out the x86 and x86_64 libraries would save about 5 MB more, but removes those devices: owner's decision.
 - The blocked page is now centred in a wide window.
 ### K9 — Windows packaging and release
-- [ ] K9.1 Compose Desktop native distribution: MSI (x64), bundled runtime, Arabic app name, icon, version from the catalog.  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K9.2 CI on `windows-latest`: build the MSI as an artifact on every PR, and install it silently plus launch a smoke test.  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K9.3 Release workflow: attach the MSI to a GitHub Release on tag `desktop-v*` (unsigned).  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K9.4 Desktop update check: compare the latest GitHub Release, notify, and open the download page.  
-  - commit: _pending_ · evidence: _pending_
+- [x] K9.1 Compose Desktop native distribution: MSI (x64), bundled runtime, Arabic app name, icon, version from the catalog.  
+  - commit: `b4785ec` · evidence: `:desktopApp:windowsInstaller`; version `desktopApp` in the catalog. The packaged application with its own runtime was started on Linux (sign-in page, database created). Installed size there 254 MB -> 175 MB: unused icons, other systems' SQLite code and other languages of the runtime left out
+- [x] K9.2 CI on `windows-latest`: build the MSI as an artifact on every PR, and install it silently plus launch a smoke test.  
+  - commit: `ebdfea1` · evidence: job `MSI installer (Windows)` with `scripts/desktop-msi-smoke.ps1`: files, Arabic name and shortcuts, window, database, normal end, removal with the data kept. The MSI is an artifact with invented Firebase values. **Not verified yet:** the first run on Windows
+- [x] K9.3 Release workflow: attach the MSI to a GitHub Release on tag `desktop-v*` (unsigned).  
+  - commit: `178776b` · evidence: `release-desktop.yml`, `make_latest: false`; signing described in [windows-release.md](windows-release.md). **Not verified:** no tag was pushed; it needs four repository secrets first
+- [x] K9.4 Desktop update check: compare the latest GitHub Release, notify, and open the download page.  
+  - commit: `31d332e` · evidence: `DesktopUpdates`, ADR-0005, `DesktopUpdatesTest`, `SellerAppTest`. **Not verified:** against a real `desktop-v*` release
 
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  
