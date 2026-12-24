@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":shared:core-remote"))
     implementation(project(":shared:seller-ui"))
     implementation(project(":shared:core-pdf"))
+    implementation(libs.cmp.lifecycle.viewmodel.compose)
     implementation(compose.desktop.currentOs)
     testImplementation(libs.cmp.ui.test.junit4)
     testImplementation(libs.test.mockk)

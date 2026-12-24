@@ -23,7 +23,7 @@ class BackgroundJobsTest {
         val database = openDesktopDatabase(File(root, "shop.db"))
         try {
             val store = createDesktopDataStore(File(root, "settings.preferences_pb"), scope)
-            val jobs = launch { runBackgroundJobs(database, store, firebaseStarted = false) { _, _ -> } }
+            val jobs = launch { runBackgroundJobs(database, store, graph = null) { _, _ -> } }
             withTimeout(20_000) { store.data.first { it[longPreferencesKey("debt_reminder_last_run")] != null } }
             jobs.cancelAndJoin()
         } finally {

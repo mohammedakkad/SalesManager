@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -38,6 +39,8 @@ import androidx.navigation.navArgument
 import androidx.savedstate.read
 import com.trader.salesmanager.ui.activation.MerchantEvent
 import com.trader.salesmanager.ui.activation.StartupState
+import com.trader.salesmanager.ui.input.LocalComputerInput
+import com.trader.salesmanager.ui.input.Shortcut
 import com.trader.salesmanager.ui.inventory.list.StockFilter
 import kotlinx.coroutines.flow.Flow
 
@@ -152,6 +155,7 @@ fun SellerNavHost(
     }
 
     val currentRoute = currentBackStackEntry?.destination?.route
+    ShortcutNavigation(navController)
     val showBottomNavigation = isMainBottomNavRoute(currentRoute)
 
     SystemBackHandler(
@@ -644,3 +648,25 @@ fun SellerNavHost(
 private fun NavBackStackEntry.longArgument(name: String): Long = checkNotNull(arguments).read { getLong(name) }
 
 private fun NavBackStackEntry.stringArgument(name: String): String = checkNotNull(arguments).read { getString(name) }
+
+/** Keyboard shortcuts work where the same buttons are visible: a form that is being filled in is never left by one. */
+@Composable
+private fun ShortcutNavigation(navController: NavHostController) {
+    val input = LocalComputerInput.current ?: return
+    LaunchedEffect(input, navController) {
+        input.shortcuts.collect { shortcut ->
+            val route = navController.currentDestination?.route
+            if (!isMainBottomNavRoute(route) && !(route == Screen.TransactionsList.route && shortcut == Shortcut.NEW_SALE)) return@collect
+            when (shortcut) {
+                Shortcut.NEW_SALE -> navController.navigate(Screen.AddTransaction.createRoute())
+                Shortcut.SALES -> navController.navigate(Screen.TransactionsList.route)
+                Shortcut.SETTINGS -> navController.navigate(Screen.Settings.route)
+                Shortcut.HOME -> navController.navigateToMainTab(Screen.Home.route, route)
+                Shortcut.CUSTOMERS -> navController.navigateToMainTab(Screen.CustomersList.route, route)
+                Shortcut.STOCK -> navController.navigateToMainTab(Screen.Inventory.route, route)
+                Shortcut.DEBTS -> navController.navigateToMainTab(Screen.Debts.route, route)
+                Shortcut.REPORTS -> navController.navigateToMainTab(Screen.Reports.route, route)
+            }
+        }
+    }
+}

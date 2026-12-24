@@ -89,6 +89,7 @@ import com.trader.salesmanager.sharedui.resources.backup_tip_body
 import com.trader.salesmanager.sharedui.resources.backup_tip_title
 import com.trader.salesmanager.sharedui.resources.backup_title
 import com.trader.salesmanager.sharedui.resources.cd_navigate_back
+import com.trader.salesmanager.ui.input.submitOnEnter
 import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.ui.theme.Cyan500
 import com.trader.salesmanager.ui.theme.Emerald100
@@ -451,6 +452,7 @@ fun ExportPasswordDialog(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
+                        .submitOnEnter(password.isNotBlank() && confirm.isNotBlank()) { onConfirm(password, confirm) }
                 )
             }
         },
@@ -498,7 +500,7 @@ fun ImportPasswordDialog(
                     label = { Text(stringResource(Res.string.backup_password_label)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().submitOnEnter(password.isNotBlank()) { onConfirm(password) }
                 )
             }
         },

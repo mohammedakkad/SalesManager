@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.transactions.addedit
 
+import com.trader.salesmanager.ui.input.submitOnEnter
 import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_navigate_back
@@ -102,6 +103,7 @@ fun AddEditTransactionContent(
 
     Column(
         Modifier.fillMaxSize().background(appColors.screenBackground)
+        .submitOnEnter(!uiState.isLoading && !uiState.isSaved && !uiState.isRestoringLines, viewModel::save)
         .verticalScroll(rememberScrollState())
     ) {
         Box(

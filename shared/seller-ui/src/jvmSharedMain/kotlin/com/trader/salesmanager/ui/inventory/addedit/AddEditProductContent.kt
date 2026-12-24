@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.inventory.addedit
 
+import com.trader.salesmanager.ui.input.OnUsbScan
+import com.trader.salesmanager.ui.input.submitOnEnter
 import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_navigate_back
@@ -104,6 +106,7 @@ fun AddEditProductContent(
         }
     }
 
+    OnUsbScan(viewModel::setBarcode)
     if (showScanner && barcodeScanner != null) {
         barcodeScanner(
             {
@@ -122,6 +125,7 @@ fun AddEditProductContent(
         Modifier
         .fillMaxSize()
         .background(appColors.screenBackground)
+        .submitOnEnter(state.isValid && !state.isSaving, viewModel::save)
         .imePadding()
         .verticalScroll(rememberScrollState())
     ) {

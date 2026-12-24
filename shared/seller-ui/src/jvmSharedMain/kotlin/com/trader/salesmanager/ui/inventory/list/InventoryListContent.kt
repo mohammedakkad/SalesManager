@@ -97,6 +97,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.core.domain.model.ProductWithUnits
 import com.trader.core.domain.model.SyncStatus
 import com.trader.core.domain.model.UnitType
+import com.trader.salesmanager.ui.input.OnUsbScan
 import com.trader.salesmanager.ui.scanner.BarcodeScanner
 import com.trader.salesmanager.ui.theme.Cyan500
 import com.trader.salesmanager.ui.theme.DebtRed
@@ -172,21 +173,16 @@ fun InventoryListContent(
         )
     }
 
+    val findProduct: (String) -> Unit = { barcode ->
+        viewModel.onBarcodeScanned(barcode, onFound = onProductClick, onNotFound = { showNewProduct = barcode })
+    }
+    OnUsbScan(findProduct)
     if (showScanner && barcodeScanner != null) {
         barcodeScanner(
             {
                 barcode ->
                 showScanner = false
-                viewModel.onBarcodeScanned(
-                    barcode,
-                    onFound = {
-                        productId ->
-                        onProductClick(productId)
-                    },
-                    onNotFound = {
-                        showNewProduct = barcode
-                    }
-                )
+                findProduct(barcode)
             },
             {
                 showScanner = false

@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.customers.addedit
 
+import com.trader.salesmanager.ui.input.submitOnEnter
 import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_navigate_back
@@ -97,6 +98,7 @@ fun AddEditCustomerScreen(
     Column(
         modifier = Modifier
         .fillMaxSize()
+        .submitOnEnter(uiState.canSave && !uiState.isLoading, viewModel::save)
         .background(appColors.screenBackground)
         .verticalScroll(rememberScrollState())
     ) {
