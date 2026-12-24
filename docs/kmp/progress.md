@@ -124,22 +124,32 @@ screens only in tests until the whole set has moved.
 | Products: list, details, add/edit | `ea1120e` | camera scanner (optional `BarcodeScanner`; no scan button without it), the Excel file with its share sheet | `ProductScreensTest` |
 | Invoice items | `c7a63f6` | camera scanner | `InvoiceItemsScreenTest` |
 | Sales: list, details, add/edit; returns | `0fe3fe5` | details: the PDF file with its share sheet, the print service, the invoice as WhatsApp text | `SaleScreensTest` |
-| Debts; day transactions; cash boxes | "feat(kmp): K7 share the debt, cash, stock, account, chat and home screens" | cash boxes: the error toast | `MoneyScreensTest` |
+| Debts; day transactions; cash boxes | `eb2578e` | cash boxes: the error toast | `MoneyScreensTest` |
 | Stock count; stock reports | same commit | nothing | `StockScreensTest` |
 | Activation; employees; sessions | same commit | nothing | `AccountScreensTest` |
 | Chat; home | same commit | chat: the back button | `HomeAndChatScreensTest` |
+| Reports | "feat(kmp): K7 share the reports and backup screens" | the Excel and PDF files with their share sheet, the print service | `ReportsScreenTest` |
+| Backup | same commit | `BackupViewModel` and `BackupManager`: file picker, share sheet, toasts | `BackupScreenTest` |
+| Splash, blocked | K5.4 | nothing | `StartScreensTest` |
 
 - Settings: the age of the last backup now follows the digit setting, like the other counts (K5.3). On the desktop the
   low stock alert is stored but nothing sends it yet (K8.3), and copying the merchant code shows no message (K8).
 
-- [ ] move it with its components, without changing behaviour;  
-  - commit: _pending_ · evidence: _pending_
-- [ ] Android: its UI tests stay green (they still run on Android);  
-  - commit: _pending_ · evidence: _pending_
-- [ ] desktop: one smoke test (the screen opens, RTL, no crash);  
-  - commit: _pending_ · evidence: _pending_
-- [ ] keep its accessibility labels and its recomposition guard if it has one.  
-  - commit: _pending_ · evidence: _pending_
+- `RecompositionGuardTest`: the allowed name `AddEditTransactionScreen` became `AddEditTransactionContent`, because the
+  function was renamed; every limit is unchanged.
+- The backup page texts moved to the shared resources; the messages of `BackupViewModel` stay in the Android ones. The two
+  Android tests that read the moved texts now take them from the shared resources; what they check is unchanged.
+- For K8: the desktop needs its own backup and export actions behind these screens, and the blocked page is not centred in
+  a wide window.
+
+- [x] move it with its components, without changing behaviour;  
+  - commit: see the table · evidence: the table above
+- [x] Android: its UI tests stay green (they still run on Android);  
+  - commit: see the table · evidence: the tests named after each screen, plus the full Android suite
+- [x] desktop: one smoke test (the screen opens, RTL, no crash);  
+  - commit: see the table · evidence: the desktop tests in the table, with pictures checked by eye
+- [x] keep its accessibility labels and its recomposition guard if it has one.  
+  - commit: see the table · evidence: labels moved with the code; `RecompositionGuardTest` and `IconButtonAccessibility` tests pass
 
 ### K8 — Desktop app experience
 - [ ] K8.1 Window: minimum size, remembered size and position, title, icon. Use the existing `WideScreenContainer` for wide windows.  

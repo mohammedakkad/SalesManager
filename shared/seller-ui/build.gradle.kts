@@ -51,7 +51,10 @@ kotlin {
         }
         androidMain.dependencies { implementation(libs.androidx.activity.compose) } // the system back action
         named("jvmSharedMain") {
-            dependencies { implementation(libs.gson) } // the invoice draft passed between screens
+            dependencies {
+                api(project(":shared:core-pdf")) // the monthly report hands its figures to the PDF
+                implementation(libs.gson) // the invoice draft passed between screens
+            }
         }
         named("jvmSharedTest") {
             dependencies {

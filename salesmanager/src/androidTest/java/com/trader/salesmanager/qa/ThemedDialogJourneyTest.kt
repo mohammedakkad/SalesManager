@@ -1,5 +1,13 @@
 package com.trader.salesmanager.qa
 
+import com.trader.salesmanager.sharedui.resources.Res
+import com.trader.salesmanager.sharedui.resources.backup_cancel
+import com.trader.salesmanager.sharedui.resources.backup_confirm_no
+import com.trader.salesmanager.sharedui.resources.backup_export_confirm
+import com.trader.salesmanager.sharedui.resources.backup_export_title
+import com.trader.salesmanager.sharedui.resources.backup_import_unlock
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import android.content.Context
 import android.content.Intent
 import android.app.Activity
@@ -35,7 +43,6 @@ import kotlinx.coroutines.flow.flowOf
 import com.trader.core.domain.model.InventorySessionItem
 import com.trader.core.domain.repository.ProductRepository
 import com.trader.core.domain.repository.StockRepository
-import com.trader.salesmanager.R
 import com.trader.salesmanager.ui.inventory.session.*
 import com.trader.salesmanager.ui.settings.backup.*
 import com.trader.salesmanager.ui.theme.*
@@ -56,6 +63,7 @@ class ThemedDialogJourneyTest {
     @get:Rule(order=-10) val westernDigits=WesternDigitsRule()
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     private val context=ApplicationProvider.getApplicationContext<Context>()
+    private fun sharedText(name:StringResource)=runBlocking{getString(name)}
     private val store=ViewModelStore()
     private lateinit var db:AppDatabase
     @Volatile private var observedDark:Boolean?=null
@@ -96,7 +104,7 @@ class ThemedDialogJourneyTest {
         store.put("backup",vm)
         val originalFiles=context.cacheDir.listFiles()?.map{it.name}?.toSet().orEmpty()
         show{BackupScreen({},viewModel=vm)}
-        compose.onNodeWithText(context.getString(R.string.backup_export_title)).performScrollTo().performClick()
+        compose.onNodeWithText(sharedText(Res.string.backup_export_title)).performScrollTo().performClick()
         val fields=compose.onAllNodes(hasSetTextAction())
         fields.assertCountEquals(2)
         fields[0].performTextReplacement("fixture secret")
@@ -107,13 +115,13 @@ class ThemedDialogJourneyTest {
             val displayed=fields[index].fetchSemanticsNode().config[SemanticsProperties.EditableText].text
             assertEquals("Password draft length changed after theme", "fixture secret".length, displayed.length)
         }
-        compose.onNodeWithText(context.getString(R.string.backup_export_confirm)).assertIsEnabled()
+        compose.onNodeWithText(sharedText(Res.string.backup_export_confirm)).assertIsEnabled()
         compose.runOnIdle{assertFalse(vm.uiState.value.isExporting);assertNull(vm.uiState.value.shareFilePath)}
-        compose.onNodeWithText(context.getString(R.string.backup_cancel)).performClick()
+        compose.onNodeWithText(sharedText(Res.string.backup_cancel)).performClick()
         dark(false)
         fields.assertCountEquals(0)
         compose.runOnIdle{assertFalse(vm.uiState.value.showExportPasswordDialog);assertFalse(vm.uiState.value.isExporting)}
-        compose.onNodeWithText(context.getString(R.string.backup_export_title)).performScrollTo().performClick()
+        compose.onNodeWithText(sharedText(Res.string.backup_export_title)).performScrollTo().performClick()
         try {
             // Collections retain the node IDs selected on their first fetch. A new
             // dialog owns new nodes, so each poll needs a fresh public query.
@@ -127,8 +135,8 @@ class ThemedDialogJourneyTest {
         for(index in 0..1){
             reopenedFields[index].assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,androidx.compose.ui.text.AnnotatedString("")))
         }
-        compose.onNodeWithText(context.getString(R.string.backup_export_confirm)).assertIsNotEnabled()
-        compose.onNodeWithText(context.getString(R.string.backup_cancel)).performClick()
+        compose.onNodeWithText(sharedText(Res.string.backup_export_confirm)).assertIsNotEnabled()
+        compose.onNodeWithText(sharedText(Res.string.backup_cancel)).performClick()
         assertEquals(originalFiles.filter{it.startsWith("sales_backup_")}.toSet(),context.cacheDir.listFiles()?.map{it.name}?.filter{it.startsWith("sales_backup_")}?.toSet().orEmpty())
     }
     @Test fun inventoryCountDraftSurvivesThemeRoundTripAndOnlyConfirmationWritesRoom()=runBlocking {
@@ -186,13 +194,13 @@ class ThemedDialogJourneyTest {
         store.put("backup",vm)
         val existing=context.cacheDir.listFiles()?.map{it.name}?.toSet().orEmpty()
         show{BackupScreen({},viewModel=vm)}
-        compose.onNodeWithText(context.getString(R.string.backup_export_title)).performScrollTo().performClick()
+        compose.onNodeWithText(sharedText(Res.string.backup_export_title)).performScrollTo().performClick()
         val password="original fixture phrase"
         val fields=compose.onAllNodes(hasSetTextAction())
         fields.assertCountEquals(2)
         fields[0].performTextReplacement(password);fields[1].performTextReplacement(password)
         dark(true);dark(false)
-        compose.onNodeWithText(context.getString(R.string.backup_export_confirm)).assertIsEnabled().performClick()
+        compose.onNodeWithText(sharedText(Res.string.backup_export_confirm)).assertIsEnabled().performClick()
         compose.waitUntil(30000){Intents.getIntents().any{it.action==Intent.ACTION_CHOOSER}}
         // Exactly one chooser. Not intended(): it goes through Espresso, which also waits for the window to have focus,
         // and on API 36 another window sometimes keeps the focus.
@@ -236,11 +244,11 @@ class ThemedDialogJourneyTest {
             field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
             assertEquals(password.length,field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text.length)
             assertEquals(current,db.customerDao().getCustomerById(7))
-            compose.onNodeWithText(context.getString(R.string.backup_import_unlock)).performClick()
+            compose.onNodeWithText(sharedText(Res.string.backup_import_unlock)).performClick()
             compose.waitUntil(30000){vm.uiState.value.showImportConfirmDialog}
             compose.runOnIdle{assertEquals(archived,vm.uiState.value.pendingImport!!.customers.single{it.id==7L});assertFalse(vm.uiState.value.isImporting)}
             assertEquals(current,db.customerDao().getCustomerById(7))
-            compose.onNodeWithText(context.getString(R.string.backup_confirm_no)).performClick()
+            compose.onNodeWithText(sharedText(Res.string.backup_confirm_no)).performClick()
             compose.runOnIdle{assertNull(vm.uiState.value.pendingImport);assertFalse(vm.uiState.value.showImportConfirmDialog)}
             assertEquals(current,db.customerDao().getCustomerById(7))
         } finally {assertTrue(file.delete())}

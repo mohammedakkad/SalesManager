@@ -2,30 +2,6 @@
     <!-- The other strings are shared with the desktop app: shared/seller-ui composeResources. -->
     <string name="app_name">Sales Manager</string>
 
-    <string name="backup_title">النسخ الاحتياطي</string>
-    <string name="backup_subtitle">احفظ بياناتك بأمان — يعمل بدون إنترنت</string>
-    <string name="backup_last_label">آخر نسخة احتياطية</string>
-    <string name="backup_reassurance">بياناتك محمية بكلمة مرور وتُشفَّر قبل المشاركة — يعمل بالكامل بدون إنترنت.</string>
-    <string name="backup_export_title">تصدير نسخة احتياطية</string>
-    <string name="backup_export_subtitle">حفظ مشفّر لبياناتك في ملف آمن ومشاركته</string>
-    <string name="backup_import_title">استيراد نسخة احتياطية</string>
-    <string name="backup_import_subtitle">استعادة بياناتك من نسخة محمية بكلمة مرور</string>
-    <string name="backup_tip_title">نصيحة</string>
-    <string name="backup_tip_body">احفظ نسخة احتياطية بانتظام — واحفظ كلمة المرور في مكان آمن، لا يمكن استرجاعها من التطبيق.</string>
-    <string name="backup_export_password_title">كلمة مرور النسخة الاحتياطية</string>
-    <string name="backup_export_password_body">سيُشفَّر ملف النسخة بكلمة المرور هذه. ستحتاجها عند الاستيراد على أي جهاز.</string>
-    <string name="backup_import_password_title">أدخل كلمة مرور النسخة</string>
-    <string name="backup_import_password_body">هذه النسخة محمية — أدخل كلمة المرور التي حددتها عند التصدير.</string>
-    <string name="backup_password_label">كلمة المرور</string>
-    <string name="backup_password_confirm_label">تأكيد كلمة المرور</string>
-    <string name="backup_password_lost_warning">إذا نسيت كلمة المرور لن تتمكن من فتح هذه النسخة — التطبيق لا يستطيع استرجاعها.</string>
-    <string name="backup_export_confirm">تصدير ومشاركة</string>
-    <string name="backup_import_unlock">فتح النسخة</string>
-    <string name="backup_cancel">إلغاء</string>
-    <string name="backup_confirm_title">تأكيد الاستيراد</string>
-    <string name="backup_confirm_body">سيتم استبدال جميع البيانات الحالية على هذا الجهاز بالنسخة الاحتياطية. هل تريد المتابعة؟</string>
-    <string name="backup_confirm_yes">نعم، استبدال البيانات</string>
-    <string name="backup_confirm_no">إلغاء</string>
     <string name="backup_export_success">تم إنشاء النسخة الاحتياطية — اختر طريقة المشاركة</string>
     <string name="backup_import_success">تم استيراد النسخة الاحتياطية بنجاح</string>
     <string name="backup_error_export_failed">تعذّر إنشاء النسخة الاحتياطية. حاول مرة أخرى.</string>

@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.trader.salesmanager.ui.navigation.BlockedScreen
+import com.trader.salesmanager.ui.navigation.SplashCheckScreen
 import com.trader.core.domain.model.Employee
 import com.trader.core.domain.model.EmployeeRole
 import com.trader.core.domain.model.Session
@@ -74,5 +76,23 @@ class AccountScreensTest : ScreenTest() {
         picture("sessions")
         ui.onNode(hasText("إنهاء الجلسة") or hasContentDescription("إنهاء الجلسة")).performClick()
         coVerify(exactly = 1, timeout = 5_000) { sessions.revoke("M-1", "s-1") }
+    }
+}
+
+class StartScreensTest : ScreenTest() {
+    @Test fun aBlockedStoreCanTryAgain() {
+        var retries = 0
+        open { BlockedScreen("السبب\nالتفاصيل", canRetry = true, onRetry = { retries++ }) }
+        picture("blocked")
+        ui.onNodeWithText("الوصول محظور").assertExists()
+        ui.onNodeWithText("إعادة المحاولة").performClick()
+        kotlin.test.assertEquals(1, retries)
+    }
+
+    @Test fun theSplashShowsTheAccountCheck() {
+        ui.mainClock.autoAdvance = false // its pulse never ends
+        ui.setContent { SplashCheckScreen() }
+        ui.mainClock.advanceTimeBy(500)
+        ui.onNodeWithText("جاري التحقق من الحساب...").assertExists()
     }
 }

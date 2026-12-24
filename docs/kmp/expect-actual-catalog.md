@@ -9,5 +9,8 @@ Every platform abstraction: declaration, implementations and tests (master promp
 | `currentTimeMillis()` | `:shared:core-model` | `jvmSharedMain`: `System.currentTimeMillis()` | default timestamps of models; `java.*` is not allowed in `commonMain` | used by every model constructed in tests |
 | `PdfPageSink`, `PdfCanvas`, `PdfTextMeasurer` | `:shared:core-pdf` | interfaces. `androidMain`: `AndroidPdfPageSink`, `AndroidPdfCanvas`, `AndroidPdfTextMeasurer` (`PdfDocument`, `StaticLayout`). `desktopMain`: `DesktopPdfPageSink`, `DesktopPdfCanvas`, `DesktopPdfTextMeasurer` (PDFBox, Java2D shaping) | drawing, text measurement and the file format are platform APIs | `SharedPdfDocumentsTest` (both targets); `AndroidLineRulesTest`, `DesktopPdfPageSinkTest` (desktop); `PdfLayoutRenderTest`, device PDF fixtures and `qa/pdf-verifier` (Android) |
 | `randomUuidString()` | `:shared:core-model` | `jvmSharedMain`: `UUID.randomUUID().toString()` | default ids of `Employee`, `ReturnInvoice`, `ReturnItem` | used when those models are constructed in tests |
+| `plainTextClipEntry` | `:shared:seller-ui` | `androidMain`: `ClipData`; `desktopMain`: AWT `StringSelection` | a clipboard entry has no common constructor | `HomeAndChatScreensTest` (desktop), chat UI tests (Android) |
+| `StoreSettings` | `:shared:core-domain` | interface; `StoreSettingsImpl` in `:shared:core-data` | seller-ui must not see DataStore | `SettingsScreenTest`, settings UI tests |
+| `BarcodeScanner` | `:shared:seller-ui` | optional composable slot; Android passes the camera scanner, the desktop none | there is no camera scanner on the desktop | `ProductScreensTest`, `InvoiceItemsScreenTest` |
 
 Both actuals are shared by Android and desktop, so behaviour is the same call as before the move.
