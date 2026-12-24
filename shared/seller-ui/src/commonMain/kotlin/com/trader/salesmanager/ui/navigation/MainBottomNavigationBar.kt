@@ -8,7 +8,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -22,9 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
-import com.trader.salesmanager.ui.theme.Emerald100
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.Emerald700
 import com.trader.salesmanager.ui.theme.appColors
 
 internal data class BottomNavItem(
@@ -37,7 +34,7 @@ internal val mainBottomNavItems = listOf(
     BottomNavItem(Screen.Home.route, "الرئيسية", Icons.Rounded.Home),
     BottomNavItem(Screen.CustomersList.route, "الزبائن", Icons.Rounded.People),
     BottomNavItem(Screen.Inventory.route, "المخزن", Icons.Rounded.Inventory2),
-    BottomNavItem(Screen.Debts.route, "الديون", Icons.Rounded.Warning),
+    BottomNavItem(Screen.Debts.route, "الديون", Icons.AutoMirrored.Rounded.ReceiptLong),
     BottomNavItem(Screen.Reports.route, "التقارير", Icons.Rounded.BarChart)
 )
 
@@ -62,18 +59,17 @@ fun MainBottomNavigationBar(
     onTabSelected: (String) -> Unit
 ) {
     val colors = appColors
-    val indicatorColor = if (colors.isDark) Emerald700 else Emerald100
 
     Column {
         HorizontalDivider(color = colors.divider)
         NavigationBar(
             containerColor = colors.cardBackground,
-            tonalElevation = 2.dp
+            tonalElevation = 0.dp
         ) {
             mainBottomNavItems.forEach { item ->
                 val selected = currentRoute == item.route
                 val contentColor by animateColorAsState(
-                    targetValue = if (selected) Emerald500 else colors.textSubtle,
+                    targetValue = if (selected) appColors.brand else colors.textSecondary,
                     animationSpec = tween(240),
                     label = "bottom_navigation_color"
                 )
@@ -99,11 +95,11 @@ fun MainBottomNavigationBar(
                     },
                     alwaysShowLabel = true,
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Emerald500,
-                        selectedTextColor = Emerald500,
-                        unselectedIconColor = colors.textSubtle,
-                        unselectedTextColor = colors.textSubtle,
-                        indicatorColor = indicatorColor
+                        selectedIconColor = appColors.brand,
+                        selectedTextColor = appColors.brand,
+                        unselectedIconColor = colors.textSecondary,
+                        unselectedTextColor = colors.textSecondary,
+                        indicatorColor = colors.brandSoft
                     )
                 )
             }

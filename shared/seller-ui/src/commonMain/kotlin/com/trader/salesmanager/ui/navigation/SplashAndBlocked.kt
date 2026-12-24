@@ -1,7 +1,8 @@
 package com.trader.salesmanager.ui.navigation
 
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.RepeatMode
+import com.trader.salesmanager.ui.start.DarkTop
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -18,154 +19,101 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SupportAgent
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald700
+import com.trader.salesmanager.ui.start.ColumnsMark
+import com.trader.salesmanager.ui.start.StartFrame
+import com.trader.salesmanager.ui.start.StartGreen
+import com.trader.salesmanager.ui.start.part
 import com.trader.salesmanager.ui.theme.appColors
 
-// ── Splash / Checking Screen ──────────────────────────────────────────
+private const val INTRO_MS = 1000
+
+/**
+ * Shown while the account is checked. The mark draws itself once, hatched, and then fills; [onIntroEnd] tells that it is
+ * complete. If the check takes longer, a light runs along the line below. Everything moves in the draw phase only.
+ */
 @Composable
-fun SplashCheckScreen() {
-    val infiniteTransition = rememberInfiniteTransition(label = "splash")
-    val pulse by infiniteTransition.animateFloat(
-        0.9f, 1.1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse"
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Emerald700, Cyan500))),
-        contentAlignment = Alignment.Center
-    ) {
+fun SplashCheckScreen(onIntroEnd: () -> Unit = {}) {
+    DarkTop()
+    val intro = remember { Animatable(0f) }
+    val ended by rememberUpdatedState(onIntroEnd)
+    LaunchedEffect(intro) {
+        intro.animateTo(1f, tween(INTRO_MS, easing = LinearEasing)) // finishes at once when the system has animations off
+        ended()
+    }
+    val run by rememberInfiniteTransition(label = "waiting")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "run")
+
+    Box(Modifier.fillMaxSize().background(StartGreen), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(90.dp)
-                    // Read in the draw layer: the pulse never recomposes the screen.
-                    .graphicsLayer { scaleX = pulse; scaleY = pulse }
-                    .clip(CircleShape)
-                    .background(Color.White.copy(0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.TrendingUp, null,
-                    tint = Color.White, modifier = Modifier.size(48.dp))
-            }
+            ColumnsMark({ part(intro.value, 0f, 1.6f) }, { ((intro.value - .5f) / .5f).coerceIn(0f, 1f) }, Modifier.size(112.dp))
             Spacer(Modifier.height(24.dp))
-            Text("مدير المبيعات",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(Modifier.height(16.dp))
-            CircularProgressIndicator(
-                color = Color.White.copy(0.8f),
-                modifier = Modifier.size(28.dp),
-                strokeWidth = 2.5.dp
-            )
-            Spacer(Modifier.height(8.dp))
-            Text("جاري التحقق من الحساب...",
-                color = Color.White.copy(0.7f),
-                style = MaterialTheme.typography.bodySmall)
+            Column(
+                Modifier.graphicsLayer { alpha = part(intro.value, .35f, .8f) },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("مدير المبيعات", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                Spacer(Modifier.height(28.dp))
+                Box(Modifier.width(120.dp).height(3.dp).drawBehind {
+                    val radius = CornerRadius(size.height / 2)
+                    drawRoundRect(Color.White.copy(alpha = .18f), cornerRadius = radius)
+                    val length = size.width * .35f
+                    val x = (size.width + length) * run - length
+                    val from = x.coerceAtLeast(0f)
+                    val to = (x + length).coerceAtMost(size.width)
+                    if (to > from) drawRoundRect(Color.White, Offset(from, 0f), Size(to - from, size.height), radius)
+                })
+                Spacer(Modifier.height(12.dp))
+                Text("جاري التحقق من الحساب...", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.75f))
+            }
         }
     }
 }
 
-// ── Blocked Screen ────────────────────────────────────────────────────
 @Composable
 fun BlockedScreen(message: String, canRetry: Boolean, onRetry: () -> Unit) {
-    val lines = message.split("\n")
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF1A2C5B), Color(0xFF0F172A)))),
-        contentAlignment = Alignment.Center
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = appColors.textPrimary),
-            elevation = CardDefaults.cardElevation(0.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Icon
-                Box(
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape)
-                        .background(DebtRed.copy(0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Lock, null,
-                        tint = DebtRed, modifier = Modifier.size(40.dp))
-                }
-                Spacer(Modifier.height(20.dp))
-                Text("الوصول محظور",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold, color = Color.White)
-                Spacer(Modifier.height(12.dp))
-                lines.forEach { line ->
-                    Text(line,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.textSubtle,
-                        textAlign = TextAlign.Center)
-                }
-                Spacer(Modifier.height(28.dp))
-                // Contact admin hint
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF0F172A)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.SupportAgent, null,
-                            tint = Cyan500, modifier = Modifier.size(20.dp))
-                        Text("تواصل مع الإدارة عبر تطبيق الدعم",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textSubtle)
-                    }
-                }
-                if (canRetry) {
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedButton(
-                        onClick = onRetry,
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Rounded.Refresh, null,
-                            modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("إعادة المحاولة")
-                    }
-                }
+    StartFrame(picture = {
+        // The columns stay hatched: nothing comes in while the account is closed.
+        ColumnsMark({ 1f }, { 0f }, Modifier.size(112.dp))
+    }) {
+        Icon(Icons.Rounded.Lock, null, Modifier.size(32.dp), tint = appColors.owed)
+        Spacer(Modifier.height(12.dp))
+        Text("الوصول محظور", style = MaterialTheme.typography.headlineLarge)
+        Spacer(Modifier.height(8.dp))
+        message.split("\n").forEach { line ->
+            Text(line, style = MaterialTheme.typography.bodyLarge, color = appColors.textSecondary)
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.SupportAgent, null, Modifier.size(20.dp), tint = appColors.brand)
+            Text("تواصل مع الإدارة عبر تطبيق الدعم", style = MaterialTheme.typography.bodyMedium)
+        }
+        if (canRetry) {
+            Spacer(Modifier.height(20.dp))
+            OutlinedButton(onRetry, Modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.small) {
+                Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                Text("إعادة المحاولة", Modifier.padding(start = 8.dp))
             }
         }
     }

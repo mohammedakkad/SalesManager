@@ -191,6 +191,26 @@ builds the repositories, sale commands and synchronization for both applications
 - [x] K9.4 Desktop update check: compare the latest GitHub Release, notify, and open the download page.  
   - commit: `31d332e` · evidence: `DesktopUpdates`, ADR-0005, `DesktopUpdatesTest`, `SellerAppTest`. **Not verified:** against a real `desktop-v*` release
 
+### Seller redesign (owner request, 24 December 2026)
+The master prompt lists "redesigning the UI" as out of scope. The owner asked for it, saw a mock-up and approved it, so this
+part of the prompt is overridden for the seller application. Business rules, calculations, stored data and features are unchanged,
+and K10.1 waits until this is done.
+
+Rules of the design, written once in `ui/theme` and `ui/components/Ledger.kt`:
+- One green for money received and for the main action; red only for debts and deleting; amber only for warnings and low stock.
+- Money that is not paid yet is hatched, everywhere: the split bar, the debt panels, the mark on the splash screen.
+- Lists are rows inside one panel, with thin lines between them. No gradients, no shadows, no tinted card per value.
+- One main action per page, docked at the bottom, instead of floating buttons. Everything that is touched is at least 48 dp high.
+- In a wide window: navigation at the side, and two columns where a page has two parts (sale form, reports).
+- Movement only where it says something. The splash mark is drawn hatched and then fills; each welcome page has one short scene;
+  the split bar moves to its new share. The entrance animation of every row and the growing charts were removed.
+  With animations switched off in the system, everything stands in its final state at once.
+
+New: a three-page welcome shown once per installation (`WelcomeSettings`, a DataStore flag, no schema change), and `LocalDarkTop`,
+by which a page asks the Android host for light status bar icons.
+
+Limits: on an Android tablet the page is still the centred column of 840 dp. The launcher icon was not changed.
+
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  
   - commit: _pending_ · evidence: _pending_

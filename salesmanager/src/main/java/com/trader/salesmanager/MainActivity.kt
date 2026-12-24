@@ -1,5 +1,12 @@
 package com.trader.salesmanager
 
+import com.trader.salesmanager.ui.theme.LocalDarkTheme
+import com.trader.salesmanager.ui.start.LocalDarkTop
+import androidx.core.view.WindowCompat
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -55,15 +62,26 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             SalesManagerTheme(context = this@MainActivity) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    WideScreenContainer {
-                        AppNavigation(
-                            pendingNavigation = pendingNavigation,
-                            onNavigationHandled = { pendingNavigation = null }
-                        )
+                val darkTop = remember { mutableIntStateOf(0) }
+                val dark = LocalDarkTheme.current
+                // The appearance is chosen in the application, so the system cannot know what lies under its icons.
+                LaunchedEffect(dark, darkTop.intValue > 0) {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !dark && darkTop.intValue == 0
+                        isAppearanceLightNavigationBars = !dark
+                    }
+                }
+                CompositionLocalProvider(LocalDarkTop provides darkTop) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        WideScreenContainer {
+                            AppNavigation(
+                                pendingNavigation = pendingNavigation,
+                                onNavigationHandled = { pendingNavigation = null }
+                            )
+                        }
                     }
                 }
             }

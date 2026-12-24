@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -22,7 +21,7 @@ import com.trader.core.sync.GlobalSyncState
 import com.trader.core.sync.UnsyncedItem
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.components.ModernSearchBar
-import com.trader.salesmanager.ui.components.StatCard
+import com.trader.salesmanager.ui.components.MoneySplitBar
 import com.trader.salesmanager.ui.components.StatusChip
 import com.trader.salesmanager.ui.home.DashboardUiState
 import com.trader.salesmanager.ui.home.HomeScreen
@@ -130,7 +129,7 @@ class UiInventoryScreenshotTest : AppThemeUiFixture() {
         Surface(color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ModernSearchBar(query = "", onQueryChange = {}, placeholder = "بحث بالاسم أو رقم الهاتف...")
-                StatCard(label = "مبيعات اليوم", value = 1250.5, icon = Icons.Rounded.Payments, color = MaterialTheme.colorScheme.primary)
+                MoneySplitBar(paid = 900.0, unpaid = 350.5)
                 StatusChip(isPaid = true); StatusChip(isPaid = false)
                 EmptyState(icon = Icons.Rounded.Inventory2, title = "لا توجد منتجات", subtitle = "أضف أول منتج للبدء")
             }

@@ -40,8 +40,7 @@ class CustomerJourneysUiTest:OfflineSellerUiTest() {
         val vm=owned(AddEditCustomerViewModel(repo));var backs=0
         show { AddEditCustomerScreen(null,{backs++},vm) }
         ui.onNodeWithText("اسم الزبون *").performTextInput("زبون زائر")
-        ui.onNode(hasScrollAction()).performScrollToNode(hasText("إضافة الزبون"))
-        ui.onNodeWithText("إضافة الزبون").assertIsNotEnabled()
+        ui.onNodeWithText("إضافة الزبون").assertIsDisplayed().assertIsNotEnabled()
         ui.onNodeWithText("اسم الزبون *").performTextReplacement("  سامر  ")
         ui.onNodeWithText("إضافة الزبون").performClick()
         ui.waitUntil(3000) { backs==1 }
@@ -53,8 +52,7 @@ class CustomerJourneysUiTest:OfflineSellerUiTest() {
         show { AddEditCustomerScreen(8,{},vm) }
         verify { vm.loadCustomer(8) }
         ui.onNodeWithText("0501234567").assertExists()
-        ui.onNode(hasScrollAction()).performScrollToNode(hasText("حفظ التعديلات"))
-        ui.onNodeWithText("حفظ التعديلات").performClick();verify { vm.save() }
+        ui.onNodeWithText("حفظ التعديلات").assertIsDisplayed().performClick();verify { vm.save() }
     }
     @Test fun debtsNavigateToCorrectCustomerRatherThanDisplayedRank() {
         val vm=mockk<DebtsViewModel>(relaxed=true)

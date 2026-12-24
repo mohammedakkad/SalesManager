@@ -162,7 +162,7 @@ class NavigationBusinessRoutesUiTest:OfflineNavigationFixture() {
         ui.onNodeWithText("مدير المبيعات").assertExists();assertEquals(listOf(42L),transactionRequests)
     }
     @Test fun addingAProductWithoutScanningDoesNotInventAnInitialBarcode(){
-        start();tab("المخزن");ui.onNodeWithContentDescription("إضافة صنف").performClick()
+        start();tab("المخزن");ui.onNodeWithText("إضافة صنف").performClick()
         ui.onNode(hasSetTextAction() and hasText("اسم الصنف *")).assertExists()
         verify(exactly=0){productEditor.initWithBarcode(any())};verify(exactly=0){productEditor.loadProduct(any())}
     }

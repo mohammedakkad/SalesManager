@@ -55,7 +55,7 @@ class ThemedInventoryRefreshUiTest:AppThemeUiFixture() {
     @Test fun finishingStateBlocksTheExistingConfirmationUntilTheCommandCanBeSubmitted(){
         showApp{InventorySessionScreen({},vm)}
         ui.onNodeWithText("إنهاء الجرد وتطبيق التعديلات").performClick();dark(true)
-        ui.onNodeWithText("⚠️ الأصناف غير المعدودة لن يتم تعديل كمياتها.").assertExists()
+        ui.onNodeWithText("الأصناف غير المعدودة لن يتم تعديل كمياتها.").assertExists()
         ui.runOnIdle{state.value=state.value.copy(isFinishing=true)}
         ui.onNodeWithText("إنهاء الجرد وتطبيق التعديلات").assertIsNotEnabled()
         ui.onNode(hasClickAction() and hasAnyAncestor(isDialog()) and isEnabled()).assertExists()

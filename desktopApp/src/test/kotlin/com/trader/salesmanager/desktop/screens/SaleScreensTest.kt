@@ -1,15 +1,13 @@
 package com.trader.salesmanager.desktop.screens
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.SavedStateHandle
 import com.trader.core.domain.model.InvoiceItem
@@ -81,9 +79,9 @@ class SaleScreensTest : ScreenTest() {
             account, actions, SavedStateHandle())
         var left = 0
         open { AddEditTransactionContent(null, null, { left++ }, { _, _ -> }, viewModel, payments) }
-        ui.onNode(hasSetTextAction() and hasText("المبلغ الإجمالي ₪ *")).performScrollTo().performTextInput("25.5")
+        ui.onNode(hasSetTextAction() and hasText("المبلغ الإجمالي ₪ *")).assertIsDisplayed().performTextInput("25.5")
         picture("sale-add")
-        ui.onNodeWithText("حفظ العملية").performScrollTo().performClick()
+        ui.onNodeWithText("حفظ العملية").assertIsDisplayed().performClick()
         ui.waitUntil(5_000) { left == 1 }
         coVerify(exactly = 1) { actions.create(any(), "M-1", match { it.amount == 25.5 }, emptyList()) }
     }
@@ -98,7 +96,7 @@ class SaleScreensTest : ScreenTest() {
         }
         assertRightOf(ui.onNodeWithContentDescription("رجوع"), ui.onNodeWithContentDescription("تعديل العملية"))
         picture("sale-details")
-        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("طباعة"))
+        ui.onNodeWithText("طباعة").assertIsDisplayed()
         ui.onNodeWithText("مشاركة PDF").performClick()
         ui.onNodeWithText("طباعة").performClick()
         ui.onNodeWithText("مشاركة نصية سريعة").performClick()
@@ -111,7 +109,7 @@ class SaleScreensTest : ScreenTest() {
             TransactionDetailsContent(41, {}, {}, {}, viewModel, isExporting = true, exportAction = null,
                 onExportPdf = { _, _ -> }, onShareText = {})
         }
-        ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("طباعة"))
+        ui.onNodeWithText("طباعة").assertIsDisplayed()
         ui.onNode(hasText("طباعة")).assertIsNotEnabled()
         ui.onNode(hasText("مشاركة PDF")).assertIsNotEnabled()
     }

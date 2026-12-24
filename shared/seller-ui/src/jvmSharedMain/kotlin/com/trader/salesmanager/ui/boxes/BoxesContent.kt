@@ -1,19 +1,18 @@
 package com.trader.salesmanager.ui.boxes
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import com.trader.salesmanager.ui.components.ScreenHeader
+import com.trader.salesmanager.ui.components.Panel
+import com.trader.salesmanager.ui.components.RowDivider
+import com.trader.salesmanager.ui.components.BigAmount
+import androidx.compose.material3.TextButton
 import com.trader.salesmanager.sharedui.resources.*
 import com.trader.core.util.format.AppNumberFormat
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,17 +21,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Edit
@@ -47,11 +42,8 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,16 +60,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.trader.salesmanager.ui.input.LocalComputerInput
 import com.trader.salesmanager.ui.input.submitOnEnter
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,18 +76,8 @@ import com.trader.core.domain.model.CashBoxMovementType
 import com.trader.core.domain.model.PaymentType
 import com.trader.salesmanager.ui.components.AnimatedCounter
 import com.trader.salesmanager.ui.components.EmptyState
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.Emerald700
-import com.trader.salesmanager.ui.theme.InfoBlue
-import com.trader.salesmanager.ui.theme.PaidGreen
-import com.trader.salesmanager.ui.theme.UnpaidAmber
-import com.trader.salesmanager.ui.theme.Violet500
 import java.util.Date
-
-private val HEADER_CONTENT_HEIGHT = 140.dp
-private val OVERLAP = 40.dp
+import com.trader.salesmanager.ui.theme.appColors
 
 /** The balance of every payment method, with its movements. [onError] tells the user why a change failed. */
 @Composable
@@ -109,7 +87,6 @@ fun BoxesContent(
     onError: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val scrollState = rememberScrollState()
 
     val errorText = when (val error = uiState.error) {
         null -> null
@@ -148,403 +125,139 @@ fun BoxesContent(
         )
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    Scaffold(
+        containerColor = appColors.screenBackground,
+        topBar = {
+            ScreenHeader(stringResource(Res.string.boxes_title), subtitle = stringResource(Res.string.boxes_subtitle), onNavigateUp = onNavigateUp)
+        }
+    ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = padding.calculateBottomPadding())
-                .verticalScroll(scrollState)
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(HEADER_CONTENT_HEIGHT + OVERLAP)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Emerald700, Cyan500),
-                                start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                                end = androidx.compose.ui.geometry.Offset(
-                                    Float.POSITIVE_INFINITY,
-                                    Float.POSITIVE_INFINITY
-                                )
-                            )
-                        )
+            Column {
+                Text(stringResource(Res.string.boxes_total_balance), style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
+                BigAmount(uiState.totalBalance)
+                Text(
+                    stringResource(
+                        Res.string.boxes_initialized_count, AppNumberFormat.number(uiState.initializedCount, "%d"),
+                        AppNumberFormat.number(uiState.boxes.size, "%d")
+                    ),
+                    style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary
                 )
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 48.dp, start = 20.dp, end = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onNavigateUp,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color.White.copy(0.2f))
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "رجوع", tint = Color.White)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                stringResource(Res.string.boxes_title),
-                                color = Color.White,
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                stringResource(Res.string.boxes_subtitle),
-                                color = Color.White.copy(0.8f),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .offset(y = OVERLAP / 2)
-                            .shadow(12.dp, RoundedCornerShape(24.dp)),
-                        shape = RoundedCornerShape(24.dp),
-                        elevation = CardDefaults.cardElevation(0.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Text(
-                                stringResource(Res.string.boxes_total_balance),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            AnimatedCounter(
-                                value = uiState.totalBalance,
-                                style = MaterialTheme.typography.displayMedium,
-                                color = Emerald500
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(0.4f))
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                stringResource(
-                                    Res.string.boxes_initialized_count,
-                                    AppNumberFormat.number(uiState.initializedCount, "%d"),
-                                    AppNumberFormat.number(uiState.boxes.size, "%d")
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
             }
-
-            Spacer(Modifier.height(OVERLAP / 2 + 24.dp))
-
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                if (!uiState.isLoading && uiState.boxes.isEmpty()) {
-                    EmptyState(
-                        icon = Icons.Rounded.Inbox,
-                        title = stringResource(Res.string.boxes_empty_title),
-                        subtitle = stringResource(Res.string.boxes_empty_subtitle)
-                    )
-                } else {
-                    Text(
-                        stringResource(Res.string.boxes_section_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        uiState.boxes.forEachIndexed { index, box ->
-                            BoxCard(
-                                box = box,
-                                type = uiState.paymentTypes[box.paymentMethodId] ?: PaymentType.OTHER,
-                                index = index,
-                                isExpanded = uiState.expandedBoxId == box.id,
-                                boxMovements = uiState.movementsForBox(box.id),
-                                onToggleExpand = { viewModel.toggleBoxExpanded(box.id) },
-                                onSetInitialBalance = { initDialogBox = box },
-                                onAdjustBalance = { adjustDialogBox = box }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(28.dp))
-
-                    Text(
-                        stringResource(Res.string.boxes_movements_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-
-                    if (uiState.movements.isEmpty()) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            elevation = CardDefaults.cardElevation(1.dp)
-                        ) {
-                            EmptyState(
-                                icon = Icons.Rounded.Receipt,
-                                title = stringResource(Res.string.boxes_movements_empty_title),
-                                subtitle = stringResource(Res.string.boxes_movements_empty_subtitle)
-                            )
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            uiState.movements.forEachIndexed { index, movement ->
-                                MovementRow(movement = movement, index = index)
-                            }
-                        }
+            if (!uiState.isLoading && uiState.boxes.isEmpty()) {
+                EmptyState(Icons.Rounded.Inbox, stringResource(Res.string.boxes_empty_title), stringResource(Res.string.boxes_empty_subtitle))
+            } else {
+                Panel(title = stringResource(Res.string.boxes_section_title)) {
+                    uiState.boxes.forEachIndexed { index, box ->
+                        if (index > 0) RowDivider()
+                        BoxRow(
+                            box = box, type = uiState.paymentTypes[box.paymentMethodId] ?: PaymentType.OTHER,
+                            isExpanded = uiState.expandedBoxId == box.id, boxMovements = uiState.movementsForBox(box.id),
+                            onToggleExpand = { viewModel.toggleBoxExpanded(box.id) },
+                            onSetInitialBalance = { initDialogBox = box }, onAdjustBalance = { adjustDialogBox = box }
+                        )
                     }
                 }
-                Spacer(Modifier.height(32.dp))
+                Panel(title = stringResource(Res.string.boxes_movements_title)) {
+                    if (uiState.movements.isEmpty()) {
+                        EmptyState(
+                            Icons.Rounded.Receipt, stringResource(Res.string.boxes_movements_empty_title),
+                            stringResource(Res.string.boxes_movements_empty_subtitle)
+                        )
+                    }
+                    uiState.movements.forEachIndexed { index, movement ->
+                        if (index > 0) RowDivider()
+                        MovementRow(movement, showBox = true)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BoxCard(
+private fun BoxRow(
     box: CashBox,
     type: PaymentType,
-    index: Int,
     isExpanded: Boolean,
     boxMovements: List<CashBoxMovement>,
     onToggleExpand: () -> Unit,
     onSetInitialBalance: () -> Unit,
     onAdjustBalance: () -> Unit
 ) {
-    val visible = remember {
-        MutableTransitionState(false).apply { targetState = true }
-    }
-    val (icon, color) = boxVisual(box.paymentMethodName, type)
-
-    AnimatedVisibility(
-        visible,
-        enter = slideInVertically(tween(300, index * 60)) { it / 2 } + fadeIn(tween(300, index * 60))
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onToggleExpand).heightIn(min = 64.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(1.dp)
+        Icon(boxIcon(box.paymentMethodName, type), null, Modifier.size(22.dp), tint = appColors.textSecondary)
+        Column(Modifier.weight(1f)) {
+            Text(box.paymentMethodName.ifEmpty { "—" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (box.isInitialized) stringResource(Res.string.boxes_last_update, formatRelativeTime(box.updatedAt))
+                else stringResource(Res.string.boxes_awaiting_initial),
+                style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary
+            )
+        }
+        if (box.isInitialized) {
+            AnimatedCounter(
+                box.currentBalance, style = MaterialTheme.typography.titleLarge,
+                color = if (box.currentBalance < 0) appColors.owed else appColors.textPrimary
+            )
+            IconButton(onClick = onAdjustBalance) {
+                Icon(Icons.Rounded.Tune, stringResource(Res.string.boxes_adjust_balance), tint = appColors.brand)
+            }
+            Icon(if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = appColors.textSubtle)
+        } else {
+            TextButton(onClick = onSetInitialBalance) { Text(stringResource(Res.string.boxes_set_initial)) }
+        }
+    }
+    AnimatedVisibility(isExpanded && box.isInitialized) {
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(MaterialTheme.shapes.small).background(appColors.surfaceVariant)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onToggleExpand)
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(color.copy(0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            box.paymentMethodName.ifEmpty { "—" },
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            if (box.isInitialized) {
-                                stringResource(
-                                    Res.string.boxes_last_update,
-                                    formatRelativeTime(box.updatedAt)
-                                )
-                            } else {
-                                stringResource(Res.string.boxes_awaiting_initial)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (box.isInitialized) {
-                        AnimatedCounter(
-                            value = box.currentBalance,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = color
-                        )
-                        IconButton(onClick = onAdjustBalance) {
-                            Icon(
-                                Icons.Rounded.Tune,
-                                contentDescription = stringResource(Res.string.boxes_adjust_balance),
-                                tint = color
-                            )
-                        }
-                        Icon(
-                            if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Button(
-                            onClick = onSetInitialBalance,
-                            colors = ButtonDefaults.buttonColors(containerColor = color),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                stringResource(Res.string.boxes_set_initial),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = isExpanded && box.isInitialized,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                    ) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(0.3f))
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            stringResource(Res.string.boxes_box_movements_title),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        if (boxMovements.isEmpty()) {
-                            Text(
-                                stringResource(Res.string.boxes_movements_empty_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                boxMovements.forEachIndexed { mIndex, movement ->
-                                    MovementRow(movement = movement, index = mIndex, compact = true)
-                                }
-                            }
-                        }
-                    }
-                }
+            Text(stringResource(Res.string.boxes_box_movements_title), style = MaterialTheme.typography.labelLarge, color = appColors.textSecondary)
+            if (boxMovements.isEmpty()) {
+                Text(
+                    stringResource(Res.string.boxes_movements_empty_subtitle), Modifier.padding(vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary
+                )
+            }
+            boxMovements.forEachIndexed { index, movement ->
+                if (index > 0) RowDivider()
+                MovementRow(movement, showBox = false)
             }
         }
     }
 }
 
 @Composable
-private fun MovementRow(
-    movement: CashBoxMovement,
-    index: Int,
-    compact: Boolean = false
-) {
-    val visible = remember {
-        MutableTransitionState(false).apply { targetState = true }
-    }
-    val deltaColor = if (movement.amountDelta >= 0) PaidGreen else DebtRed
-    val (typeIcon, typeColor) = movementVisual(movement)
-    val signedAmount = formatSignedAmount(movement.amountDelta)
-
-    AnimatedVisibility(
-        visible,
-        enter = slideInVertically(tween(280, index * 50)) { it / 3 } + fadeIn(tween(280, index * 50))
+private fun MovementRow(movement: CashBoxMovement, showBox: Boolean) {
+    val kind = movementTypeLabel(movement.type)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(if (compact) 12.dp else 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = if (compact) {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(0.35f)
-                } else {
-                    MaterialTheme.colorScheme.surface
-                }
-            ),
-            elevation = CardDefaults.cardElevation(if (compact) 0.dp else 1.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(if (compact) 10.dp else 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(if (compact) 36.dp else 40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(typeColor.copy(0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        typeIcon,
-                        contentDescription = null,
-                        tint = typeColor,
-                        modifier = Modifier.size(if (compact) 18.dp else 20.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        movement.paymentMethodName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        movementTypeLabel(movement.type),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (movement.note.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            movement.note,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        signedAmount,
-                        style = if (compact) {
-                            MaterialTheme.typography.titleSmall
-                        } else {
-                            MaterialTheme.typography.titleMedium
-                        },
-                        fontWeight = FontWeight.Bold,
-                        color = deltaColor
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        formatRelativeTime(movement.createdAt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End
-                    )
-                }
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (showBox) movement.paymentMethodName else kind, style = MaterialTheme.typography.titleSmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            if (showBox) Text(kind, style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
+            if (movement.note.isNotBlank()) {
+                Text(
+                    movement.note, style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
             }
         }
+        Text(formatRelativeTime(movement.createdAt), style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
+        Text(
+            formatSignedAmount(movement.amountDelta), Modifier.widthIn(min = 80.dp), style = MaterialTheme.typography.titleMedium,
+            color = if (movement.amountDelta >= 0) appColors.brand else appColors.owed
+        )
     }
 }
 
@@ -563,7 +276,7 @@ private fun AdjustBalanceDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        icon = { Icon(Icons.Rounded.Edit, null, tint = Cyan500) },
+        icon = { Icon(Icons.Rounded.Edit, null, tint = appColors.brand) },
         title = { Text(stringResource(Res.string.boxes_adjust_dialog_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -608,8 +321,8 @@ private fun AdjustBalanceDialog(
                             onClick = { selectedReason = reason },
                             label = { Text(stringResource(reason.label)) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Cyan500.copy(0.15f),
-                                selectedLabelColor = Cyan500
+                                selectedContainerColor = appColors.brand.copy(0.15f),
+                                selectedLabelColor = appColors.brand
                             )
                         )
                     }
@@ -626,7 +339,7 @@ private fun AdjustBalanceDialog(
                     )
                 },
                 enabled = !isSaving && amountInput.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Cyan500)
+                colors = ButtonDefaults.buttonColors(containerColor = appColors.brandFill)
             ) { Text(stringResource(Res.string.boxes_save)) }
         },
         dismissButton = {
@@ -634,7 +347,7 @@ private fun AdjustBalanceDialog(
                 Text(stringResource(Res.string.boxes_cancel))
             }
         },
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(12.dp)
     )
 }
 
@@ -648,7 +361,7 @@ private fun InitialBalanceDialog(
     var input by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        icon = { Icon(Icons.Rounded.Savings, null, tint = Emerald500) },
+        icon = { Icon(Icons.Rounded.Savings, null, tint = appColors.brand) },
         title = { Text(stringResource(Res.string.boxes_initial_dialog_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -675,7 +388,7 @@ private fun InitialBalanceDialog(
             Button(
                 onClick = { onConfirm(input.trim()) },
                 enabled = !isSaving && input.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Emerald500)
+                colors = ButtonDefaults.buttonColors(containerColor = appColors.brandFill)
             ) { Text(stringResource(Res.string.boxes_save)) }
         },
         dismissButton = {
@@ -683,7 +396,7 @@ private fun InitialBalanceDialog(
                 Text(stringResource(Res.string.boxes_cancel))
             }
         },
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(12.dp)
     )
 }
 
@@ -694,7 +407,7 @@ private fun movementTypeLabel(type: CashBoxMovementType): String = when (type) {
     CashBoxMovementType.MANUAL_ADJUSTMENT -> stringResource(Res.string.boxes_movement_adjustment)
 }
 
-private fun boxVisual(name: String, type: PaymentType): Pair<ImageVector, Color> {
+private fun boxIcon(name: String, type: PaymentType): ImageVector {
     val effectiveType = if (type == PaymentType.OTHER) {
         when {
             name.contains("بنك") -> PaymentType.BANK
@@ -705,18 +418,12 @@ private fun boxVisual(name: String, type: PaymentType): Pair<ImageVector, Color>
     } else type
 
     return when (effectiveType) {
-        PaymentType.BANK -> Icons.Rounded.AccountBalance to InfoBlue
-        PaymentType.CASH -> Icons.Rounded.Payments to Emerald500
-        PaymentType.WALLET -> Icons.Rounded.AccountBalanceWallet to Violet500
-        PaymentType.DEBT -> Icons.Rounded.Payment to UnpaidAmber
-        PaymentType.OTHER -> Icons.Rounded.Payment to Cyan500
+        PaymentType.BANK -> Icons.Rounded.AccountBalance
+        PaymentType.CASH -> Icons.Rounded.Payments
+        PaymentType.WALLET -> Icons.Rounded.AccountBalanceWallet
+        PaymentType.DEBT -> Icons.Rounded.Payment
+        PaymentType.OTHER -> Icons.Rounded.Payment
     }
-}
-
-private fun movementVisual(movement: CashBoxMovement): Pair<ImageVector, Color> = when (movement.type) {
-    CashBoxMovementType.INITIAL_BALANCE -> Icons.Rounded.Savings to Emerald500
-    CashBoxMovementType.TRANSACTION_EFFECT -> Icons.Rounded.Receipt to InfoBlue
-    CashBoxMovementType.MANUAL_ADJUSTMENT -> Icons.Rounded.Tune to Violet500
 }
 
 @Composable

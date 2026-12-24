@@ -25,8 +25,7 @@ class DetailUiFlowTest:OfflineSellerUiTest() {
         ui.onAllNodesWithText("عميل الفاتورة",substring=true).onFirst().assertExists()
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("صنف التفاصيل"))
         ui.onNodeWithText("صنف التفاصيل").assertExists()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("مشاركة PDF"))
-        ui.onNodeWithText("مشاركة PDF").assertIsEnabled()
+        ui.onNodeWithText("مشاركة PDF").assertIsDisplayed().assertIsEnabled()
         verify { vm.refreshReturnSummary() }
     }
     @Test fun deletionNavigatesBackOnlyAfterStateConfirmsDeletion() {

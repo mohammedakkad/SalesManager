@@ -25,8 +25,7 @@ class ThemedDraftUiTest:AppThemeUiFixture() {
         ui.onNodeWithText("اسم الزبون *").performTextInput("  زبون المظهر  ")
         dark(true);ui.onNodeWithText("  زبون المظهر  ").assertExists();coVerify(exactly=0){repo.insertCustomer(any())}
         dark(false)
-        ui.onNode(hasScrollAction()).performScrollToNode(hasText("إضافة الزبون"))
-        ui.onNodeWithText("إضافة الزبون").assertIsEnabled().performClick()
+        ui.onNodeWithText("إضافة الزبون").assertIsDisplayed().assertIsEnabled().performClick()
         ui.waitUntil(3000){back==1};coVerify(exactly=1){repo.insertCustomer(match{it.name=="زبون المظهر"})}
     }
     @Test fun productDraftKeepsUnitCostsAndStockWithoutSavingOnThemeChange(){
@@ -37,7 +36,7 @@ class ThemedDraftUiTest:AppThemeUiFixture() {
         ui.runOnIdle{vm.setCategory("غذاء");vm.updateUnitPrice(0,"25.5");vm.updateUnitCostPrice(0,"15.25");vm.updateUnitQty(0,"4.5")}
         dark(true);dark(false)
         coVerify(exactly=0){repo.saveProduct(any(),any(),any())}
-        ui.onNodeWithText("إضافة الصنف").performScrollTo().performClick()
+        ui.onNodeWithText("إضافة الصنف").assertIsDisplayed().performClick()
         coVerify(exactly=1){repo.saveProduct(match{it.name=="قهوة المظهر"},match{it.single().price==25.5&&it.single().costPrice==15.25&&it.single().quantityInStock==4.5},any())}
         ui.waitUntil(3000){back==1}
     }

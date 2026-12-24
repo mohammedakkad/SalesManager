@@ -1,5 +1,6 @@
 package com.trader.salesmanager.desktop
 
+import com.trader.salesmanager.ui.theme.appColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.runtime.Composable
@@ -74,8 +75,6 @@ import com.trader.salesmanager.ui.transactions.details.TransactionDetailsContent
 import com.trader.salesmanager.ui.transactions.details.TransactionDetailsViewModel
 import com.trader.salesmanager.ui.transactions.list.TransactionsScreen
 import com.trader.salesmanager.ui.transactions.list.TransactionsViewModel
-import com.trader.salesmanager.ui.theme.Slate600
-import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.util.invoiceText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -274,7 +273,7 @@ internal class DesktopSellerScreens(private val koin: Koin, private val say: (St
                 release != null -> "يوجد تحديث — الإصدار ${release.version} — اضغط لفتح صفحة التنزيل"
                 else -> "الإصدار ${updates.current} — اضغط للتحقق من التحديثات"
             },
-            color = if (release != null) UnpaidAmber else Slate600,
+            color = if (release != null) appColors.warning else appColors.textSecondary,
             onClick = {
                 if (release != null) actions.open(release.page)
                 else scope.launch {

@@ -1,9 +1,23 @@
 package com.trader.salesmanager.ui.transactions.details
 
+import com.trader.salesmanager.ui.components.BottomActionBar
+import com.trader.salesmanager.ui.components.PrimaryButton
+import com.trader.salesmanager.ui.components.ScreenHeader
+import com.trader.salesmanager.ui.components.Panel
+import com.trader.salesmanager.ui.components.SecondaryButton
+import com.trader.salesmanager.ui.components.FactRow
+import com.trader.salesmanager.ui.components.RowDivider
+import com.trader.salesmanager.ui.components.Tag
+import com.trader.salesmanager.ui.components.hatched
+import com.trader.core.domain.model.PaymentType
+import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_delete_transaction
-import com.trader.salesmanager.sharedui.resources.cd_navigate_back
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,33 +29,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.AssignmentReturn
-import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.CalendarToday
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Payment
-import androidx.compose.material.icons.rounded.PendingActions
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -49,7 +51,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,9 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -75,13 +74,6 @@ import com.trader.core.util.DateUtils.toDateTimeString
 import com.trader.salesmanager.ui.components.StatusChip
 import com.trader.salesmanager.ui.inventory.invoice.formatAmount
 import com.trader.salesmanager.ui.inventory.invoice.formatQty
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.Emerald700
-import com.trader.salesmanager.ui.theme.PaidGreen
-import com.trader.salesmanager.ui.theme.UnpaidAmber
-import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
 
 /** What the PDF of an invoice is made for. */
@@ -130,7 +122,7 @@ fun TransactionDetailsContent(
                 showDeleteDialog = false
             },
             icon = {
-                Icon(Icons.Rounded.DeleteForever, null, tint = DebtRed)
+                Icon(Icons.Rounded.DeleteForever, null, tint = appColors.owed)
             },
             title = {
                 Text("حذف العملية", fontWeight = FontWeight.Bold)
@@ -144,7 +136,7 @@ fun TransactionDetailsContent(
                         showDeleteDialog = false
                         viewModel.delete()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = DebtRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = appColors.owedFill)
                 ) {
                     Text("حذف")
                 }
@@ -156,172 +148,105 @@ fun TransactionDetailsContent(
                     Text("إلغاء")
                 }
             },
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(12.dp)
         )
     }
 
     val t = uiState.transaction
     if (t == null) {
         Box(Modifier.fillMaxSize(), Alignment.Center) {
-            CircularProgressIndicator(color = Emerald500)
+            CircularProgressIndicator(color = appColors.brand)
         }
         return
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(appColors.screenBackground)) {
-
-        // ── Header ────────────────────────────────────────────────
-        item {
-            Box(
-                Modifier.fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        if (t.isPaid) listOf(Emerald700, PaidGreen)
-                        else listOf(Color(0xFFB45309), UnpaidAmber)
+    val hasReturn = t.isFullyReturned || t.isPartiallyReturned
+    Scaffold(
+        containerColor = appColors.screenBackground,
+        topBar = {
+            ScreenHeader("تفاصيل العملية", onNavigateUp = onNavigateUp) {
+                // ✅ دفاعي — يعتمد على hasItems أو وجود أصناف فعلية: قيمة hasItems في DB قد تكون خاطئة
+                if (t.hasItems || uiState.invoiceItems.isNotEmpty()) {
+                    IconButton(onClick = { onNavigateToReturn(transactionId) }) {
+                        Icon(Icons.AutoMirrored.Rounded.AssignmentReturn, "مرتجع", tint = appColors.textSecondary)
+                    }
+                }
+                IconButton(onClick = { onEdit(transactionId) }) { Icon(Icons.Rounded.Edit, "تعديل العملية", tint = appColors.textSecondary) }
+                IconButton(onClick = { showDeleteDialog = true }) {
+                    Icon(Icons.Rounded.Delete, stringResource(Res.string.cd_delete_transaction), tint = appColors.owed)
+                }
+            }
+        },
+        bottomBar = {
+            val ready = !isExporting && uiState.isItemsLoaded
+            BottomActionBar {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton(
+                        "طباعة", Icons.Rounded.Print, { onExportPdf(InvoiceExportAction.PRINT, uiState) }, Modifier.weight(1f), ready,
+                        isExporting && exportAction == InvoiceExportAction.PRINT
                     )
+                    SecondaryButton("مشاركة نصية سريعة", Icons.AutoMirrored.Rounded.Chat, { onShareText(uiState) }, Modifier.weight(1.5f), ready)
+                }
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton(
+                    "مشاركة PDF", { onExportPdf(InvoiceExportAction.SHARE, uiState) }, Modifier.fillMaxWidth(), ready, Icons.Rounded.Share
                 )
-                .padding(top = 48.dp, bottom = 28.dp, start = 20.dp, end = 20.dp)
+            }
+        }
+    ) { padding ->
+    LazyColumn(
+        Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Column(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                    .then(if (t.isPaid) Modifier.background(appColors.cardBackground) else Modifier.hatched()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onNavigateUp) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = Color.White)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        // ✅ Fix 4: دفاعي — يعتمد على hasItems أو وجود أصناف فعلية في الـ state
-                        // يحمي الـ UI في حال كانت قيمة hasItems في DB خاطئة لأي سبب
-                        val hasReturnableItems = t.hasItems || uiState.invoiceItems.isNotEmpty()
-                        if (hasReturnableItems) {
-                            IconButton(
-                                onClick = {
-                                    onNavigateToReturn(transactionId)
-                                },
-                                modifier = Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(0.15f))
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.AssignmentReturn,
-                                    contentDescription = "مرتجع",
-                                    tint = Color.White
-                                )
-                            }
-                        }
-                        IconButton(onClick = {
-                            onEdit(transactionId)
-                        }) {
-                            Icon(Icons.Rounded.Edit, "تعديل العملية", tint = Color.White)
-                        }
-                        IconButton(onClick = {
-                            showDeleteDialog = true
-                        }) {
-                            Icon(Icons.Rounded.Delete, stringResource(Res.string.cd_delete_transaction), tint = Color.White.copy(0.8f))
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Box(
-                            Modifier.size(64.dp).clip(CircleShape)
-                            .background(Color.White.copy(0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                if (t.isPaid) Icons.Rounded.CheckCircle else Icons.Rounded.PendingActions,
-                                null, tint = Color.White, modifier = Modifier.size(32.dp)
-                            )
-                        }
-                        Column {
-                            // ✅ المبلغ الأصلي مشطوب إذا حدث إرجاع
-                            if (t.hasAnyReturn && t.amountChanged) {
-                                Text(
-                                    "₪${t.originalAmount.formatAmount()}",
-                                    color = Color.White.copy(0.5f),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    textDecoration = TextDecoration.LineThrough
-                                )
-                            }
-                            Text(
-                                "₪${t.amount.formatAmount()}",
-                                color = Color.White,
-                                style = MaterialTheme.typography.displaySmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                StatusChip(isPaid = t.isPaid)
-                                // ✅ Badge الإرجاع في الهيدر
-                                if (t.isFullyReturned || t.isPartiallyReturned) {
-                                    val returnColor = if (t.isFullyReturned) DebtRed else UnpaidAmber
-                                    val returnText = if (t.isFullyReturned) "↩ مرتجع كامل"
-                                    else "↩ مرتجع جزئي"
-                                    Surface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = returnColor.copy(0.25f)
-                                    ) {
-                                        Text(
-                                            returnText,
-                                            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                // ✅ المبلغ الأصلي مشطوب إذا حدث إرجاع
+                if (t.hasAnyReturn && t.amountChanged) {
+                    Text(
+                        "₪${t.originalAmount.formatAmount()}", color = appColors.textSubtle,
+                        style = MaterialTheme.typography.titleMedium, textDecoration = TextDecoration.LineThrough
+                    )
+                }
+                Text(
+                    "₪${t.amount.formatAmount()}", color = if (t.isPaid) appColors.textPrimary else appColors.owed,
+                    style = MaterialTheme.typography.displayLarge, maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 44.sp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (t.isPaid) StatusChip(isPaid = true) else Tag("غير مدفوع", Color.White, appColors.owedFill)
+                    if (hasReturn) Tag(if (t.isFullyReturned) "↩ مرتجع كامل" else "↩ مرتجع جزئي", appColors.textSecondary, appColors.surfaceVariant)
                 }
             }
         }
 
-        // ── تفاصيل ────────────────────────────────────────────────
         item {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                DetailRow(Icons.Rounded.Person, "الزبون", t.customerName, Emerald500)
-                DetailRow(Icons.Rounded.CreditCard, "طريقة الدفع", t.paymentMethodName.ifEmpty {
-                    "غير محدد"
-                }, Cyan500)
-                DetailRow(Icons.Rounded.CalendarToday, "التاريخ", t.date.toDateTimeString(), Violet500)
-                val paymentTypeLabel = when (t.paymentType) {
-                    com.trader.core.domain.model.PaymentType.CASH -> "كاش 💵"
-                    com.trader.core.domain.model.PaymentType.DEBT -> "دين 📋"
-                    com.trader.core.domain.model.PaymentType.BANK -> "بنك 🏦"
-                    com.trader.core.domain.model.PaymentType.WALLET -> "محفظة 💳"
-                    com.trader.core.domain.model.PaymentType.OTHER -> "أخرى 💰"
+            Panel {
+                val type = when (t.paymentType) {
+                    PaymentType.CASH -> "كاش"
+                    PaymentType.DEBT -> "دين"
+                    PaymentType.BANK -> "بنك"
+                    PaymentType.WALLET -> "محفظة"
+                    PaymentType.OTHER -> "أخرى"
                 }
-                DetailRow(Icons.Rounded.Payment, "نوع الدفع", paymentTypeLabel, UnpaidAmber)
-                if (t.note.isNotEmpty())
-                    DetailRow(Icons.AutoMirrored.Rounded.Notes, "ملاحظة", t.note, Color(0xFF8B5CF6))
+                val facts = listOf(
+                    "الزبون" to t.customerName.ifBlank { "—" }, "طريقة الدفع" to t.paymentMethodName.ifEmpty { "غير محدد" },
+                    "التاريخ" to t.date.toDateTimeString(), "نوع الدفع" to type
+                ) + if (t.note.isNotEmpty()) listOf("ملاحظة" to t.note) else emptyList()
+                facts.forEachIndexed { index, (label, value) ->
+                    if (index > 0) RowDivider()
+                    FactRow(label, value)
+                }
             }
         }
 
         // ── أصناف الفاتورة ────────────────────────────────────────
         if (uiState.invoiceItems.isNotEmpty()) {
             item {
-                Text(
-                    "أصناف الفاتورة",
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textSecondary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
-            item {
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = appColors.cardBackground),
-                    elevation = CardDefaults.cardElevation(2.dp)
-                ) {
+                Panel(title = "أصناف الفاتورة") {
                     Column(Modifier.fillMaxWidth()) {
                         uiState.invoiceItems.forEachIndexed {
                             index, item ->
@@ -334,7 +259,7 @@ fun TransactionDetailsContent(
                         }
                         HorizontalDivider(color = appColors.border, thickness = 1.dp)
                         Column(
-                            Modifier.fillMaxWidth().padding(14.dp),
+                            Modifier.fillMaxWidth().padding(vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             val itemsTotal = uiState.invoiceItems.sumOf {
@@ -373,16 +298,16 @@ fun TransactionDetailsContent(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(Icons.AutoMirrored.Rounded.Undo, null,
-                                            tint = DebtRed, modifier = Modifier.size(14.dp))
+                                            tint = appColors.owed, modifier = Modifier.size(14.dp))
                                         Text("مرتجع",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = DebtRed)
+                                            color = appColors.owed)
                                     }
                                     Text(
                                         // ✅ فصل الكمية عن العملة
                                         "- ₪${uiState.returnSummary.totalRefunded.formatAmount()}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = DebtRed,
+                                        color = appColors.owed,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -399,8 +324,7 @@ fun TransactionDetailsContent(
                                 Text(
                                     "₪${t.amount.formatAmount()}",
                                     fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = Violet500
+                                    style = MaterialTheme.typography.titleMedium
                                 )
                             }
                         }
@@ -408,66 +332,7 @@ fun TransactionDetailsContent(
                 }
             }
         }
-
-        item {
-            val isInvoiceReady = uiState.isItemsLoaded
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = {
-                        onExportPdf(InvoiceExportAction.SHARE, uiState)
-                    },
-                    enabled = !isExporting && isInvoiceReady,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Emerald500)
-                ) {
-                    if (isExporting && exportAction == InvoiceExportAction.SHARE) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text("مشاركة PDF", fontWeight = FontWeight.SemiBold)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            onExportPdf(InvoiceExportAction.PRINT, uiState)
-                        },
-                        enabled = !isExporting && isInvoiceReady,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        if (isExporting && exportAction == InvoiceExportAction.PRINT) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Rounded.Print, null, Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text("طباعة")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            onShareText(uiState)
-                        },
-                        enabled = !isExporting && isInvoiceReady,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.Chat, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("مشاركة نصية سريعة", maxLines = 1)
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
+    }
     }
 }
 
@@ -479,43 +344,24 @@ private fun InvoiceItemRow(item: InvoiceItem, returnSummary: ReturnSummary) {
     val netQty = (item.quantity - returnedQty).coerceAtLeast(0.0)
 
     Row(
-        Modifier.fillMaxWidth().padding(14.dp),
+        Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // أيقونة الصنف
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
-            .background(if (isFullReturn) DebtRed.copy(0.1f) else Violet500.copy(0.1f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(item.productName.firstOrNull()?.toString() ?: "؟",
-                color = if (isFullReturn) DebtRed else Violet500,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.bodySmall)
-        }
-
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             // اسم الصنف + badge الإرجاع
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(item.productName,
                     fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.titleSmall,
                     color = if (isFullReturn) appColors.textSubtle else appColors.textPrimary)
 
                 // ✅ Badge حالة الإرجاع
                 if (isFullReturn || isPartReturn) {
-                    val badgeColor = if (isFullReturn) DebtRed else UnpaidAmber
                     val badgeText = if (isFullReturn) "مرتجع كامل"
                     else "أُرجع ${returnedQty.formatQty()}"
-                    Surface(shape = RoundedCornerShape(20.dp), color = badgeColor.copy(0.12f)) {
-                        Text(badgeText,
-                            Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = badgeColor,
-                            fontWeight = FontWeight.SemiBold)
-                    }
+                    Tag(badgeText, appColors.textSecondary, appColors.surfaceVariant)
                 }
             }
 
@@ -526,26 +372,26 @@ private fun InvoiceItemRow(item: InvoiceItem, returnSummary: ReturnSummary) {
                     // الكمية الأصلية مشطوبة
                     Text(
                         "${item.quantity.formatQty()} ${item.unitLabel}",
-                        style = MaterialTheme.typography.labelSmall.copy(
+                        style = MaterialTheme.typography.bodySmall.copy(
                             textDecoration = TextDecoration.LineThrough
                         ),
                         color = appColors.textSubtle
                     )
                     if (!isFullReturn) {
-                        Icon(Icons.Rounded.ArrowForward, null,
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null,
                             tint = appColors.textSubtle, modifier = Modifier.size(10.dp))
                         Text("${netQty.formatQty()} ${item.unitLabel}",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = appColors.textPrimary,
                             fontWeight = FontWeight.SemiBold)
                     }
                     Text("× ₪${item.pricePerUnit.formatAmount()}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = appColors.textSubtle)
                 }
             } else {
                 Text("${item.quantity.formatQty()} ${item.unitLabel}  ×  ₪${item.pricePerUnit.formatAmount()}",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = appColors.textSubtle)
             }
         }
@@ -554,19 +400,19 @@ private fun InvoiceItemRow(item: InvoiceItem, returnSummary: ReturnSummary) {
         Column(horizontalAlignment = Alignment.End) {
             if (isPartReturn) {
                 Text("₪${item.totalPrice.formatAmount()}",
-                    style = MaterialTheme.typography.labelSmall.copy(
+                    style = MaterialTheme.typography.bodySmall.copy(
                         textDecoration = TextDecoration.LineThrough
                     ),
                     color = appColors.textSubtle)
                 Text("₪${(netQty * item.pricePerUnit).formatAmount()}",
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.bodySmall,
-                    color = UnpaidAmber)
+                    color = appColors.owed)
             } else {
                 Text("₪${item.totalPrice.formatAmount()}",
                     fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isFullReturn) appColors.textSubtle else Violet500,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (isFullReturn) appColors.textSubtle else appColors.textPrimary,
                     textDecoration = if (isFullReturn) TextDecoration.LineThrough else null)
             }
         }
@@ -594,42 +440,5 @@ private fun TotalsRow(
             color = valueColor,
             textDecoration = if (strikethrough) TextDecoration.LineThrough else null
         )
-    }
-}
-
-@Composable
-private fun DetailRow(icon: ImageVector, label: String, value: String, color: Color) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = color.copy(0.06f)),
-        elevation = CardDefaults.cardElevation(0.dp)
-    ) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(color.copy(0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(14.dp))
-            Column {
-                // Label — uses onSurfaceVariant for a clear secondary hierarchy in both themes
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(2.dp))
-                // Value — uses the semantic appColors.textPrimary which correctly maps to
-                // DarkOnSurface (#E8EDF2) in dark mode for high contrast readability
-                Text(
-                    value,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = appColors.textPrimary
-                )
-            }
-        }
     }
 }

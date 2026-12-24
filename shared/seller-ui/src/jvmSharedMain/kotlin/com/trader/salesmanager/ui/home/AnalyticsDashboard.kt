@@ -1,122 +1,48 @@
 package com.trader.salesmanager.ui.home
 
-import com.trader.core.util.format.AppNumberFormat
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.contentDescription
 import com.trader.core.domain.model.DailySales
 import com.trader.core.domain.model.TopDebtorCustomer
 import com.trader.core.domain.model.TopSellingProduct
+import com.trader.core.util.format.AppNumberFormat
 import com.trader.salesmanager.ui.components.AnimatedCounter
+import com.trader.salesmanager.ui.components.Panel
+import com.trader.salesmanager.ui.components.RowDivider
 import com.trader.salesmanager.ui.components.SalesTrendChart
 import com.trader.salesmanager.ui.components.compactAmount
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.UnpaidAmber
-import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
 import java.util.Calendar
 
-@Composable
-fun AnalyticsDashboardSection(
-    state: DashboardUiState,
-    onCustomerClick: (Long) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var animationsStarted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        animationsStarted = true
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        DashboardEntrance(animationsStarted, 0) {
-            TopIndicatorsRow(
-                todaySales = state.todaySales,
-                todayInvoiceCount = state.todayInvoiceCount,
-                totalOutstandingDebt = state.totalOutstandingDebt
-            )
-        }
-        DashboardEntrance(animationsStarted, 80) {
-            SalesChartCard(state.lastSevenDaysSales)
-        }
-        DashboardEntrance(animationsStarted, 160) {
-            TopProductsCard(state.topSellingProducts)
-        }
-        DashboardEntrance(animationsStarted, 240) {
-            TopDebtorsCard(
-                customers = state.topDebtorCustomers,
-                onCustomerClick = onCustomerClick
-            )
-        }
-    }
-}
-
-@Composable
-private fun DashboardEntrance(
-    visible: Boolean,
-    delayMillis: Int,
-    content: @Composable () -> Unit
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = slideInVertically(
-            animationSpec = tween(durationMillis = 300, delayMillis = delayMillis),
-            initialOffsetY = { it / 2 }
-        ) + fadeIn(tween(durationMillis = 300, delayMillis = delayMillis))
-    ) {
-        content()
-    }
-}
-
+/** Three short figures in one strip; the debt goes to a second line when the width is not enough for all. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 fun TopIndicatorsRow(
@@ -125,87 +51,23 @@ fun TopIndicatorsRow(
     totalOutstandingDebt: Double,
     modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val cardWidth = if (maxWidth >= 360.dp) {
-            (maxWidth - 16.dp) / 3
-        } else {
-            (maxWidth - 8.dp) / 2
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            IndicatorCard(
-                modifier = Modifier.width(cardWidth),
-                label = "مبيعات اليوم",
-                value = todaySales,
-                icon = Icons.AutoMirrored.Rounded.TrendingUp,
-                color = Emerald500,
-                prefix = "₪ "
-            )
-            IndicatorCard(
-                modifier = Modifier.width(cardWidth),
-                label = "عدد الفواتير اليوم",
-                value = todayInvoiceCount.toDouble(),
-                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
-                color = Violet500
-            )
-            IndicatorCard(
-                modifier = Modifier.width(cardWidth),
-                label = "إجمالي الديون",
-                value = totalOutstandingDebt,
-                icon = Icons.Rounded.People,
-                color = DebtRed,
-                prefix = "₪ "
-            )
+    Panel(modifier, padding = 4.dp) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cell = Modifier.width(if (maxWidth >= 340.dp) maxWidth / 3 else maxWidth / 2)
+            FlowRow(Modifier.fillMaxWidth()) {
+                Indicator("مبيعات اليوم", todaySales, appColors.textPrimary, cell, "₪ ")
+                Indicator("عدد الفواتير اليوم", todayInvoiceCount.toDouble(), appColors.textPrimary, cell)
+                Indicator("إجمالي الديون", totalOutstandingDebt, if (totalOutstandingDebt > 0) appColors.owed else appColors.textPrimary, cell, "₪ ")
+            }
         }
     }
 }
 
 @Composable
-private fun IndicatorCard(
-    label: String,
-    value: Double,
-    icon: ImageVector,
-    color: Color,
-    modifier: Modifier = Modifier,
-    prefix: String = ""
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = appColors.cardBackground),
-        elevation = CardDefaults.cardElevation(2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
-            }
-            AnimatedCounter(
-                value = value,
-                style = MaterialTheme.typography.titleMedium,
-                color = color,
-                decimals = 0,
-                prefix = prefix,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = appColors.textSecondary,
-                minLines = 2
-            )
-        }
+private fun Indicator(label: String, value: Double, color: Color, modifier: Modifier, prefix: String = "") {
+    Column(modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = appColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AnimatedCounter(value = value, style = MaterialTheme.typography.titleMedium, color = color, decimals = 0, prefix = prefix)
     }
 }
 
@@ -214,50 +76,20 @@ fun TopProductsCard(
     products: List<TopSellingProduct>,
     modifier: Modifier = Modifier
 ) {
-    val maxQuantity by remember(products) {
-        derivedStateOf { products.maxOfOrNull { it.quantitySold }?.coerceAtLeast(1.0) ?: 1.0 }
-    }
-    DashboardCard(modifier) {
-        SectionHeader(
-            title = "الأصناف الأكثر مبيعاً",
-            subtitle = "أفضل 5 أصناف هذا الشهر",
-            icon = Icons.Rounded.Inventory2,
-            color = Cyan500
-        )
-        Spacer(Modifier.height(16.dp))
-        if (products.isEmpty()) {
-            RankingEmptyState(
-                icon = Icons.Rounded.Inventory2,
-                message = "لا توجد مبيعات أصناف هذا الشهر بعد"
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                products.forEachIndexed { index, product ->
-                    ProductRankingRow(
-                        rank = index + 1,
-                        product = product,
-                        progress = (product.quantitySold / maxQuantity).toFloat()
-                    )
-                }
-            }
+    Panel(modifier, title = "الأصناف الأكثر مبيعاً", trailing = { Period("أفضل 5 أصناف هذا الشهر") }) {
+        if (products.isEmpty()) NothingYet("لا توجد مبيعات أصناف هذا الشهر بعد")
+        val most = products.maxOfOrNull { it.quantitySold }?.coerceAtLeast(1.0) ?: 1.0
+        products.forEachIndexed { index, product ->
+            if (index > 0) RowDivider()
+            val share = appColors.brandSoft
+            val part = (product.quantitySold / most).toFloat().coerceIn(0f, 1f)
+            // The tint behind a row is its share of the best seller.
+            Box(Modifier.fillMaxWidth().drawBehind {
+                val width = size.width * part
+                drawRoundRect(share, Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 4.dp.toPx()), Size(width, size.height - 8.dp.toPx()), CornerRadius(5.dp.toPx()))
+            }) { NameAndValue(product.productName, "${formatQuantity(product.quantitySold)} مباع", appColors.textPrimary, Modifier.padding(horizontal = 8.dp)) }
         }
     }
-}
-
-@Composable
-private fun ProductRankingRow(
-    rank: Int,
-    product: TopSellingProduct,
-    progress: Float
-) {
-    RankingRow(
-        rank = rank,
-        title = product.productName,
-        value = "${formatQuantity(product.quantitySold)} مباع",
-        valueColor = Cyan500,
-        progress = progress,
-        progressColor = Cyan500
-    )
 }
 
 @Composable
@@ -266,110 +98,35 @@ fun TopDebtorsCard(
     onCustomerClick: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val maxDebt by remember(customers) {
-        derivedStateOf { customers.maxOfOrNull { it.totalDebt }?.coerceAtLeast(1.0) ?: 1.0 }
-    }
-    DashboardCard(modifier) {
-        SectionHeader(
-            title = "أعلى الزبائن مديونية",
-            subtitle = "أكبر 5 أرصدة غير مدفوعة",
-            icon = Icons.Rounded.People,
-            color = UnpaidAmber
-        )
-        Spacer(Modifier.height(16.dp))
-        if (customers.isEmpty()) {
-            RankingEmptyState(
-                icon = Icons.Rounded.People,
-                message = "لا توجد ديون مستحقة حالياً"
+    Panel(modifier, title = "أعلى الزبائن مديونية", trailing = { Period("أكبر 5 أرصدة غير مدفوعة") }) {
+        if (customers.isEmpty()) NothingYet("لا توجد ديون مستحقة حالياً")
+        customers.forEachIndexed { index, customer ->
+            if (index > 0) RowDivider()
+            NameAndValue(
+                customer.customerName, "₪ ${formatAmount(customer.totalDebt)}", appColors.owed,
+                Modifier.clickable { onCustomerClick(customer.customerId) }
             )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                customers.forEachIndexed { index, customer ->
-                    RankingRow(
-                        rank = index + 1,
-                        title = customer.customerName,
-                        value = "₪ ${formatAmount(customer.totalDebt)}",
-                        valueColor = DebtRed,
-                        progress = (customer.totalDebt / maxDebt).toFloat(),
-                        progressColor = DebtRed,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onCustomerClick(customer.customerId) }
-                            .padding(vertical = 4.dp)
-                    )
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun RankingRow(
-    rank: Int,
-    title: String,
-    value: String,
-    valueColor: Color,
-    progress: Float,
-    progressColor: Color,
-    modifier: Modifier = Modifier
-) {
+private fun NameAndValue(name: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(progressColor.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = rank.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = progressColor
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = appColors.textPrimary,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = valueColor
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(CircleShape)
-                    .background(appColors.border)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(progressColor)
-                )
-            }
-        }
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.titleSmall, color = valueColor)
     }
 }
+
+@Composable
+private fun Period(text: String) = Text(text, style = MaterialTheme.typography.labelSmall, color = appColors.textSecondary)
+
+@Composable
+private fun NothingYet(text: String) =
+    Text(text, Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
 
 @Composable
 fun SalesChartCard(
@@ -384,14 +141,7 @@ fun SalesChartCard(
                 "${labels[index]}: ${AppNumberFormat.number(day.totalSales, "%.2f")}"
             }.joinToString("; ")
     }
-    DashboardCard(modifier) {
-        SectionHeader(
-            title = "المبيعات خلال 7 أيام",
-            subtitle = "إجمالي المبيعات اليومية",
-            icon = Icons.AutoMirrored.Rounded.ShowChart,
-            color = Emerald500
-        )
-        Spacer(Modifier.height(12.dp))
+    Panel(modifier, title = "المبيعات خلال 7 أيام", trailing = { Period("إجمالي المبيعات اليومية") }) {
         SalesTrendChart(
             values = values,
             labels = labels,
@@ -399,87 +149,8 @@ fun SalesChartCard(
             description = accessibleValues,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp)
-        )
-    }
-}
-
-@Composable
-private fun DashboardCard(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = appColors.cardBackground),
-        elevation = CardDefaults.cardElevation(2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            content = content
-        )
-    }
-}
-
-@Composable
-private fun SectionHeader(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    color: Color
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(color.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(21.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = appColors.textPrimary
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = appColors.textSecondary
-            )
-        }
-    }
-}
-
-@Composable
-private fun RankingEmptyState(
-    icon: ImageVector,
-    message: String
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = appColors.textSubtle,
-            modifier = Modifier.size(36.dp)
-        )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = appColors.textSecondary
+                .padding(vertical = 12.dp)
+                .height(190.dp)
         )
     }
 }

@@ -1,5 +1,15 @@
 package com.trader.salesmanager.ui.inventory.session
 
+import com.trader.salesmanager.ui.components.ScreenHeader
+import com.trader.salesmanager.ui.components.BottomActionBar
+import com.trader.salesmanager.ui.components.PrimaryButton
+import com.trader.salesmanager.ui.components.ModernSearchBar
+import com.trader.salesmanager.ui.components.EmptyState
+import com.trader.salesmanager.ui.components.Tag
+import com.trader.salesmanager.ui.components.panelItems
+import kotlin.math.abs
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import com.trader.core.util.format.AppNumberFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -7,38 +17,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,7 +44,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,19 +56,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.core.domain.model.InventorySession
 import com.trader.core.domain.model.InventorySessionItem
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.PaidGreen
-import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.appColors
 import java.util.Date
 
@@ -99,7 +90,7 @@ fun InventorySessionScreen(
                 showFinishDialog = false
             },
             icon = {
-                Icon(Icons.Rounded.Inventory2, null, tint = Emerald500)
+                Icon(Icons.Rounded.Inventory2, null, tint = appColors.brand)
             },
             title = {
                 Text("إنهاء الجرد", fontWeight = FontWeight.Bold)
@@ -107,23 +98,23 @@ fun InventorySessionScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("سيتم تطبيق التعديلات على المخزن:")
-                    Surface(shape = RoundedCornerShape(12.dp), color = Emerald500.copy(0.08f)) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = appColors.brand.copy(0.08f)) {
                         Row(Modifier
                             .fillMaxWidth()
                             .padding(12.dp), Arrangement.SpaceEvenly) {
-                            StatItem("${viewModel.countedItems}", "تم عدّه", Emerald500)
+                            StatItem("${viewModel.countedItems}", "تم عدّه", appColors.brand)
                             StatItem(
                                 "${viewModel.totalItems - viewModel.countedItems}",
                                 "لم يُعدّ",
                                 appColors.textSubtle
                             )
-                            StatItem("${viewModel.adjustmentsCount}", "تعديل", UnpaidAmber)
+                            StatItem("${viewModel.adjustmentsCount}", "تعديل", appColors.warning)
                         }
                     }
                     if (viewModel.totalItems - viewModel.countedItems > 0)
                         Text(
-                            "⚠️ الأصناف غير المعدودة لن يتم تعديل كمياتها.",
-                            style = MaterialTheme.typography.bodySmall, color = UnpaidAmber
+                            "الأصناف غير المعدودة لن يتم تعديل كمياتها.",
+                            style = MaterialTheme.typography.bodySmall, color = appColors.warning
                         )
                 }
             },
@@ -132,7 +123,7 @@ fun InventorySessionScreen(
                     onClick = {
                         viewModel.finishSession(); showFinishDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Emerald500),
+                    colors = ButtonDefaults.buttonColors(containerColor = appColors.brandFill),
                     enabled = !state.isFinishing
                 ) {
                     if (state.isFinishing) CircularProgressIndicator(
@@ -150,7 +141,7 @@ fun InventorySessionScreen(
                     Text("إلغاء")
                 }
             },
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(12.dp)
         )
     }
 
@@ -160,7 +151,7 @@ fun InventorySessionScreen(
                 showCancelDialog = false
             },
             icon = {
-                Icon(Icons.Rounded.Cancel, null, tint = DebtRed)
+                Icon(Icons.Rounded.Cancel, null, tint = appColors.owed)
             },
             title = {
                 Text("إلغاء الجرد", fontWeight = FontWeight.Bold)
@@ -173,7 +164,7 @@ fun InventorySessionScreen(
                     onClick = {
                         viewModel.cancelSession(); showCancelDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = DebtRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = appColors.owedFill)
                 ) {
                     Text("إلغاء الجرد")
                 }
@@ -185,7 +176,7 @@ fun InventorySessionScreen(
                     Text("رجوع")
                 }
             },
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(12.dp)
         )
     }
 
@@ -204,204 +195,42 @@ fun InventorySessionScreen(
         )
     }
 
-    Scaffold(containerColor = appColors.screenBackground) { padding ->
-        Column(Modifier
-            .fillMaxSize()
-            .padding(bottom = padding.calculateBottomPadding())) {
-
-            // ── Header ──────────────────────────────────────────────
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(Color(0xFF0F766E), Emerald500)))
-                    .padding(top = 48.dp, bottom = 16.dp, start = 16.dp, end = 16.dp)
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onNavigateUp) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "رجوع", tint = Color.White)
-                        }
-                        Text(
-                            "جرد المخزون", fontWeight = FontWeight.Bold,
-                            color = Color.White, style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (state.activeSession != null) {
-                            IconButton(
-                                onClick = {
-                                    showCancelDialog = true
-                                },
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(0.15f))
-                            ) {
-                                Icon(Icons.Rounded.Cancel, "إلغاء الجرد", tint = Color.White)
-                            }
-                        }
-                    }
-
-                    state.activeSession?.let {
-                        Spacer(Modifier.height(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                Text(
-                                    "التقدم: ${viewModel.countedItems} / ${viewModel.totalItems}",
-                                    color = Color.White.copy(0.9f),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Text(
-                                    "${(viewModel.progressPercent * 100).toInt()}%",
-                                    color = Color.White, fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            LinearProgressIndicator(
-                                progress = {
-                                    viewModel.progressPercent
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp)),
-                                color = Color.White, trackColor = Color.White.copy(0.3f)
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = state.searchQuery, onValueChange = viewModel::setSearch,
-                            placeholder = {
-                                Text("بحث بالاسم...", color = Color.White.copy(0.5f))
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Rounded.Search, null, tint = Color.White.copy(0.7f))
-                            },
-                            trailingIcon = {
-                                Row {
-                                    if (state.searchQuery.isNotEmpty())
-                                        IconButton(onClick = {
-                                            viewModel.setSearch("")
-                                        }) {
-                                            Icon(
-                                                Icons.Rounded.Close,
-                                                "مسح البحث",
-                                                tint = Color.White.copy(0.7f)
-                                            )
-                                        }
-                                    IconButton(onClick = viewModel::togglePendingOnly) {
-                                        Icon(
-                                            Icons.Rounded.FilterList, if (state.showOnlyPending) "عرض جميع الأصناف" else "عرض غير المعدود فقط",
-                                            tint = if (state.showOnlyPending) UnpaidAmber else Color.White.copy(
-                                                0.7f
-                                            )
-                                        )
-                                    }
-                                }
-                            },
-                            singleLine = true, shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color.White.copy(0.5f),
-                                unfocusedBorderColor = Color.White.copy(0.25f),
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedContainerColor = Color.White.copy(0.1f),
-                                unfocusedContainerColor = Color.White.copy(0.07f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+    val isCounting = state.activeSession != null
+    Scaffold(
+        containerColor = appColors.screenBackground,
+        topBar = {
+            ScreenHeader("جرد المخزون", onNavigateUp = onNavigateUp) {
+                if (isCounting) {
+                    IconButton(onClick = { showCancelDialog = true }) { Icon(Icons.Rounded.Cancel, "إلغاء الجرد", tint = appColors.owed) }
                 }
             }
-
-            when {
-                state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator(color = Emerald500)
+        },
+        bottomBar = {
+            if (!state.isLoading) BottomActionBar {
+                if (isCounting) {
+                    PrimaryButton("إنهاء الجرد وتطبيق التعديلات", { showFinishDialog = true }, Modifier.fillMaxWidth(), enabled = !state.isFinishing)
+                } else {
+                    PrimaryButton("بدء جرد جديد", viewModel::startNewSession, Modifier.fillMaxWidth())
                 }
-
-                state.activeSession == null -> NoActiveSession(
-                    pastSessions = state.pastSessions,
-                    onStart = viewModel::startNewSession
-                )
-
-                else -> {
-                    val filtered = items.filter { item ->
-                        val matchQuery = state.searchQuery.isEmpty() ||
-                                item.productName.contains(state.searchQuery, ignoreCase = true)
-                        val matchPending =
-                            if (state.showOnlyPending) item.actualQuantity == null else true
-                        matchQuery && matchPending
-                    }
-
-                    LazyColumn(
-                        Modifier.weight(1f),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (state.showOnlyPending && filtered.isEmpty()) {
-                            val allCounted = items.none { it.actualQuantity == null }
-                            item {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 32.dp),
-                                    Alignment.Center
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(
-                                            if (allCounted) Icons.Rounded.CheckCircle else Icons.Rounded.Search,
-                                            null,
-                                            Modifier.size(56.dp),
-                                            tint = if (allCounted) Emerald500 else appColors.textSubtle
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(
-                                            if (allCounted) "جميع الأصناف تم عدّها ✅" else "لا توجد أصناف مطابقة للبحث",
-                                            color = if (allCounted) Emerald500 else appColors.textSubtle,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        val grouped = filtered.groupBy {
-                            it.productName
-                        }
-                        grouped.forEach { (productName, productItems) ->
-                            item(key = "header_$productName") {
-                                Text(
-                                    productName, style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold, color = appColors.textSecondary,
-                                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp)
-                                )
-                            }
-                            items(productItems, key = { "${it.productId}_${it.unitId}" }) { item ->
-                                InventoryItemCard(item = item, onClick = {
-                                    editingItem = item
-                                })
-                            }
-                        }
-                        item {
-                            Spacer(Modifier.height(80.dp))
+            }
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when {
+                state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = appColors.brand)
+                !isCounting -> NoActiveSession(state.pastSessions)
+                else -> Column {
+                    CountProgress(viewModel.countedItems, viewModel.totalItems, viewModel.progressPercent)
+                    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ModernSearchBar(state.searchQuery, viewModel::setSearch, Modifier.weight(1f), "بحث بالاسم...")
+                        IconButton(onClick = viewModel::togglePendingOnly) {
+                            Icon(
+                                Icons.Rounded.FilterList, if (state.showOnlyPending) "عرض جميع الأصناف" else "عرض غير المعدود فقط",
+                                tint = if (state.showOnlyPending) appColors.brand else appColors.textSecondary
+                            )
                         }
                     }
-
-                    Surface(Modifier.fillMaxWidth(), shadowElevation = 8.dp, color = Color.White) {
-                        Button(
-                            onClick = {
-                                showFinishDialog = true
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                                .height(52.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Emerald500),
-                            enabled = !state.isFinishing
-                        ) {
-                            Icon(Icons.Rounded.Done, null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("إنهاء الجرد وتطبيق التعديلات", fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    CountList(items, state.searchQuery, state.showOnlyPending) { editingItem = it }
                 }
             }
         }
@@ -409,93 +238,60 @@ fun InventorySessionScreen(
 }
 
 @Composable
-private fun InventoryItemCard(item: InventorySessionItem, onClick: () -> Unit) {
-    val isCounted = item.actualQuantity != null
-    val diff = item.difference
-    val hasDiff = isCounted && kotlin.math.abs(diff) > 0.001
-
-    Card(
-        onClick = onClick, shape = RoundedCornerShape(14.dp),
-        elevation = CardDefaults.cardElevation(1.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                isCounted && hasDiff -> UnpaidAmber.copy(0.06f)
-                isCounted -> PaidGreen.copy(0.04f)
-                else -> Color.White
-            }
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            isCounted && hasDiff -> UnpaidAmber.copy(0.15f)
-                            isCounted -> PaidGreen.copy(0.15f)
-                            else -> appColors.cardBackgroundVariant
-                        }
-                    ), contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    when {
-                        isCounted && hasDiff -> Icons.Rounded.SwapVert
-                        isCounted -> Icons.Rounded.CheckCircle
-                        else -> Icons.Rounded.RadioButtonUnchecked
-                    },
-                    null,
-                    tint = when {
-                        isCounted && hasDiff -> UnpaidAmber; isCounted -> PaidGreen; else -> appColors.divider
-                    },
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.unitLabel,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    "النظام: ${formatQty(item.systemQuantity)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textSubtle
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                if (isCounted) {
-                    Text(
-                        "الفعلي: ${formatQty(item.actualQuantity!!)}",
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall,
-                        color = if (hasDiff) UnpaidAmber else PaidGreen
-                    )
-                    if (hasDiff) Text(
-                        "${if (diff > 0) "+" else ""}${formatQty(diff)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (diff > 0) PaidGreen else DebtRed, fontWeight = FontWeight.Bold
-                    )
-                } else {
-                    Text(
-                        "لم يُعدّ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = appColors.divider
-                    )
-                }
-                Icon(
-                    Icons.Rounded.Edit,
-                    null,
-                    tint = appColors.divider,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
+private fun CountProgress(counted: Int, total: Int, share: Float) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row {
+            Text("التقدم: $counted / $total", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text("${(share * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
         }
+        LinearProgressIndicator(
+            progress = { share }, modifier = Modifier.fillMaxWidth().height(8.dp), color = appColors.brand, trackColor = appColors.brandSoft
+        )
+    }
+}
+
+@Composable
+private fun CountList(items: List<InventorySessionItem>, query: String, onlyPending: Boolean, onEdit: (InventorySessionItem) -> Unit) {
+    val shown = items.filter {
+        (query.isEmpty() || it.productName.contains(query, ignoreCase = true)) && (!onlyPending || it.actualQuantity == null)
+    }
+    if (onlyPending && shown.isEmpty()) {
+        val allCounted = items.none { it.actualQuantity == null }
+        EmptyState(
+            if (allCounted) Icons.Rounded.CheckCircle else Icons.Rounded.Search,
+            if (allCounted) "جميع الأصناف تم عدّها ✅" else "لا توجد أصناف مطابقة للبحث", ""
+        )
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        shown.groupBy { it.productName }.forEach { (name, units) ->
+            item(key = "header_$name") {
+                Text(name, Modifier.padding(top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = appColors.textSecondary)
+            }
+            panelItems(units, key = { "${it.productId}_${it.unitId}" }) { item -> CountRow(item) { onEdit(item) } }
+        }
+    }
+}
+
+@Composable
+private fun CountRow(item: InventorySessionItem, onClick: () -> Unit) {
+    val actual = item.actualQuantity
+    val differs = actual != null && abs(item.difference) > 0.001
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 60.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(item.unitLabel, style = MaterialTheme.typography.titleSmall)
+            Text("النظام: ${formatQty(item.systemQuantity)}", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
+        }
+        if (actual == null) {
+            Tag("لم يُعدّ", appColors.textSecondary, appColors.surfaceVariant)
+        } else {
+            if (differs) Tag("${if (item.difference > 0) "+" else ""}${formatQty(item.difference)}", appColors.warning, appColors.warningSoft)
+            Text("الفعلي: ${formatQty(actual)}", style = MaterialTheme.typography.titleSmall)
+        }
+        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp), tint = appColors.textSubtle)
     }
 }
 
@@ -510,9 +306,9 @@ private fun CountInputDialog(
         } ?: "")
     }
     AlertDialog(
-        onDismissRequest = onDismiss, shape = RoundedCornerShape(20.dp),
+        onDismissRequest = onDismiss, shape = RoundedCornerShape(12.dp),
         icon = {
-            Icon(Icons.Rounded.Calculate, null, tint = Emerald500)
+            Icon(Icons.Rounded.Calculate, null, tint = appColors.brand)
         },
         title = {
             Column {
@@ -529,7 +325,7 @@ private fun CountInputDialog(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(appColors.cardBackgroundVariant)
                         .padding(10.dp),
                     Arrangement.SpaceBetween
@@ -557,10 +353,10 @@ private fun CountInputDialog(
                 )
                 input.toDoubleOrNull()?.let { qty ->
                     val diff = qty - item.systemQuantity
-                    val hasDiff = kotlin.math.abs(diff) > 0.001
+                    val hasDiff = abs(diff) > 0.001
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (hasDiff) UnpaidAmber.copy(0.1f) else PaidGreen.copy(0.1f)
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (hasDiff) appColors.warning.copy(0.1f) else appColors.brand.copy(0.1f)
                     ) {
                         Row(Modifier
                             .fillMaxWidth()
@@ -571,7 +367,7 @@ private fun CountInputDialog(
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = when {
-                                    !hasDiff -> PaidGreen; diff > 0 -> Color(0xFF16A34A); else -> DebtRed
+                                    !hasDiff -> appColors.brand; diff > 0 -> appColors.brand; else -> appColors.owed
                                 }
                             )
                         }
@@ -587,7 +383,7 @@ private fun CountInputDialog(
                     }
                 },
                 enabled = input.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true,
-                colors = ButtonDefaults.buttonColors(containerColor = Emerald500)
+                colors = ButtonDefaults.buttonColors(containerColor = appColors.brandFill)
             ) {
                 Text("تأكيد")
             }
@@ -596,7 +392,7 @@ private fun CountInputDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (item.actualQuantity != null)
                     TextButton(onClick = onClear) {
-                        Text("مسح العدّ", color = DebtRed)
+                        Text("مسح العدّ", color = appColors.owed)
                     }
                 OutlinedButton(onClick = onDismiss) {
                     Text("إلغاء")
@@ -607,109 +403,22 @@ private fun CountInputDialog(
 }
 
 @Composable
-private fun NoActiveSession(pastSessions: List<InventorySession>, onStart: () -> Unit) {
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+private fun NoActiveSession(pastSessions: List<InventorySession>) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = appColors.cardBackground),
-                elevation = CardDefaults.cardElevation(2.dp)
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.Inventory2,
-                        null,
-                        Modifier.size(64.dp),
-                        tint = Emerald500.copy(0.6f)
-                    )
-                    Text(
-                        "لا توجد جلسة جرد نشطة", fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        "ابدأ جلسة جرد جديدة لمطابقة الكميات الفعلية مع النظام",
-                        style = MaterialTheme.typography.bodyMedium, color = appColors.textSubtle,
-                        textAlign = TextAlign.Center
-                    )
-                    Button(
-                        onClick = onStart, modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Emerald500)
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("بدء جرد جديد", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            EmptyState(Icons.Rounded.Inventory2, "لا توجد جلسة جرد نشطة", "ابدأ جلسة جرد جديدة لمطابقة الكميات الفعلية مع النظام")
         }
         if (pastSessions.isNotEmpty()) {
-            item {
-                Text(
-                    "جلسات سابقة", fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleSmall, color = appColors.textSecondary
-                )
-            }
-            items(pastSessions, key = {
-                it.id
-            }) { session ->
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = appColors.cardBackground),
-                    elevation = CardDefaults.cardElevation(1.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Emerald500.copy(0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.History,
-                                null,
-                                tint = Emerald500,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                AppNumberFormat.formatDate("dd/MM/yyyy - hh:mm a", Date(session.startedAt)),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                "${session.totalAdjustments} تعديل",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = appColors.textSubtle
-                            )
-                        }
-                        Surface(shape = RoundedCornerShape(20.dp), color = PaidGreen.copy(0.12f)) {
-                            Text(
-                                "مكتمل", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall, color = PaidGreen,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+            item { Text("جلسات سابقة", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium) }
+            panelItems(pastSessions, key = { it.id }) { session ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            AppNumberFormat.formatDate("dd/MM/yyyy - hh:mm a", Date(session.startedAt)), style = MaterialTheme.typography.titleSmall
+                        )
+                        Text("${session.totalAdjustments} تعديل", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
                     }
+                    Tag("مكتمل", appColors.brand, appColors.brandSoft)
                 }
             }
         }

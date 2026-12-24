@@ -29,7 +29,7 @@ class EmployeeInteractionBoundaryUiTest:OfflineSellerUiTest() {
         var back=0;render { back++ };ui.onNodeWithText("لا يوجد موظفون بعد").assertExists()
         ui.onNodeWithContentDescription("رجوع").performClick();assertEquals(1,back)
     }
-    @Test fun blankLegacyEmployeeNameUsesAFallbackAvatarWithoutDroppingTheRecord() {
+    @Test fun blankLegacyEmployeeNameUsesAFallbackNameWithoutDroppingTheRecord() {
         employees.value=listOf(Employee(id="legacy",name="   ",pinCode="1234"));render()
         ui.onNodeWithText("?").assertExists();ui.onNodeWithContentDescription("حذف").assertExists()
         ui.onNodeWithText("لا يوجد موظفون بعد").assertDoesNotExist()

@@ -1,5 +1,10 @@
 package com.trader.salesmanager.ui.chat
 
+import com.trader.salesmanager.ui.components.ScreenHeader
+import com.trader.salesmanager.ui.components.EmptyState
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.foundation.layout.heightIn
 import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_cancel_edit
@@ -7,25 +12,10 @@ import com.trader.salesmanager.sharedui.resources.cd_copy_messages
 import com.trader.salesmanager.sharedui.resources.cd_delete_messages
 import com.trader.salesmanager.sharedui.resources.cd_edit_message
 import com.trader.salesmanager.sharedui.resources.cd_exit_selection
-import com.trader.salesmanager.sharedui.resources.cd_navigate_back
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.draw.drawBehind
 import com.trader.core.util.format.AppNumberFormat
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -53,7 +43,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -62,16 +51,13 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonRemove
-import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,7 +75,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -103,14 +88,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.core.domain.model.PendingMessage
 import com.trader.core.domain.model.ChatMessage
 import com.trader.core.domain.model.MessageStatus
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald400
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.Emerald700
-import com.trader.salesmanager.ui.theme.Emerald900
-import com.trader.salesmanager.ui.theme.Slate400
-import com.trader.salesmanager.ui.theme.Slate700
 import com.trader.salesmanager.ui.theme.appColors
 import java.util.Calendar
 import java.util.Date
@@ -132,12 +109,10 @@ fun ChatContent(
         if (total > 0) listState.animateScrollToItem(0)
     }
 
-    // ── Back Handler: إلغاء وضع التحديد ──────────────────────────
     backHandler(state.isSelectionMode) {
         viewModel.cancelSelection()
     }
 
-    // ── Dialog حذف رسائلي ─────────────────────────────────────────
     if (state.showDeleteDialog) {
         DeleteOwnMessagesDialog(
             count = state.pendingOwnDeleteIds.size,
@@ -148,7 +123,22 @@ fun ChatContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = appColors.screenBackground,
+        topBar = {
+            if (state.isSelectionMode) {
+                SelectionBar(
+                    count = state.selectedIds.size, canEdit = state.canEdit, canCopy = state.canCopy,
+                    onClose = viewModel::cancelSelection,
+                    onCopy = {
+                        copyText(viewModel.buildCopyText())
+                        viewModel.cancelSelection()
+                    },
+                    onEdit = viewModel::startEditSelected, onDelete = viewModel::requestDeleteSelected
+                )
+            } else {
+                ScreenHeader("دعم فني", subtitle = "الإدارة متاحة للمساعدة", onNavigateUp = onNavigateUp)
+            }
+        },
         bottomBar = {
             ChatInputBar(
                 state = state,
@@ -160,36 +150,8 @@ fun ChatContent(
         }
     ) {
         padding ->
-        Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
 
-            // ── App Bar ───────────────────────────────────────────
-            AnimatedContent(
-                targetState = state.isSelectionMode,
-                transitionSpec = {
-                    fadeIn(tween(180)) togetherWith fadeOut(tween(180))
-                },
-                label = "appbar"
-            ) {
-                selMode ->
-                if (selMode) {
-                    SelectionAppBar(
-                        count = state.selectedIds.size,
-                        canEdit = state.canEdit,
-                        canCopy = state.canCopy,
-                        onClose = viewModel::cancelSelection,
-                        onCopy = {
-                            copyText(viewModel.buildCopyText())
-                            viewModel.cancelSelection()
-                        },
-                        onEdit = viewModel::startEditSelected,
-                        onDelete = viewModel::requestDeleteSelected
-                    )
-                } else {
-                    NormalChatAppBar(onNavigateUp = onNavigateUp)
-                }
-            }
-
-            // ── قائمة الرسائل ─────────────────────────────────────
             if (state.visibleMessages.isEmpty() && state.pendingMessages.isEmpty() && !state.isLoading) {
                 EmptyChatState(Modifier.weight(1f))
             } else {
@@ -250,131 +212,25 @@ fun ChatContent(
     }
 }
 
-// ── App Bar العادي ────────────────────────────────────────────
+/** Takes the place of the title while messages are selected. */
 @Composable
-private fun NormalChatAppBar(onNavigateUp: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth()
-        .background(Brush.horizontalGradient(listOf(Emerald700, Cyan500)))
-        .statusBarsPadding()
-        .padding(horizontal = 16.dp, vertical = 14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateUp) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = Color.White)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(0.2f)),
-                Alignment.Center
-            ) {
-                Icon(Icons.Rounded.SupportAgent, null, tint = Color.White)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("دعم فني", style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold, color = Color.White)
-                Text("الإدارة متاحة للمساعدة", color = Color.White.copy(0.7f),
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-}
-
-// ── App Bar وضع التحديد — مع عداد متحرك ───────────────────────
-@Composable
-private fun SelectionAppBar(
-    count: Int,
-    canEdit: Boolean,
-    canCopy: Boolean,
-    onClose: () -> Unit,
-    onCopy: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+private fun SelectionBar(
+    count: Int, canEdit: Boolean, canCopy: Boolean, onClose: () -> Unit, onCopy: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
 ) {
-    Box(
-        Modifier.fillMaxWidth()
-        .background(
-            Brush.horizontalGradient(listOf(
-                MaterialTheme.colorScheme.surfaceVariant,
-                MaterialTheme.colorScheme.surfaceVariant
-            ))
-        )
-        .background(Emerald900.copy(0.97f))
-        .statusBarsPadding()
-        .padding(horizontal = 4.dp, vertical = 6.dp)
+    Row(
+        Modifier.fillMaxWidth().background(appColors.brandSoft).statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-
-            // زر إغلاق
-            IconButton(onClick = onClose) {
-                Icon(Icons.Rounded.Close, stringResource(Res.string.cd_exit_selection), tint = Color.White)
-            }
-
-            // ✅ عداد متحرك — يرتفع عند الزيادة وينزل عند النقص
-            AnimatedSelectionCounter(count = count, modifier = Modifier.weight(1f))
-
-            // نسخ
-            AnimatedVisibility(canCopy, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-                IconButton(onClick = onCopy) {
-                    Icon(Icons.Rounded.ContentCopy, stringResource(Res.string.cd_copy_messages), tint = Color.White.copy(0.9f))
-                }
-            }
-
-            // تعديل — فقط عند محددة واحدة هي رسالتي
-            AnimatedVisibility(canEdit, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Rounded.Edit, stringResource(Res.string.cd_edit_message), tint = Emerald400)
-                }
-            }
-
-            // حذف
-            IconButton(onClick = onDelete, enabled = count > 0) {
-                Icon(Icons.Rounded.Delete, stringResource(Res.string.cd_delete_messages),
-                    tint = if (count > 0) DebtRed else Color.White.copy(0.3f))
-            }
+        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(Res.string.cd_exit_selection)) }
+        Text("$count ${if (count == 1) "محددة" else "محددات"}", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        if (canCopy) IconButton(onClick = onCopy) { Icon(Icons.Rounded.ContentCopy, stringResource(Res.string.cd_copy_messages)) }
+        if (canEdit) IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, stringResource(Res.string.cd_edit_message)) }
+        IconButton(onClick = onDelete, enabled = count > 0) {
+            Icon(Icons.Rounded.Delete, stringResource(Res.string.cd_delete_messages), tint = if (count > 0) appColors.owed else appColors.textSubtle)
         }
     }
 }
 
-// ✅ عداد متحرك: يرتفع عند زيادة الرقم، ينزل عند نقصانه
-@Composable
-private fun AnimatedSelectionCounter(count: Int, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.padding(start = 4.dp)) {
-        AnimatedContent(
-            targetState = count,
-            transitionSpec = {
-                val up = targetState > initialState
-                (slideInVertically(tween(220)) {
-                    if (up) -it else it
-                } + fadeIn(tween(180))) togetherWith
-                (slideOutVertically(tween(220)) {
-                    if (up) it else -it
-                } + fadeOut(tween(160)))
-            },
-            label = "sel_counter"
-        ) {
-            c ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "$c",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontSize = 20.sp
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (c == 1) "محددة" else "محددات",
-                    color = Color.White.copy(0.8f),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
-    }
-}
-
-// ── Dialog حذف رسائلي ─────────────────────────────────────────
 @Composable
 private fun DeleteOwnMessagesDialog(
     count: Int,
@@ -385,13 +241,13 @@ private fun DeleteOwnMessagesDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(12.dp),
         icon = {
             Box(
-                Modifier.size(48.dp).clip(CircleShape).background(DebtRed.copy(0.1f)),
+                Modifier.size(48.dp).clip(CircleShape).background(appColors.owed.copy(0.1f)),
                 Alignment.Center
             ) {
-                Icon(Icons.Rounded.Delete, null, tint = DebtRed, modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.Delete, null, tint = appColors.owed, modifier = Modifier.size(24.dp))
             }
         },
         title = {
@@ -410,7 +266,7 @@ private fun DeleteOwnMessagesDialog(
             // حذف عند الجميع
             Button(
                 onClick = onForAll,
-                colors = ButtonDefaults.buttonColors(containerColor = DebtRed),
+                colors = ButtonDefaults.buttonColors(containerColor = appColors.owedFill),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -434,7 +290,6 @@ private fun DeleteOwnMessagesDialog(
     )
 }
 
-// ── فقاعة الرسالة ──────────────────────────────────────────────
 @Composable
 private fun ChatBubble(
     msg: ChatMessage,
@@ -449,7 +304,7 @@ private fun ChatBubble(
 
     // ✅ خلفية التحديد مع انيميشن
     val selectedBg by animateColorAsState(
-        targetValue = if (isSelected) Emerald500.copy(0.12f) else Color.Transparent,
+        targetValue = if (isSelected) appColors.brand.copy(0.12f) else Color.Transparent,
         animationSpec = tween(200),
         label = "bubble_bg"
     )
@@ -476,10 +331,10 @@ private fun ChatBubble(
         // أيقونة الطرف الآخر
         if (!isMe) {
             Box(
-                Modifier.size(28.dp).clip(CircleShape).background(Cyan500.copy(0.2f)),
+                Modifier.size(28.dp).clip(CircleShape).background(appColors.brand.copy(0.2f)),
                 Alignment.Center
             ) {
-                Icon(Icons.Rounded.Person, null, tint = Cyan500, modifier = Modifier.size(14.dp))
+                Icon(Icons.Rounded.Person, null, tint = appColors.brand, modifier = Modifier.size(14.dp))
             }
             Spacer(Modifier.width(6.dp))
         }
@@ -487,12 +342,12 @@ private fun ChatBubble(
         // ✅ Checkbox لكل الرسائل في وضع التحديد (ليس فقط رسائلي)
         if (isSelectionMode) {
             val checkBg by animateColorAsState(
-                if (isSelected) Emerald500 else Slate700.copy(0.6f), tween(150), label = "check_bg"
+                if (isSelected) appColors.brand else appColors.textSecondary.copy(0.6f), tween(150), label = "check_bg"
             )
             if (!isMe) {
                 Box(
                     Modifier.size(20.dp).clip(CircleShape).background(checkBg)
-                    .border(1.5.dp, if (isSelected) Emerald500 else Slate400, CircleShape),
+                    .border(1.5.dp, if (isSelected) appColors.brand else appColors.textSubtle, CircleShape),
                     Alignment.Center
                 ) {
                     if (isSelected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
@@ -510,7 +365,7 @@ private fun ChatBubble(
                     bottomStart = 18.dp,
                     bottomEnd = 18.dp
                 ),
-                color = if (isMe) Emerald700 else MaterialTheme.colorScheme.surfaceVariant,
+                color = if (isMe) appColors.brandFill else appColors.cardBackground,
                 modifier = Modifier.widthIn(max = 280.dp)
             ) {
                 if (msg.isDeleted) {
@@ -542,11 +397,11 @@ private fun ChatBubble(
             ) {
                 if (msg.isEdited && !msg.isDeleted) {
                     Text("معدّل", style = MaterialTheme.typography.labelSmall,
-                        color = appColors.textSubtle, fontSize = 9.sp)
+                        color = appColors.textSubtle)
                 }
                 msg.timestamp?.let { java.util.Date(it) }?.let {
                     Text(formatTime(it), style = MaterialTheme.typography.labelSmall,
-                        color = appColors.textSubtle, fontSize = 10.sp)
+                        color = appColors.textSubtle)
                 }
                 if (isMe && !msg.isDeleted) ReadReceipt(msg.status)
             }
@@ -556,11 +411,11 @@ private fun ChatBubble(
         if (isSelectionMode && isMe) {
             Spacer(Modifier.width(6.dp))
             val checkBg by animateColorAsState(
-                if (isSelected) Emerald500 else Slate700.copy(0.6f), tween(150), label = "check_me_bg"
+                if (isSelected) appColors.brand else appColors.textSecondary.copy(0.6f), tween(150), label = "check_me_bg"
             )
             Box(
                 Modifier.size(20.dp).clip(CircleShape).background(checkBg)
-                .border(1.5.dp, if (isSelected) Emerald500 else Slate400, CircleShape),
+                .border(1.5.dp, if (isSelected) appColors.brand else appColors.textSubtle, CircleShape),
                 Alignment.Center
             ) {
                 if (isSelected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
@@ -569,7 +424,6 @@ private fun ChatBubble(
     }
 }
 
-// ── Input Bar ──────────────────────────────────────────────────
 @Composable
 private fun ChatInputBar(
     state: ChatUiState,
@@ -586,14 +440,14 @@ private fun ChatInputBar(
         AnimatedVisibility(state.editingMessage != null) {
             Row(
                 Modifier.fillMaxWidth()
-                .background(Emerald500.copy(0.1f))
+                .background(appColors.brand.copy(0.1f))
                 .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Edit, null, tint = Emerald500, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Edit, null, tint = appColors.brand, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("تعديل الرسالة", style = MaterialTheme.typography.labelMedium,
-                    color = Emerald500, modifier = Modifier.weight(1f))
+                    color = appColors.brand, modifier = Modifier.weight(1f))
                 IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Rounded.Close, stringResource(Res.string.cd_cancel_edit), tint = appColors.textSubtle, modifier = Modifier.size(18.dp))
                 }
@@ -611,46 +465,31 @@ private fun ChatInputBar(
                     Text("اكتب رسالة...", color = appColors.textSubtle)
                 },
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(12.dp),
                 minLines = 1,
                 maxLines = 5,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Emerald500,
+                    focusedBorderColor = appColors.brand,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(0.5f)
                 )
             )
-            FloatingActionButton(
-                onClick = onSend,
-                containerColor = if (state.editingMessage != null) Emerald400 else Emerald500,
-                contentColor = Color.White,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.size(52.dp)
-            ) {
-                Icon(if (state.editingMessage != null) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.Send, null)
-            }
+            FilledIconButton(
+                onClick = onSend, modifier = Modifier.size(52.dp), shape = MaterialTheme.shapes.small,
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = appColors.brandFill, contentColor = Color.White)
+            ) { Icon(if (state.editingMessage != null) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.Send, "إرسال") }
         }
     }
 }
 
-// ── شاشة فارغة ────────────────────────────────────────────────
 @Composable
 private fun EmptyChatState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(), Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Rounded.Forum, null, Modifier.size(72.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.2f))
-            Spacer(Modifier.height(12.dp))
-            Text("ابدأ محادثة مع الإدارة",
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f))
-        }
-    }
+    Box(modifier.fillMaxWidth(), Alignment.Center) { EmptyState(Icons.Rounded.Forum, "ابدأ محادثة مع الإدارة", "") }
 }
 
-// ── علامات القراءة ────────────────────────────────────────────
 @Composable
 private fun ReadReceipt(status: MessageStatus) {
     val color = when (status) {
-        MessageStatus.READ -> Cyan500
+        MessageStatus.READ -> appColors.brand
         else -> appColors.textSubtle
     }
     when (status) {
@@ -663,66 +502,37 @@ private fun ReadReceipt(status: MessageStatus) {
     }
 }
 
-// ── رسالة معلقة ───────────────────────────────────────────────
 @Composable
-private fun PendingBubble(
-    pending: PendingMessage,
-    isSending: Boolean,
-    onRetry: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val alpha by infiniteTransition.animateFloat(
-        0.5f, 1f,
-        infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "alpha"
-    )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Column(horizontalAlignment = Alignment.End) {
-            val bubbleShape = RoundedCornerShape(topStart = 18.dp, topEnd = 4.dp, bottomStart = 18.dp, bottomEnd = 18.dp)
-            Surface(
-                shape = bubbleShape,
-                color = if (pending.isFailed) DebtRed.copy(0.12f) else Color.Transparent,
-                // The sending pulse is painted in the draw phase so it never recomposes the bubble.
-                modifier = Modifier.widthIn(max = 280.dp).then(
-                    if (pending.isFailed) Modifier
-                    else Modifier.drawBehind { drawOutline(bubbleShape.createOutline(size, layoutDirection, this), Emerald500.copy(alpha)) }
-                )
-            ) {
-                Text(pending.text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    color = if (pending.isFailed) DebtRed else Color.White,
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-            Spacer(Modifier.height(3.dp))
-            if (!isSending) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.ErrorOutline, null, tint = if (pending.isFailed) DebtRed else appColors.textSubtle, modifier = Modifier.size(12.dp))
-                    Text(if (pending.isFailed) "فشل الإرسال" else "الإرسال غير مؤكد", style = MaterialTheme.typography.labelSmall, color = if (pending.isFailed) DebtRed else appColors.textSubtle, fontSize = 10.sp)
-                    TextButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                        Text("إعادة", style = MaterialTheme.typography.labelSmall, color = Emerald500, fontSize = 10.sp)
-                    }
-                    TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                        Text("حذف", style = MaterialTheme.typography.labelSmall, color = DebtRed, fontSize = 10.sp)
-                    }
-                }
+private fun PendingBubble(pending: PendingMessage, isSending: Boolean, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        Surface(
+            Modifier.widthIn(max = 280.dp), shape = RoundedCornerShape(12.dp),
+            color = if (pending.isFailed) appColors.owedSoft else appColors.brandSoft
+        ) {
+            Text(pending.text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyLarge, color = appColors.textPrimary)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (isSending) {
+                CircularProgressIndicator(Modifier.size(12.dp), color = appColors.brand, strokeWidth = 1.5.dp)
+                Text("جاري الإرسال...", style = MaterialTheme.typography.labelSmall, color = appColors.textSecondary)
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(10.dp), color = Emerald500, strokeWidth = 1.5.dp)
-                    Text("جاري الإرسال...", style = MaterialTheme.typography.labelSmall,
-                        color = appColors.textSubtle, fontSize = 10.sp)
-                }
+                Text(
+                    if (pending.isFailed) "فشل الإرسال" else "الإرسال غير مؤكد", style = MaterialTheme.typography.labelSmall,
+                    color = if (pending.isFailed) appColors.owed else appColors.textSecondary
+                )
+                TextButton(onClick = onRetry) { Text("إعادة") }
+                TextButton(onClick = onDismiss) { Text("حذف", color = appColors.owed) }
             }
         }
     }
 }
 
-// ── فاصل التاريخ ──────────────────────────────────────────────
 @Composable
 private fun DateDivider(label: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline.copy(0.3f))
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp)
         ) {
@@ -734,7 +544,6 @@ private fun DateDivider(label: String) {
     }
 }
 
-// ── Helpers ───────────────────────────────────────────────────
 private fun formatTime(date: Date): String =
 AppNumberFormat.formatDate("hh:mm a", date)
 

@@ -1,12 +1,12 @@
 package com.trader.salesmanager.desktop
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -108,9 +108,9 @@ class SellerAppTest : ScreenTest() {
         picture("app-home")
         ui.onNodeWithContentDescription("عملية جديدة").performClick()
         waitFor("حفظ العملية")
-        ui.onNode(hasSetTextAction() and hasText("المبلغ الإجمالي ₪ *")).performScrollTo().performTextInput("25.5")
-        ui.onNodeWithText("حفظ العملية").performScrollTo().performClick()
-        waitFor("الرئيسية")
+        ui.onNode(hasSetTextAction() and hasText("المبلغ الإجمالي ₪ *")).assertIsDisplayed().performTextInput("25.5")
+        ui.onNodeWithText("حفظ العملية").assertIsDisplayed().performClick()
+        waitFor("إجمالي اليوم") // the side navigation is always there; this is only on the home page
         runBlocking {
             val sale = database.transactionDao().getAllOnce().single()
             assertEquals(25.5, sale.amount)
@@ -131,7 +131,7 @@ class SellerAppTest : ScreenTest() {
         ui.onNodeWithText("تحديث التطبيق").performScrollTo().performClick()
         waitFor("يوجد تحديث — الإصدار 1.1.0 — اضغط لفتح صفحة التنزيل")
         picture("app-settings")
-        ui.onNodeWithContentDescription("رجوع").performClick()
+        ui.onNode(hasText("الرئيسية") and hasClickAction()).performClick()
         for (page in listOf("طرق الدفع", "النسخ الاحتياطي")) {
             pending = PendingNavigation.SETTINGS
             waitFor("الإعدادات")

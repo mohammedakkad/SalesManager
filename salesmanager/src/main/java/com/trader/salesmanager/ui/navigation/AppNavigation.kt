@@ -1,5 +1,9 @@
 package com.trader.salesmanager.ui.navigation
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.trader.core.data.repository.WelcomeSettingsImpl
+import com.trader.core.data.local.appDataStore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,6 +19,7 @@ fun AppNavigation(
 ) {
     val activationVm: ActivationViewModel = koinViewModel()
     val watcherVm: MerchantWatcherViewModel = koinViewModel()
+    val context = LocalContext.current
     val startupState by activationVm.startupState.collectAsStateWithLifecycle()
 
     SellerNavHost(
@@ -24,6 +29,7 @@ fun AppNavigation(
         onCheckStartup = { activationVm.checkStartup() },
         onDeactivate = { activationVm.deactivate() },
         pendingNavigation = pendingNavigation,
-        onNavigationHandled = onNavigationHandled
+        onNavigationHandled = onNavigationHandled,
+        welcome = remember(context) { WelcomeSettingsImpl(context.appDataStore) }
     )
 }

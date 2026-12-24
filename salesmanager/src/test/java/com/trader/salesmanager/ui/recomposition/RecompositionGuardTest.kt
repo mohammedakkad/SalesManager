@@ -79,7 +79,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
         open { ReportsScreen({}, viewModel = vm) }
         val idle = idle()
         val change = after { flows.getValue("uiState").value = s.copy(netProfit = 990.75) }
-        guard("reports", idle, change, maxApp = 8, allowedNamed = setOf("MetricCard"))
+        guard("reports", idle, change, maxApp = 8, allowedNamed = setOf("Figures", "FactRow")) // the panel with the profit that changed
     }
 
     @Test fun transactionAdd() {
@@ -106,7 +106,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
         open { CustomersScreen({}, {}, {}, viewModel = vm) }
         val idle = idle()
         val change = after { flows.getValue("uiState").value = s.copy(pendingSyncCount = 1) }
-        guard("customers", idle, change, maxApp = 4)
+        guard("customers", idle, change, maxApp = 4, allowedNamed = setOf("PendingTag", "Tag")) // they show the number that changed
     }
 
     @Test fun invoice() {

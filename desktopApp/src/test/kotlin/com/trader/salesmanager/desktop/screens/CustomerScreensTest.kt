@@ -39,7 +39,7 @@ class CustomerScreensTest : ScreenTest() {
         var opened = 0L
         open { CustomersScreen({}, { opened = it }, {}, viewModel = viewModel) }
         passTime(1_000)
-        assertRightOf(ui.onNodeWithText("أ", useUnmergedTree = true), ui.onNodeWithText("أحمد علي", useUnmergedTree = true))
+        assertRightOf(ui.onNodeWithText("أحمد علي", useUnmergedTree = true), ui.onNodeWithContentDescription("حذف الزبون"))
         picture("customers")
         ui.onNodeWithText("أحمد علي").performClick()
         assertEquals(7L, opened)

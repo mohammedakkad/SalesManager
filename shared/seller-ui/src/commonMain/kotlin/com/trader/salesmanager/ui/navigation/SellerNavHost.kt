@@ -1,5 +1,26 @@
 package com.trader.salesmanager.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavGraphBuilder
+import com.trader.core.domain.repository.WelcomeSettings
+import com.trader.salesmanager.ui.components.LocalWideLayout
+import com.trader.salesmanager.ui.start.StartGreen
+import com.trader.salesmanager.ui.start.WelcomeScreen
+import com.trader.salesmanager.ui.theme.appColors
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +37,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
@@ -25,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -56,7 +75,33 @@ fun SellerNavHost(
     onCheckStartup: () -> Unit,
     onDeactivate: () -> Unit,
     pendingNavigation: String? = null,
-    onNavigationHandled: () -> Unit = {}
+    onNavigationHandled: () -> Unit = {},
+    welcome: WelcomeSettings? = null
+) {
+    // The start-up check often ends in the middle of the splash's movement; the movement is short and is let finish once.
+    var introPlayed by rememberSaveable { mutableStateOf(startupState !is StartupState.Checking) }
+    val splash = startupState is StartupState.Checking || !introPlayed
+    Box(Modifier.fillMaxSize()) {
+        SellerContent(
+            splash, screens, startupState, merchantEvents, onCheckStartup, onDeactivate, pendingNavigation, onNavigationHandled, welcome
+        )
+        AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(250))) {
+            SplashCheckScreen(onIntroEnd = { introPlayed = true })
+        }
+    }
+}
+
+@Composable
+private fun SellerContent(
+    splash: Boolean,
+    screens: SellerScreens,
+    startupState: StartupState,
+    merchantEvents: Flow<MerchantEvent>,
+    onCheckStartup: () -> Unit,
+    onDeactivate: () -> Unit,
+    pendingNavigation: String?,
+    onNavigationHandled: () -> Unit,
+    welcome: WelcomeSettings?
 ) {
     val navController = rememberNavController()
     var liveBlockMessage by remember {
@@ -82,7 +127,7 @@ fun SellerNavHost(
         AlertDialog(
             onDismissRequest = {},
             icon = {
-                Icon(Icons.Rounded.Warning, null, tint = Color(0xFFF59E0B))
+                Icon(Icons.Rounded.Warning, null, tint = appColors.owed)
             },
             title = {
                 Text("تنبيه", fontWeight = FontWeight.Bold)
@@ -106,23 +151,26 @@ fun SellerNavHost(
         )
     }
 
-    when (startupState) {
-        is StartupState.Checking -> {
-            SplashCheckScreen()
-            return
-        }
-
-        is StartupState.Blocked -> {
-            BlockedScreen(
-                message = startupState.message,
-                canRetry = startupState.canRetry,
-                onRetry = onCheckStartup
-            )
-            return
-        }
-
-        else -> {
-            /* ACTIVE or NeedActivation — continue to NavHost */
+    if (splash) return
+    if (startupState is StartupState.Blocked) {
+        BlockedScreen(
+            message = startupState.message,
+            canRetry = startupState.canRetry,
+            onRetry = onCheckStartup
+        )
+        return
+    }
+    if (startupState == StartupState.NeedActivation && welcome != null) {
+        var shown by remember { mutableStateOf<Boolean?>(null) }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(welcome) { shown = welcome.wasShown() }
+        when (shown) {
+            null -> { Box(Modifier.fillMaxSize().background(StartGreen)); return }
+            false -> {
+                WelcomeScreen(onDone = { shown = true; scope.launch { welcome.setShown() } })
+                return
+            }
+            else -> Unit
         }
     }
 
@@ -164,15 +212,36 @@ fun SellerNavHost(
         navController.navigateToMainTab(Screen.Home.route, currentRoute)
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    var leaveFor by remember { mutableStateOf<String?>(null) }
+    leaveFor?.let { target ->
+        AlertDialog(
+            onDismissRequest = { leaveFor = null },
+            title = { Text("مغادرة الصفحة؟") },
+            text = { Text("ما كتبته هنا لم يُحفظ بعد، وسيضيع إذا غادرت.") },
+            confirmButton = {
+                TextButton(onClick = { leaveFor = null; navController.openSection(target, currentRoute) }) {
+                    Text("مغادرة", color = appColors.owed)
+                }
+            },
+            dismissButton = { TextButton(onClick = { leaveFor = null }) { Text("البقاء") } }
+        )
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val wide = maxWidth >= 900.dp && currentRoute != Screen.Activation.route
+        CompositionLocalProvider(LocalWideLayout provides wide) {
+        Row(Modifier.fillMaxSize()) {
+        if (wide) {
+            SideNavigation(currentRoute) { target ->
+                if (holdsUnsavedWork(currentRoute)) leaveFor = target else navController.openSection(target, currentRoute)
+            }
+        }
         Scaffold(
+            modifier = Modifier.weight(1f),
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
-                if (showBottomNavigation) {
+                if (showBottomNavigation && !wide) {
                     MainBottomNavigationBar(
                         currentRoute = currentRoute,
                         onTabSelected = { route ->
@@ -238,7 +307,7 @@ fun SellerNavHost(
                     }
                 }
             ) {
-        composable(Screen.Activation.route) {
+        page(Screen.Activation.route, wide = true) {
             screens.Activation(
                 onActivated = onCheckStartup,
                 onFreeStart = {
@@ -251,7 +320,7 @@ fun SellerNavHost(
             )
         }
 
-        composable(Screen.Home.route) {
+        page(Screen.Home.route, wide = true) {
             screens.Home(
                 onNavigateToTransactions = {
                     navController.navigate(Screen.TransactionsList.route)
@@ -273,7 +342,7 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(Screen.CustomersList.route) {
+        page(Screen.CustomersList.route) {
             screens.Customers(
                 onNavigateUp = {
                     navController.navigateToMainTab(Screen.Home.route, currentRoute)
@@ -286,12 +355,12 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(Screen.AddCustomer.route) {
+        page(Screen.AddCustomer.route) {
             screens.AddEditCustomer(customerId = null, onNavigateUp = {
                 navController.navigateUp()
             })
         }
-        composable(
+        page(
             Screen.EditCustomer.route,
             listOf(navArgument("customerId") {
                 type = NavType.LongType
@@ -304,7 +373,7 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(
+        page(
             Screen.CustomerDetails.route,
             listOf(navArgument("customerId") {
                 type = NavType.LongType
@@ -327,7 +396,7 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(Screen.TransactionsList.route) {
+        page(Screen.TransactionsList.route) {
             screens.Transactions(
                 onNavigateUp = {
                     navController.navigateUp()
@@ -340,9 +409,10 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(
+        page(
             Screen.AddTransaction.route,
-            listOf(navArgument("customerId") {
+            wide = true,
+            arguments = listOf(navArgument("customerId") {
                 type = NavType.LongType
                 defaultValue = -1L
             })
@@ -376,9 +446,10 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(
+        page(
             Screen.EditTransaction.route,
-            listOf(navArgument("transactionId") {
+            wide = true,
+            arguments = listOf(navArgument("transactionId") {
                 type = NavType.LongType
             })
         ) { back ->
@@ -406,7 +477,7 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(
+        page(
             Screen.TransactionDetails.route,
             listOf(navArgument("transactionId") {
                 type = NavType.LongType
@@ -428,7 +499,7 @@ fun SellerNavHost(
                     )
                 })
         }
-        composable(Screen.Debts.route) {
+        page(Screen.Debts.route) {
             screens.Debts(
                 onNavigateUp = {
                     navController.navigateToMainTab(Screen.Home.route, currentRoute)
@@ -438,7 +509,7 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(Screen.Reports.route) {
+        page(Screen.Reports.route, wide = true) {
             screens.Reports(
                 onNavigateUp = {
                     navController.navigateToMainTab(Screen.Home.route, currentRoute)
@@ -448,17 +519,17 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(Screen.PaymentMethods.route) {
+        page(Screen.PaymentMethods.route) {
             screens.PaymentMethods(onNavigateUp = {
                 navController.navigateUp()
             })
         }
-        composable(Screen.CashBoxes.route) {
+        page(Screen.CashBoxes.route) {
             screens.CashBoxes(onNavigateUp = {
                 navController.navigateUp()
             })
         }
-        composable(Screen.Settings.route) {
+        page(Screen.Settings.route) {
             screens.Settings(
                 onNavigateUp = {
                     navController.navigateUp()
@@ -477,22 +548,22 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(Screen.Backup.route) {
+        page(Screen.Backup.route) {
             screens.Backup(onNavigateUp = { navController.navigateUp() })
         }
-        composable(Screen.Sessions.route) {
+        page(Screen.Sessions.route) {
             screens.Sessions(
                 onNavigateUp = {
                     navController.navigateUp()
                 }
             )
         }
-        composable(Screen.Chat.route) {
+        page(Screen.Chat.route) {
             screens.Chat(onNavigateUp = {
                 navController.navigateUp()
             })
         }
-        composable(
+        page(
             Screen.DayTransactions.route,
             listOf(navArgument("dateMillis") {
                 type = NavType.LongType
@@ -510,7 +581,7 @@ fun SellerNavHost(
             )
         }
         // ── v2 — المخزن ──────────────────────────────────────────
-        composable(Screen.Inventory.route) {
+        page(Screen.Inventory.route) {
             screens.Inventory(
                 onNavigateUp = {
                     navController.navigateToMainTab(Screen.Home.route, currentRoute)
@@ -531,7 +602,7 @@ fun SellerNavHost(
                 onInitialFilterApplied = { inventoryInitialFilter = null }
             )
         }
-        composable(
+        page(
             Screen.AddProduct.route,
             listOf(navArgument("barcode") {
                 type = NavType.StringType; defaultValue = ""
@@ -546,7 +617,7 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(
+        page(
             Screen.EditProduct.route,
             listOf(navArgument("productId") {
                 type = NavType.StringType
@@ -560,7 +631,7 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(
+        page(
             Screen.ProductDetail.route,
             listOf(navArgument("productId") {
                 type = NavType.StringType
@@ -577,19 +648,19 @@ fun SellerNavHost(
                 }
             )
         }
-        composable(Screen.InventorySession.route) {
+        page(Screen.InventorySession.route) {
             screens.InventorySession(
                 onNavigateUp = {
                     navController.navigateUp()
                 }
             )
         }
-        composable(Screen.StockReports.route) {
+        page(Screen.StockReports.route) {
             screens.StockReports(onNavigateUp = {
                 navController.navigateUp()
             })
         }
-        composable(
+        page(
             Screen.InvoiceItems.route,
             listOf(navArgument("customerName") {
                 type = NavType.StringType
@@ -615,8 +686,8 @@ fun SellerNavHost(
             )
         }
 
-        composable(
-            route = Screen.ReturnProcess.route,
+        page(
+            Screen.ReturnProcess.route,
             arguments = listOf(navArgument("transactionId") {
                 type = NavType.LongType
             })
@@ -635,12 +706,41 @@ fun SellerNavHost(
         }
 
         // ── Phase 4.3 — RBAC / Employees ─────────────────────────
-        composable(Screen.EmployeeManagement.route) {
+        page(Screen.EmployeeManagement.route) {
             screens.EmployeeManagement(
                 onNavigateUp = { navController.navigateUp() }
             )
         }
             }
+        }
+        }
+        }
+    }
+}
+
+/**
+ * A route whose page is a readable column in a wide window; a [wide] page lays itself out over the whole width.
+ */
+private fun NavGraphBuilder.page(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    wide: Boolean = false,
+    content: @Composable (NavBackStackEntry) -> Unit
+) = composable(route, arguments) { entry ->
+    if (wide) content(entry)
+    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = 960.dp).fillMaxSize()) { content(entry) }
+    }
+}
+
+/** From the side navigation: one page above home, so that "back" never walks through a section that was left. */
+private fun NavHostController.openSection(target: String, currentRoute: String?) {
+    when {
+        target == currentRoute || target == Screen.AddTransaction.createRoute() && currentRoute == Screen.AddTransaction.route -> Unit
+        isMainBottomNavRoute(target) && isMainBottomNavRoute(currentRoute) -> navigateToMainTab(target, currentRoute)
+        else -> navigate(target) {
+            if (!isMainBottomNavRoute(currentRoute) || isMainBottomNavRoute(target)) popUpTo(Screen.Home.route)
+            launchSingleTop = true
         }
     }
 }

@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers="w480dp-h900dp")
 class ThemedLiveDataUiTest:AppThemeUiFixture() {
     private fun checkbox(text:String)=ui.onNode(hasText(text) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox))
+    private fun radio(text:String)=ui.onNode(hasText(text) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton))
     @Test fun paidInvoiceFilterSurvivesThemeAndAnInvoiceChangingPaymentStatus(){
         val first=Transaction(1,1,"مدفوع أول",50.0,isPaid=true)
         val second=Transaction(2,2,"معلق ثان",75.0,isPaid=false)
@@ -31,7 +32,7 @@ class ThemedLiveDataUiTest:AppThemeUiFixture() {
         every{repo.getAllTransactions()} returns rows;every{repo.getUnpaidTransactions()} returns MutableStateFlow(listOf(second))
         val vm=owned(TransactionsViewModel(repo,mockk<SaleCommands>(),mockk<ActivationRepository>()));var selected=0L
         showApp{TransactionsScreen({}, {selected=it},{},viewModel=vm)}
-        checkbox("مدفوع").performClick();dark(true)
+        radio("مدفوع").performClick();dark(true)
         ui.onNodeWithText("مدفوع أول").assertExists();ui.onNodeWithText("معلق ثان").assertDoesNotExist()
         ui.runOnIdle{rows.value=listOf(first.copy(isPaid=false),second.copy(isPaid=true))}
         ui.onNodeWithText("مدفوع أول").assertDoesNotExist();ui.onNodeWithText("معلق ثان").performClick()

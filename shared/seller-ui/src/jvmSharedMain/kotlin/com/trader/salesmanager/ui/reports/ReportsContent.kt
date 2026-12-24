@@ -1,16 +1,26 @@
 package com.trader.salesmanager.ui.reports
 
-import org.jetbrains.compose.resources.stringResource
-import com.trader.salesmanager.sharedui.resources.Res
-import com.trader.salesmanager.sharedui.resources.cd_navigate_back
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.trader.salesmanager.ui.components.ScreenHeader
+import com.trader.salesmanager.ui.components.LocalWideLayout
+import com.trader.salesmanager.ui.components.Panel
+import com.trader.salesmanager.ui.components.FactRow
+import com.trader.salesmanager.ui.components.RowDivider
+import com.trader.salesmanager.ui.components.BigAmount
+import com.trader.salesmanager.ui.components.MoneySplitBar
+import com.trader.salesmanager.ui.components.SegmentedChoice
+import com.trader.salesmanager.ui.components.SecondaryButton
+import com.trader.salesmanager.ui.components.EmptyState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.foundation.layout.ColumnScope
 import com.trader.core.util.format.AppNumberFormat
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,42 +36,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.Print
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,12 +62,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.trader.salesmanager.ui.inventory.invoice.formatAmount
@@ -86,15 +76,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.core.domain.model.DebtAging
 import com.trader.core.domain.model.Transaction
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.PaidGreen
-import com.trader.salesmanager.ui.theme.UnpaidAmber
-import com.trader.salesmanager.ui.theme.Violet500
 import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
+import com.trader.salesmanager.ui.theme.appColors
 
 /** What a report file is made for. */
 enum class ReportExportAction {
@@ -117,284 +102,82 @@ fun ReportsContent(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = appColors.screenBackground,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text("التقارير", fontWeight = FontWeight.Bold)
-                },
-                navigationIcon = {
-                    if (showNavigateUp) {
-                        IconButton(onClick = onNavigateUp) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back))
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            if (!isExporting) {
-                                onExportExcel(uiState)
-                            }
-                        }
-                    ) {
-                        if (isExporting) {
-                            CircularProgressIndicator(
-                                Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = Emerald500
-                            )
-                        } else {
-                            Icon(
-                                Icons.Rounded.Analytics,
-                                contentDescription = "تصدير Excel",
-                                tint = Emerald500
-                            )
-                        }
-                    }
+            ScreenHeader("التقارير", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !LocalWideLayout.current }) {
+                if (isExporting) {
+                    Box(Modifier.size(48.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = appColors.brand) }
+                } else {
+                    IconButton(onClick = { onExportExcel(uiState) }) { Icon(Icons.Rounded.TableChart, "تصدير Excel", tint = appColors.brand) }
                 }
-            )
+            }
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        // One column on a phone; a wide window reads its panels side by side.
+        LazyVerticalStaggeredGrid(
+            StaggeredGridCells.Adaptive(400.dp), Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalItemSpacing = 16.dp, horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ── Period Switcher ──────────────────────────────────
+            item(span = StaggeredGridItemSpan.FullLine) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ReportControls(uiState.period, viewModel::setPeriod, !isExporting && uiState.isMonthlyReportReady, isExporting, exportAction, onExportPdf)
+                    Sales(uiState.totalAmount, uiState.txCount, uiState.paidAmount, uiState.unpaidAmount)
+                }
+            }
+            item { Figures(uiState) }
+            if (uiState.isLoading) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    Box(Modifier.fillMaxWidth().height(200.dp), Alignment.Center) { CircularProgressIndicator(color = appColors.brand) }
+                }
+                return@LazyVerticalStaggeredGrid
+            }
             item {
-                PeriodSwitcher(
-                    selected = uiState.period,
-                    onSelect = viewModel::setPeriod
+                CalendarCard(
+                    month = uiState.calendarMonth, year = uiState.calendarYear, dayTotals = uiState.dayTotals, selectedDay = uiState.selectedDay,
+                    onDayClick = viewModel::selectDay, onPrev = viewModel::prevMonth, onNext = viewModel::nextMonth
                 )
             }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            onExportPdf(ReportExportAction.SHARE)
-                        },
-                        enabled = !isExporting && uiState.isMonthlyReportReady,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Emerald500)
-                    ) {
-                        if (isExporting && exportAction == ReportExportAction.SHARE) {
-                            CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(7.dp))
-                        Text("مشاركة PDF", fontWeight = FontWeight.SemiBold)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            onExportPdf(ReportExportAction.PRINT)
-                        },
-                        enabled = !isExporting && uiState.isMonthlyReportReady,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        if (isExporting && exportAction == ReportExportAction.PRINT) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Rounded.Print, null, Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(7.dp))
-                        Text("طباعة")
-                    }
-                }
-            }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SummaryCard(
-                        "إجمالي المبيعات",
-                        uiState.totalAmount,
-                        Emerald500,
-                        Modifier.fillMaxWidth(),
-                        paidAmount = uiState.paidAmount,
-                        unpaidAmount = uiState.unpaidAmount,
-                        txCount = uiState.txCount
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricCard(
-                            "صافي الربح",
-                            uiState.netProfit,
-                            PaidGreen,
-                            Modifier.weight(1f)
-                        )
-                        MetricCard(
-                            "قيمة المخزون",
-                            uiState.inventorySaleValue,
-                            Violet500,
-                            Modifier.weight(1f)
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricCard(
-                            "تكلفة المخزون",
-                            uiState.inventoryCostValue,
-                            UnpaidAmber,
-                            Modifier.weight(1f)
-                        )
-                        MetricCard(
-                            "ديون متأخرة",
-                            uiState.debtAging.totalAmount,
-                            DebtRed,
-                            Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            if (uiState.isLoading) {
+            // Capture once: the lazy item lambda runs later and must not re-read live state.
+            val selectedDay = uiState.selectedDay
+            if (selectedDay != null) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(300.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = Emerald500)
-                    }
-                }
-            } else {
-                item {
-                    CalendarCard(
-                        month = uiState.calendarMonth,
-                        year = uiState.calendarYear,
-                        dayTotals = uiState.dayTotals,
-                        selectedDay = uiState.selectedDay,
-                        onDayClick = viewModel::selectDay,
-                        onPrev = viewModel::prevMonth,
-                        onNext = viewModel::nextMonth
+                    SelectedDayDetail(
+                        onViewTransactions = onViewDayTransactions, day = selectedDay, month = uiState.calendarMonth, year = uiState.calendarYear,
+                        transactions = uiState.selectedDayTransactions, summary = uiState.selectedDaySummary
                     )
                 }
-
-                // Capture once: the lazy item lambda runs later and must not re-read live state.
-                val selectedDay = uiState.selectedDay
-                if (selectedDay != null) {
-                    item {
-                        SelectedDayDetail(
-                            onViewTransactions = onViewDayTransactions,
-                            day = selectedDay,
-                            month = uiState.calendarMonth,
-                            year = uiState.calendarYear,
-                            transactions = uiState.selectedDayTransactions,
-                            summary = uiState.selectedDaySummary
-                        )
-                    }
-                }
-
+            }
+            if (uiState.salesProfitLast7Days.isNotEmpty()) {
                 item {
-                    TodayAnalysisCard(analysis = uiState.todayAnalysis)
-                }
-
-                if (uiState.salesProfitLast7Days.isNotEmpty()) {
-                    item {
-                        ChartCard("المبيعات مقابل الربح - آخر 7 أيام") {
-                            SalesProfitBarChart(
-                                data = uiState.salesProfitLast7Days,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(190.dp)
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    DebtAgingCard(uiState.debtAging)
-                }
-
-                if (uiState.dailySales.isNotEmpty()) {
-                    item {
-                        ChartCard("منحنى المبيعات اليومية") {
-                            LineChart(
-                                uiState.dailySales, Modifier
-                                    .fillMaxWidth()
-                                    .height(180.dp)
-                            )
-                        }
-                    }
-                }
-
-                if (uiState.dailySales.isNotEmpty()) {
-                    item {
-                        ChartCard("مدفوع مقابل غير مدفوع") {
-                            BarChart(
-                                uiState.dailySales, Modifier
-                                    .fillMaxWidth()
-                                    .height(160.dp)
-                            )
-                        }
-                    }
-                }
-
-                if (uiState.paymentShares.isNotEmpty()) {
-                    item {
-                        ChartCard("توزيع طرق الدفع") {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                DonutChart(uiState.paymentShares, Modifier.size(140.dp))
-                                Spacer(Modifier.width(16.dp))
-                                val donutColors = listOf(
-                                    Emerald500,
-                                    Color(0xFF3B82F6),
-                                    Color(0xFFF59E0B),
-                                    Color(0xFFEF4444),
-                                    Color(0xFF8B5CF6)
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    uiState.paymentShares.forEachIndexed { i, share ->
-                                        val total =
-                                            uiState.paymentShares.sumOf {
-                                                it.amount
-                                            }.takeIf {
-                                                it > 0
-                                            }
-                                                ?: 1.0
-                                        LegendItem(
-                                            share.name,
-                                            (share.amount / total * 100).toInt(),
-                                            donutColors[i % donutColors.size]
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (uiState.topSpenders.isNotEmpty()) {
-                    item {
-                        ChartCard("أعلى 5 زبائن شراءً") {
-                            RankList(
-                                uiState.topSpenders,
-                                Emerald500
-                            )
-                        }
-                    }
-                }
-                if (uiState.topDebtors.isNotEmpty()) {
-                    item {
-                        ChartCard("أعلى 5 زبائن ديناً") {
-                            RankList(uiState.topDebtors, DebtRed)
-                        }
+                    ChartPanel("المبيعات مقابل الربح - آخر 7 أيام") {
+                        SalesProfitBarChart(uiState.salesProfitLast7Days, Modifier.fillMaxWidth().height(190.dp))
                     }
                 }
             }
+            item { TodayAnalysis(uiState.todayAnalysis) }
+            item { DebtAges(uiState.debtAging) }
+            if (uiState.dailySales.isNotEmpty()) {
+                item {
+                    ChartPanel("منحنى المبيعات اليومية") { LineChart(uiState.dailySales, Modifier.fillMaxWidth().height(180.dp)) }
+                }
+                item {
+                    ChartPanel("مدفوع مقابل غير مدفوع") {
+                        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            ColorDotLabel("مدفوع", appColors.brand)
+                            ColorDotLabel("غير مدفوع", appColors.owed)
+                        }
+                        BarChart(uiState.dailySales, Modifier.fillMaxWidth().height(160.dp))
+                    }
+                }
+            }
+            if (uiState.paymentShares.isNotEmpty()) item { PaymentShares(uiState.paymentShares) }
+            if (uiState.topSpenders.isNotEmpty()) item { RankPanel("أعلى 5 زبائن شراءً", uiState.topSpenders, appColors.brand) }
+            if (uiState.topDebtors.isNotEmpty()) item { RankPanel("أعلى 5 زبائن ديناً", uiState.topDebtors, appColors.owed) }
         }
     }
 }
 
-// ── التقويم ───────────────────────────────────────────────────
 @Composable
 private fun CalendarCard(
     month: Int, year: Int,
@@ -418,11 +201,8 @@ private fun CalendarCard(
     val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
     val firstDayOfWeek = (cal.get(Calendar.DAY_OF_WEEK) - 1 + 7) % 7 // 0=Sun
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(2.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    Panel {
+        Column(Modifier.padding(vertical = 12.dp)) {
             // رأس التقويم
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -515,13 +295,13 @@ private fun CalendarDay(
     modifier: Modifier, onClick: () -> Unit
 ) {
     val bgColor = when {
-        isSelected -> Emerald500
-        hasData -> Emerald500.copy(alpha = 0.15f + intensity * 0.5f)
+        isSelected -> appColors.brandFill
+        hasData -> appColors.brand.copy(alpha = 0.12f + intensity * 0.3f)
         else -> Color.Transparent
     }
     val textColor = when {
         isSelected -> Color.White
-        isToday -> Emerald500
+        isToday -> appColors.brand
         else -> MaterialTheme.colorScheme.onSurface
     }
 
@@ -541,19 +321,10 @@ private fun CalendarDay(
                 color = textColor,
                 fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal
             )
-            if (hasData && !isSelected) {
-                Box(
-                    Modifier
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(Emerald500)
-                )
-            }
         }
     }
 }
 
-// ── تفاصيل اليوم المحدد ──────────────────────────────────────
 @Composable
 private fun SelectedDayDetail(
     onViewTransactions: (Long) -> Unit = {},
@@ -567,575 +338,128 @@ private fun SelectedDayDetail(
     )
     val (total, paid, unpaid) = summary
 
-    Card(shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(2.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // عنوان
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Emerald500),
-                    Alignment.Center
-                ) {
-                    Text(
-                        "$day", color = Color.White, fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "${arabicMonths[month]} $year",
-                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold
-                )
-            }
+    Panel(title = "$day ${arabicMonths[month]} $year") {
+        if (transactions.isEmpty()) {
+            EmptyState(Icons.Rounded.EventBusy, "لا توجد عمليات في هذا اليوم", "")
+            return@Panel
+        }
+        FactRow("الإجمالي", figure(total))
+        MoneySplitBar(paid, unpaid, Modifier.padding(bottom = 8.dp))
+        transactions.take(5).forEachIndexed { index, sale ->
+            if (index > 0) RowDivider()
+            FactRow(sale.customerName.ifEmpty { "—" }, figure(sale.amount), valueColor = if (sale.isPaid) appColors.textPrimary else appColors.owed)
+        }
+        if (transactions.size > 5) {
+            Text("+ ${transactions.size - 5} عمليات أخرى", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
+        }
+        SecondaryButton("عرض كل العمليات (${transactions.size})", Icons.AutoMirrored.Rounded.OpenInNew, {
+            val date = Calendar.getInstance()
+            date.clear()
+            date.set(year, month, day)
+            onViewTransactions(date.timeInMillis)
+        }, Modifier.fillMaxWidth().padding(vertical = 12.dp))
+    }
+}
 
-            Spacer(Modifier.height(12.dp))
+@Composable
+private fun TodayAnalysis(analysis: TimeOfDayAnalysis) {
+    val slots = listOf("الصباح" to analysis.morningTotal, "الظهيرة" to analysis.afternoonTotal, "المساء" to analysis.eveningTotal)
+    val total = slots.sumOf { it.second }.takeIf { it > 0 } ?: 1.0
+    ChartPanel("تحليل اليوم") {
+        slots.forEach { (label, value) -> MeterRow(label, figure(value), (value / total).toFloat(), appColors.brand) }
+    }
+}
 
-            if (transactions.isEmpty()) {
-                // لا توجد عمليات
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            Icons.Rounded.EventBusy, null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.3f)
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "لا توجد عمليات في هذا اليوم",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.6f),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            } else {
-                // ملخص اليوم
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DaySummaryChip("الإجمالي", total, Emerald500, Modifier.weight(1f))
-                    DaySummaryChip("مدفوع", paid, PaidGreen, Modifier.weight(1f))
-                    DaySummaryChip("معلق", unpaid, DebtRed, Modifier.weight(1f))
-                }
-
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(0.3f))
-                Spacer(Modifier.height(10.dp))
-
-                // قائمة العمليات
-                transactions.take(5).forEach { tx ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(if (tx.isPaid) PaidGreen else UnpaidAmber)
-                        )
-                        Text(
-                            tx.customerName.ifEmpty {
-                                "—"
-                            },
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            AppNumberFormat.number(tx.amount, "%.0f"),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (tx.isPaid) PaidGreen else UnpaidAmber
-                        )
-                    }
-                }
-                if (transactions.size > 5) {
-                    Text(
-                        "+ ${transactions.size - 5} عمليات أخرى",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        val cal = Calendar.getInstance()
-                        cal.set(Calendar.YEAR, year)
-                        cal.set(Calendar.MONTH, month)
-                        cal.set(Calendar.DAY_OF_MONTH, day)
-                        cal.set(Calendar.HOUR_OF_DAY, 0)
-                        cal.set(Calendar.MINUTE, 0)
-                        cal.set(Calendar.SECOND, 0)
-                        cal.set(Calendar.MILLISECOND, 0)
-                        onViewTransactions(cal.timeInMillis)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Emerald500)
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "عرض كل العمليات (${transactions.size})",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
+/** One amount among several: its bar shows its size beside the others. */
+@Composable
+private fun MeterRow(label: String, value: String, share: Float, color: Color) {
+    Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.titleSmall)
+        }
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(appColors.surfaceVariant)) {
+            Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).fillMaxHeight().background(color))
         }
     }
 }
 
 @Composable
-private fun DaySummaryChip(label: String, value: Double, color: Color, modifier: Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), color = color.copy(0.1f)) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = color)
-            Spacer(Modifier.height(2.dp))
-            Text(
-                AppNumberFormat.number(value, "%.0f"),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold, color = color
-            )
-        }
-    }
-}
-
-// ── تحليل اليوم (صباح/ظهر/مساء) ─────────────────────────────
-@Composable
-private fun TodayAnalysisCard(analysis: TimeOfDayAnalysis) {
-    val total = (analysis.morningTotal + analysis.afternoonTotal + analysis.eveningTotal)
-        .takeIf {
-            it > 0
-        } ?: 1.0
-
-    Card(shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(2.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Rounded.Analytics, null,
-                    tint = Violet500, modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "تحليل اليوم",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-
-            listOf(
-                Triple("🌅 الصباح", analysis.morningTotal, Color(0xFFF59E0B)),
-                Triple("☀️ الظهيرة", analysis.afternoonTotal, Color(0xFF06B6D4)),
-                Triple("🌙 المساء", analysis.eveningTotal, Color(0xFF8B5CF6))
-            ).forEach { (label, value, color) ->
-                TimeSlotRow(label, value, (value / total).toFloat(), color)
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun TimeSlotRow(label: String, value: Double, ratio: Float, color: Color) {
-    val progress = remember {
-        Animatable(0f)
-    }
-    LaunchedEffect(ratio) {
-        progress.snapTo(0f)
-        progress.animateTo(ratio, tween(900, easing = FastOutSlowInEasing))
-    }
-    val anim by progress.asState()
-
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-            Text(
-                AppNumberFormat.number(value, "%.0f"),
-                style = MaterialTheme.typography.labelMedium,
-                color = color,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(color.copy(0.12f))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(anim)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Brush.horizontalGradient(listOf(color.copy(0.7f), color)))
-            )
-        }
-    }
-}
-
-// ── الـ Composables المشتركة (من الملف الأصلي) ───────────────
-@Composable
-private fun PeriodSwitcher(
-    selected: ReportPeriod,
-    onSelect: (ReportPeriod) -> Unit
+private fun ReportControls(
+    period: ReportPeriod, onPeriod: (ReportPeriod) -> Unit, canExport: Boolean, isExporting: Boolean, exportAction: ReportExportAction?,
+    onExportPdf: (ReportExportAction) -> Unit
 ) {
-    val allLabels = mapOf(
-        ReportPeriod.TODAY to "اليوم",
-        ReportPeriod.WEEK to "الأسبوع",
-        ReportPeriod.MONTH to "الشهر"
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        allLabels.forEach { (period, label) ->
-            val isSelected = period == selected
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(4.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (isSelected) Emerald500 else Color.Transparent
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                TextButton(
-                    onClick = { onSelect(period) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        label,
-                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryCard(
-    label: String,
-    value: Double,
-    color: Color,
-    modifier: Modifier,
-    paidAmount: Double = 0.0,
-    unpaidAmount: Double = 0.0,
-    txCount: Int = 0
-) {
-    var target by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(value) { target = value.toFloat() }
-    val animated by animateFloatAsState(
-        target, tween(1200, easing = FastOutSlowInEasing), label = "total"
-    )
-
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colorStops = arrayOf(
-                            0.0f to color.copy(alpha = 0.18f),
-                            0.6f to color.copy(alpha = 0.10f),
-                            1.0f to color.copy(alpha = 0.05f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(24.dp)
-                )
-                .border(1.dp, color.copy(alpha = 0.20f), RoundedCornerShape(24.dp))
-                .padding(20.dp)
-        ) {
-            Column {
-                // ── رأس البطاقة ──────────────────────────────────
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(color.copy(alpha = 0.20f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
-                                contentDescription = null,
-                                tint = color,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    if (txCount > 0) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = color.copy(alpha = 0.15f)
-                        ) {
-                            Text(
-                                text = "$txCount عملية",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = color,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // ── الرقم الرئيسي ─────────────────────────────────
-                Text(
-                    text = "₪ ${AppNumberFormat.number(animated, "%,.0f")}",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = color
-                )
-
-                // ── مدفوع / معلق ──────────────────────────────────
-                if (paidAmount > 0 || unpaidAmount > 0) {
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        MiniAmountPill(
-                            label = "مدفوع",
-                            amount = paidAmount,
-                            color = PaidGreen,
-                            icon = Icons.Rounded.CheckCircle,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MiniAmountPill(
-                            label = "معلق",
-                            amount = unpaidAmount,
-                            color = UnpaidAmber,
-                            icon = Icons.Rounded.Schedule,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniAmountPill(
-    label: String,
-    amount: Double,
-    color: Color,
-    icon: ImageVector,
-    modifier: Modifier
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(color.copy(alpha = 0.10f))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-        Column {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.8f))
-            Text(
-                "₪ ${AppNumberFormat.number(amount, "%,.0f")}",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = color
-            )
-        }
-    }
-}
-
-@Composable
-private fun MetricCard(label: String, value: Double, color: Color, modifier: Modifier) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = color.copy(0.1f)),
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                AppNumberFormat.number(value, "%.0f"),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = color
-            )
-        }
-    }
-}
-
-@Composable
-private fun DebtAgingCard(debtAging: DebtAging) {
-    ChartCard("تحليل أعمار الديون") {
-        val rows = listOf(
-            Triple("أقل من أسبوع", debtAging.lessThanWeekAmount, debtAging.lessThanWeekCount),
-            Triple(
-                "أسبوع إلى شهر",
-                debtAging.oneWeekToOneMonthAmount,
-                debtAging.oneWeekToOneMonthCount
-            ),
-            Triple(
-                "شهر إلى 3 أشهر",
-                debtAging.oneMonthToThreeMonthsAmount,
-                debtAging.oneMonthToThreeMonthsCount
-            ),
-            Triple(
-                "أكثر من 3 أشهر",
-                debtAging.moreThanThreeMonthsAmount,
-                debtAging.moreThanThreeMonthsCount
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SegmentedChoice(
+            listOf(ReportPeriod.TODAY to "اليوم", ReportPeriod.WEEK to "الأسبوع", ReportPeriod.MONTH to "الشهر"), period, onPeriod
         )
-        val maxAmount = rows.maxOf {
-            it.second
-        }.takeIf {
-            it > 0
-        } ?: 1.0
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            rows.forEachIndexed { index, row ->
-                val color = when (index) {
-                    0 -> UnpaidAmber
-                    1 -> Color(0xFFF97316)
-                    2 -> Color(0xFFEF4444)
-                    else -> DebtRed
-                }
-                AgingRow(
-                    label = row.first,
-                    amount = row.second,
-                    count = row.third,
-                    ratio = (row.second / maxAmount).toFloat(),
-                    color = color
-                )
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(
+                "مشاركة PDF", Icons.Rounded.Share, { onExportPdf(ReportExportAction.SHARE) }, Modifier.weight(1f), canExport,
+                busy = isExporting && exportAction == ReportExportAction.SHARE
+            )
+            SecondaryButton(
+                "طباعة", Icons.Rounded.Print, { onExportPdf(ReportExportAction.PRINT) }, Modifier.weight(1f), canExport,
+                busy = isExporting && exportAction == ReportExportAction.PRINT
+            )
         }
     }
 }
 
 @Composable
-private fun AgingRow(label: String, amount: Double, count: Int, ratio: Float, color: Color) {
+private fun Sales(total: Double, count: Int, paid: Double, unpaid: Double) {
     Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-            Text(
-                "${AppNumberFormat.number(amount, "%.0f")} · $count",
-                style = MaterialTheme.typography.labelMedium,
-                color = color,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Spacer(Modifier.height(5.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(color.copy(0.12f))
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(ratio.coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(color)
-            )
-        }
+        Text("إجمالي المبيعات", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
+        BigAmount(total)
+        if (count > 0) Text("$count عملية", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
+        if (paid > 0 || unpaid > 0) MoneySplitBar(paid, unpaid, Modifier.padding(top = 12.dp))
     }
 }
 
 @Composable
-private fun ChartCard(title: String, content: @Composable () -> Unit) {
-    Card(shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(2.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            content()
-        }
+private fun Figures(state: ReportsUiState) {
+    val colors = appColors
+    Panel {
+        FactRow("صافي الربح", figure(state.netProfit), valueColor = if (state.netProfit < 0) colors.owed else colors.brand)
+        RowDivider()
+        FactRow("قيمة المخزون", figure(state.inventorySaleValue))
+        RowDivider()
+        FactRow("تكلفة المخزون", figure(state.inventoryCostValue))
+        RowDivider()
+        FactRow("ديون متأخرة", figure(state.debtAging.totalAmount), valueColor = if (state.debtAging.totalAmount > 0) colors.owed else colors.textPrimary)
     }
 }
+
+private fun figure(value: Double) = "₪${AppNumberFormat.number(value, "%,.0f")}"
+
+@Composable
+private fun DebtAges(debts: DebtAging) {
+    val rows = listOf(
+        Triple("أقل من أسبوع", debts.lessThanWeekAmount, debts.lessThanWeekCount),
+        Triple("أسبوع إلى شهر", debts.oneWeekToOneMonthAmount, debts.oneWeekToOneMonthCount),
+        Triple("شهر إلى 3 أشهر", debts.oneMonthToThreeMonthsAmount, debts.oneMonthToThreeMonthsCount),
+        Triple("أكثر من 3 أشهر", debts.moreThanThreeMonthsAmount, debts.moreThanThreeMonthsCount)
+    )
+    val most = rows.maxOf { it.second }.takeIf { it > 0 } ?: 1.0
+    ChartPanel("تحليل أعمار الديون") {
+        rows.forEach { (label, amount, count) -> MeterRow("$label ($count)", figure(amount), (amount / most).toFloat(), appColors.owed) }
+    }
+}
+
+@Composable
+private fun ChartPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Panel(title = title) { Column(Modifier.padding(vertical = 12.dp), content = content) }
+}
+
+/** The first day stands where reading starts, above its own label: a canvas does not turn around by itself. */
+@Composable
+private fun Modifier.fromTheStart(): Modifier = if (LocalLayoutDirection.current == LayoutDirection.Rtl) scale(-1f, 1f) else this
 
 @Composable
 private fun LineChart(data: List<DaySalesEntry>, modifier: Modifier) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(1500, easing = FastOutSlowInEasing))
-    }
-    val anim by progress.asState()
 
-    Canvas(modifier = modifier.semantics {
+    val colors = appColors
+    Canvas(modifier = modifier.fromTheStart().semantics {
         contentDescription = "المبيعات اليومية: " + data.joinToString("; ") { "${it.label}: ${it.total.formatAmount()}" }
     }) {
         if (data.isEmpty()) return@Canvas
@@ -1146,10 +470,10 @@ private fun LineChart(data: List<DaySalesEntry>, modifier: Modifier) {
             Offset(i * stepX, size.height * (1f - (e.total / maxVal).toFloat()))
         }
         val visible = points
-            .take((points.size * anim).toInt().coerceAtLeast(1).coerceAtMost(points.size))
+            .take((points.size).toInt().coerceAtLeast(1).coerceAtMost(points.size))
 
         if (visible.size < 2) {
-            visible.firstOrNull()?.let { drawCircle(Emerald500, 5.dp.toPx(), it) }
+            visible.firstOrNull()?.let { drawCircle(colors.brand, 5.dp.toPx(), it) }
             return@Canvas
         }
 
@@ -1175,59 +499,41 @@ private fun LineChart(data: List<DaySalesEntry>, modifier: Modifier) {
             close()
         }
 
-        // Vertical gradient fill — rich Emerald to transparent for a "2026 premium" feel.
-        drawPath(
-            fillPath,
-            Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.0f to Emerald500.copy(alpha = 0.40f),
-                    0.6f to Emerald500.copy(alpha = 0.12f),
-                    1.0f to Color.Transparent
-                ),
-                startY = 0f,
-                endY = size.height
-            )
-        )
-
+        drawPath(fillPath, colors.brand.copy(alpha = .12f))
         // Smooth Bezier stroke
-        drawPath(linePath, Emerald500, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(linePath, colors.brand, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
 
         // Data-point dots
         visible.forEach { pt ->
-            drawCircle(Color.White, 5.dp.toPx(), pt)
-            drawCircle(Emerald500, 3.dp.toPx(), pt)
+            drawCircle(colors.cardBackground, 5.dp.toPx(), pt)
+            drawCircle(colors.brand, 3.dp.toPx(), pt)
         }
     }
 }
 
 @Composable
 private fun BarChart(data: List<DaySalesEntry>, modifier: Modifier) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(1200, easing = FastOutSlowInEasing))
-    }
-    val anim by progress.asState()
 
-    Canvas(modifier = modifier.semantics {
+    val colors = appColors
+    Canvas(modifier = modifier.fromTheStart().semantics {
         contentDescription = "المدفوع وغير المدفوع: " + data.joinToString("; ") { "${it.label}: مدفوع ${it.paid.formatAmount()}، غير مدفوع ${(it.total - it.paid).formatAmount()}" }
     }) {
         if (data.isEmpty()) return@Canvas
 
         val maxVal = data.maxOf { it.total }.takeIf { it > 0 } ?: 1.0
         val groupW = size.width / data.size
-        val barW = groupW * 0.35f
+        val barW = (groupW * 0.35f).coerceAtMost(28.dp.toPx())
         val r = 6.dp.toPx()
 
         data.forEachIndexed { i, entry ->
-            val left = i * groupW + barW * 0.2f
-            val paidH = (entry.paid / maxVal * size.height * anim).toFloat().coerceAtLeast(0f)
-            val unpaidH = ((entry.total - entry.paid) / maxVal * size.height * anim)
+            val left = i * groupW + groupW / 2 - barW - 1.dp.toPx()
+            val paidH = (entry.paid / maxVal * size.height).toFloat().coerceAtLeast(0f)
+            val unpaidH = ((entry.total - entry.paid) / maxVal * size.height)
                 .toFloat().coerceAtLeast(0f)
 
             // Paid bar — top-only rounded corners for a modern card-bar look
             drawTopRoundedBar(
-                color = PaidGreen,
+                color = colors.brand,
                 left = left,
                 barWidth = barW,
                 barHeight = paidH,
@@ -1237,7 +543,7 @@ private fun BarChart(data: List<DaySalesEntry>, modifier: Modifier) {
 
             // Unpaid bar
             drawTopRoundedBar(
-                color = DebtRed.copy(alpha = 0.75f),
+                color = colors.owed.copy(alpha = 0.75f),
                 left = left + barW + 2.dp.toPx(),
                 barWidth = barW,
                 barHeight = unpaidH,
@@ -1279,14 +585,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTopRoundedBar(
 
 @Composable
 private fun SalesProfitBarChart(data: List<SalesProfitDayEntry>, modifier: Modifier) {
-    val progress = remember {
-        Animatable(0f)
-    }
-    LaunchedEffect(data) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(1200, easing = FastOutSlowInEasing))
-    }
-    val anim by progress.asState()
+    val colors = appColors
 
     val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
     val axisColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
@@ -1299,11 +598,11 @@ private fun SalesProfitBarChart(data: List<SalesProfitDayEntry>, modifier: Modif
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ColorDotLabel("المبيعات", Emerald500)
-            ColorDotLabel("الربح", Cyan500)
+            ColorDotLabel("المبيعات", appColors.brand)
+            ColorDotLabel("الربح", appColors.series)
         }
 
-        Canvas(modifier = modifier.semantics {
+        Canvas(modifier = modifier.fromTheStart().semantics {
             contentDescription = "المبيعات والربح: " + data.joinToString("; ") {
                 "${it.label}: مبيعات ${it.sales.formatAmount()}، ربح ${it.profit.formatAmount()}"
             }
@@ -1357,16 +656,16 @@ private fun SalesProfitBarChart(data: List<SalesProfitDayEntry>, modifier: Modif
 
             data.forEachIndexed { index, entry ->
                 val inner = groupWidth - 2f * pairPadding
-                val barW = max((inner - gap) / 2f, 2.dp.toPx())
+                val barW = max((inner - gap) / 2f, 2.dp.toPx()).coerceAtMost(28.dp.toPx())
                 val pairWidth = barW * 2f + gap
                 val groupLeft = index * groupWidth
                 val startX = groupLeft + (groupWidth - pairWidth) / 2f
                 val salesLeft = startX
                 val profitLeft = startX + barW + gap
 
-                val salesH = (entry.sales / maxUp * posSpan * anim).toFloat().coerceAtLeast(0f)
+                val salesH = (entry.sales / maxUp * posSpan).toFloat().coerceAtLeast(0f)
                 drawRoundRect(
-                    color = Emerald500,
+                    color = colors.brand,
                     topLeft = Offset(salesLeft, yZero - salesH),
                     size = Size(barW, salesH),
                     cornerRadius = cornerRadius
@@ -1374,18 +673,18 @@ private fun SalesProfitBarChart(data: List<SalesProfitDayEntry>, modifier: Modif
 
                 if (entry.profit >= 0) {
                     val profitH =
-                        (entry.profit / maxUp * posSpan * anim).toFloat().coerceAtLeast(0f)
+                        (entry.profit / maxUp * posSpan).toFloat().coerceAtLeast(0f)
                     drawRoundRect(
-                        color = Cyan500,
+                        color = colors.series,
                         topLeft = Offset(profitLeft, yZero - profitH),
                         size = Size(barW, profitH),
                         cornerRadius = cornerRadius
                     )
                 } else {
                     val profitH =
-                        (-entry.profit / safeMaxDown * negSpan * anim).toFloat().coerceAtLeast(0f)
+                        (-entry.profit / safeMaxDown * negSpan).toFloat().coerceAtLeast(0f)
                     drawRoundRect(
-                        color = DebtRed,
+                        color = colors.owed,
                         topLeft = Offset(profitLeft, yZero),
                         size = Size(barW, profitH),
                         cornerRadius = cornerRadius
@@ -1442,23 +741,7 @@ private fun ColorDotLabel(label: String, color: Color) {
 
 @Composable
 private fun DonutChart(data: List<PaymentShare>, modifier: Modifier) {
-    val donutColors = listOf(
-        Emerald500,
-        Color(0xFF3B82F6),
-        Color(0xFFF59E0B),
-        Color(0xFFEF4444),
-        Color(0xFF8B5CF6)
-    )
-    val progress = remember {
-        Animatable(0f)
-    }
-    LaunchedEffect(Unit) {
-        progress.snapTo(0f); progress.animateTo(
-        1f,
-        tween(1400, easing = FastOutSlowInEasing)
-    )
-    }
-    val anim by progress.asState()
+    val donutColors = shareColors()
     val total = data.sumOf {
         it.amount
     }.takeIf {
@@ -1472,92 +755,39 @@ private fun DonutChart(data: List<PaymentShare>, modifier: Modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
         var startAngle = -90f
         data.forEachIndexed { i, share ->
-            val sweep = (share.amount / total * 360 * anim).toFloat()
+            val sweep = (share.amount / total * 360).toFloat()
             drawArc(
                 donutColors[i % donutColors.size], startAngle, sweep, false,
                 Offset(center.x - radius, center.y - radius),
-                Size(radius * 2, radius * 2), style = Stroke(stroke, cap = StrokeCap.Round)
+                Size(radius * 2, radius * 2), style = Stroke(stroke)
             )
             startAngle += sweep
         }
     }
 }
 
+/** The parts of the ring, in the order of the legend. Red stays out: it means debt everywhere else. */
 @Composable
-private fun LegendItem(label: String, percent: Int, color: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(
-            Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Text("$label ($percent%)", style = MaterialTheme.typography.labelSmall)
-    }
-}
+private fun shareColors() = listOf(appColors.brand, appColors.series, appColors.warning, appColors.textSecondary, appColors.textSubtle)
 
 @Composable
-private fun RankList(items: List<CustomerRank>, color: Color) {
-    val maxVal = items.maxOfOrNull {
-        it.amount
-    }?.takeIf {
-        it > 0
-    } ?: 1.0
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEachIndexed { i, item ->
-            val barProgress = remember {
-                Animatable(0f)
-            }
-            LaunchedEffect(item.amount) {
-                barProgress.snapTo(0f)
-                barProgress.animateTo(
-                    (item.amount / maxVal).toFloat(),
-                    tween(900, i * 100, FastOutSlowInEasing)
-                )
-            }
-            val prog by barProgress.asState()
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    "${i + 1}", style = MaterialTheme.typography.labelSmall,
-                    color = color, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp)
-                )
-                Column(Modifier.weight(1f)) {
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                        Text(
-                            item.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            AppNumberFormat.number(item.amount, "%.0f"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = color
-                        )
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(color.copy(0.15f))
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(prog)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(color)
-                        )
-                    }
+private fun PaymentShares(shares: List<PaymentShare>) {
+    val colors = shareColors()
+    val total = shares.sumOf { it.amount }.takeIf { it > 0 } ?: 1.0
+    ChartPanel("توزيع طرق الدفع") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            DonutChart(shares, Modifier.size(140.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                shares.forEachIndexed { index, share ->
+                    ColorDotLabel("${share.name} (${(share.amount / total * 100).toInt()}%)", colors[index % colors.size])
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RankPanel(title: String, customers: List<CustomerRank>, color: Color) {
+    val most = customers.maxOf { it.amount }.takeIf { it > 0 } ?: 1.0
+    ChartPanel(title) { customers.forEach { MeterRow(it.name, figure(it.amount), (it.amount / most).toFloat(), color) } }
 }

@@ -31,7 +31,7 @@ class ChatSelectionBoundaryUiTest:OfflineSellerUiTest() {
     }
     @Test fun ownSingleSelectionOffersEditAndDelegatesTheSelectedAction() {
         selected(ChatMessage("a","own","tenant"));render()
-        ui.onNodeWithText("محددة").assertExists()
+        ui.onNodeWithText("1 محددة").assertExists()
         ui.onAllNodes(hasClickAction() and !hasSetTextAction()).assertCountEquals(5)
         ui.onAllNodes(hasClickAction() and !hasSetTextAction())[2].performClick()
         verify(exactly=1) { vm.startEditSelected() };verify(exactly=0) { vm.requestDeleteSelected() }
@@ -39,7 +39,7 @@ class ChatSelectionBoundaryUiTest:OfflineSellerUiTest() {
     @Test fun foreignMultiSelectionCopiesThroughTheActualClipboardAndClosesSelection() {
         selected(ChatMessage("a","first","admin"),ChatMessage("b","second","admin"))
         every { vm.buildCopyText() } returns "first\nsecond";render()
-        ui.onNodeWithText("محددات").assertExists();ui.onAllNodes(hasClickAction() and !hasSetTextAction()).assertCountEquals(4)
+        ui.onNodeWithText("2 محددات").assertExists();ui.onAllNodes(hasClickAction() and !hasSetTextAction()).assertCountEquals(4)
         ui.onAllNodes(hasClickAction() and !hasSetTextAction())[1].performClick()
         val clipboard=activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         assertEquals("first\nsecond",clipboard.primaryClip!!.getItemAt(0).text.toString())

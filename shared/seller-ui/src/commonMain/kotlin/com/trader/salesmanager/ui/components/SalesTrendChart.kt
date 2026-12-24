@@ -21,8 +21,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.Emerald500
 import com.trader.salesmanager.ui.theme.appColors
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -103,9 +101,9 @@ fun SalesTrendChart(
             lineTo(points.first().x, zero)
             close()
         }
-        drawPath(area, Brush.verticalGradient(listOf(Emerald500.copy(alpha = 0.28f), Cyan500.copy(alpha = 0.04f)), plotTop, plotBottom))
-        if (points.size == 1) drawCircle(Emerald500, 4.dp.toPx(), points.first())
-        else drawPath(line, Emerald500, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(area, Brush.verticalGradient(listOf(colors.brand.copy(alpha = 0.20f), colors.brand.copy(alpha = 0.02f)), plotTop, plotBottom))
+        if (points.size == 1) drawCircle(colors.brand, 4.dp.toPx(), points.first())
+        else drawPath(line, colors.brand, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 

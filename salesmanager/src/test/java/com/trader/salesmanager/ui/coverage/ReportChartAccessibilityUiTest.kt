@@ -49,7 +49,7 @@ class ReportChartAccessibilityUiTest:OfflineSellerUiTest() {
     }
     @Test fun paymentDonutExposesAmountsAndDrawsTheMajorShareLarger(){
         report(ReportsUiState(paymentShares=listOf(PaymentShare("نقد",75.0),PaymentShare("دين",25.0))),"توزيع طرق الدفع")
-        val d="طرق الدفع: نقد: 75.00; دين: 25.00";val green=countPixels(d,near(Emerald500));val blue=countPixels(d,near(Color(0xFF3B82F6)))
+        val d="طرق الدفع: نقد: 75.00; دين: 25.00";val green=countPixels(d,near(Emerald500));val blue=countPixels(d,near(Cyan500))
         assertTrue("Donut shares do not match their values: $green/$blue",blue>20&&green>blue*1.5)
     }
     @Test fun profitChartExposesSignedLossAndKeepsAllThreeSeriesVisible(){
@@ -63,6 +63,6 @@ class ReportChartAccessibilityUiTest:OfflineSellerUiTest() {
     }
     @Test fun zeroPaymentSharesRemainAccessibleWithoutInventingAPositiveArc(){
         report(ReportsUiState(paymentShares=listOf(PaymentShare("نقد",0.0),PaymentShare("دين",0.0))),"توزيع طرق الدفع")
-        val d="طرق الدفع: نقد: 0.00; دين: 0.00";assertEquals(0,countPixels(d,near(Emerald500)));assertEquals(0,countPixels(d,near(Color(0xFF3B82F6))))
+        val d="طرق الدفع: نقد: 0.00; دين: 0.00";assertEquals(0,countPixels(d,near(Emerald500)));assertEquals(0,countPixels(d,near(Cyan500)))
     }
 }

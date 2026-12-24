@@ -1,5 +1,11 @@
 package com.trader.salesmanager.desktop
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.trader.core.domain.repository.WelcomeSettings
+import kotlin.test.assertTrue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -44,9 +50,14 @@ class SellerNavHostTest {
     private var pending by mutableStateOf<String?>(null)
     private var deactivated = 0
 
+    private var welcome: WelcomeSettings? = null
+    private var width by mutableStateOf(800.dp)
+
     private fun open() {
         ui.setContent {
-            SellerNavHost(screens, startup, events, {}, { deactivated++ }, pending, { pending = null })
+            Box(Modifier.requiredSize(width, 700.dp)) {
+                SellerNavHost(screens, startup, events, {}, { deactivated++ }, pending, { pending = null }, welcome)
+            }
         }
         ui.waitForIdle()
     }
@@ -99,6 +110,80 @@ class SellerNavHostTest {
         assertEquals(1, deactivated)
         assertEquals("activation", screens.current)
         ui.onNodeWithContentDescription("الديون").assertDoesNotExist()
+    }
+
+    @Test fun aWideWindowKeepsTheNavigationBesideEveryPage() {
+        width = 1000.dp
+        open()
+        ui.onNodeWithText("الديون").performClick().assertIsSelected()
+        assertEquals("debts", screens.current)
+        ui.onNodeWithText("الإعدادات").performClick().assertIsSelected()
+        assertEquals("settings", screens.current)
+        ui.onNodeWithText("الدعم الفني").performClick().assertIsSelected()
+        assertEquals("chat", screens.current)
+        ui.runOnIdle { screens.up() } // one page above home, however many sections were opened
+        ui.waitForIdle()
+        assertEquals("home", screens.current)
+        ui.onNodeWithText("الرئيسية").assertIsSelected()
+    }
+
+    @Test fun leavingAnUnsavedSaleFromTheSideAsksFirst() {
+        width = 1000.dp
+        open()
+        ui.onNodeWithContentDescription("عملية جديدة").performClick()
+        ui.waitForIdle()
+        assertEquals("sale:null:null", screens.current)
+        ui.onNodeWithText("الزبائن").performClick()
+        ui.onNodeWithText("البقاء").performClick()
+        ui.waitForIdle()
+        assertEquals("sale:null:null", screens.current)
+        ui.onNodeWithText("الزبائن").performClick()
+        ui.onNodeWithText("مغادرة").performClick()
+        ui.waitForIdle()
+        assertEquals("customers", screens.current)
+    }
+
+    @Test fun resizingTheWindowKeepsThePage() {
+        open()
+        ui.runOnIdle { screens.customer(42) }
+        ui.waitForIdle()
+        width = 1000.dp
+        ui.waitForIdle()
+        ui.onNodeWithText("الزبائن").assertIsSelected()
+        assertEquals("customer:42", screens.current)
+        width = 500.dp
+        ui.waitForIdle()
+        ui.onNodeWithText("الزبائن").assertDoesNotExist()
+        ui.onNodeWithText("customer:42").assertExists()
+    }
+
+    @Test fun theWelcomePagesAreShownOnceBeforeTheFirstSignIn() {
+        var shown = false
+        welcome = object : WelcomeSettings {
+            override suspend fun wasShown() = shown
+            override suspend fun setShown() { shown = true }
+        }
+        startup = StartupState.NeedActivation
+        open()
+        assertEquals("", screens.current)
+        ui.onNodeWithText("تخطّي").performClick()
+        ui.waitForIdle()
+        assertEquals("activation", screens.current)
+        assertTrue(shown)
+        startup = StartupState.Checking
+        ui.waitForIdle()
+        startup = StartupState.NeedActivation
+        ui.waitForIdle()
+        ui.onNodeWithText("تخطّي").assertDoesNotExist()
+    }
+
+    @Test fun aSignedInMerchantNeverSeesTheWelcomePages() {
+        welcome = object : WelcomeSettings {
+            override suspend fun wasShown() = false
+            override suspend fun setShown() = error("not asked for")
+        }
+        open()
+        assertEquals("home", screens.current)
     }
 }
 

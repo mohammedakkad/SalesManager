@@ -1,21 +1,20 @@
 package com.trader.salesmanager.ui.inventory.invoice
 
-import androidx.compose.animation.AnimatedContent
+import com.trader.salesmanager.ui.components.ScreenHeader
+import com.trader.salesmanager.ui.components.BottomActionBar
+import com.trader.salesmanager.ui.components.PrimaryButton
+import com.trader.salesmanager.ui.components.ModernSearchBar
+import com.trader.salesmanager.ui.components.EmptyState
+import com.trader.salesmanager.ui.components.Notice
+import com.trader.salesmanager.ui.components.Panel
+import com.trader.salesmanager.ui.components.RowDivider
+import com.trader.salesmanager.ui.components.Tag
+import com.trader.salesmanager.ui.components.panelItems
+import com.trader.salesmanager.ui.components.QuantityStepper
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,46 +22,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,26 +58,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.core.domain.model.ProductUnit
 import com.trader.core.domain.model.ProductWithUnits
 import com.trader.core.domain.model.UnitType
 import com.trader.salesmanager.ui.input.OnUsbScan
 import com.trader.salesmanager.ui.scanner.BarcodeScanner
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.UnpaidAmber
-import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
 
 /** Collects the products of a sale with their quantities and prices, and returns them once confirmed. */
@@ -135,7 +108,7 @@ fun InvoiceItemsContent(
                 barcodeNotFound = null
             },
             icon = {
-                Icon(Icons.Rounded.QrCodeScanner, null, tint = UnpaidAmber)
+                Icon(Icons.Rounded.QrCodeScanner, null, tint = appColors.owed)
             },
             title = {
                 Text("باركود غير موجود", fontWeight = FontWeight.Bold)
@@ -150,7 +123,7 @@ fun InvoiceItemsContent(
                     Text("حسناً")
                 }
             },
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(12.dp)
         )
     }
 
@@ -205,81 +178,36 @@ fun InvoiceItemsContent(
         return
     }
 
-    Scaffold(containerColor = appColors.screenBackground) {
-        padding ->
-        Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-
-            // ── Header ──────────────────────────────────────────────
-            Box(
-                Modifier.fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Violet500, Cyan500)))
-                .padding(top = 48.dp, bottom = 16.dp, start = 16.dp, end = 16.dp)
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onNavigateUp) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "رجوع", tint = Color.White)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text("أصناف الفاتورة", fontWeight = FontWeight.Bold,
-                                color = Color.White, style = MaterialTheme.typography.titleLarge)
-                            Text("الزبون: $customerName", color = Color.White.copy(0.75f),
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (barcodeScanner != null) {
-                            IconButton(
-                                onClick = {
-                                    showScanner = true
-                                },
-                                modifier = Modifier.clip(CircleShape).background(Color.White.copy(0.15f))
-                            ) {
-                                Icon(Icons.Rounded.QrCodeScanner, "مسح الباركود", tint = Color.White)
-                            }
-                        }
-                        IconButton(
-                            onClick = {
-                                showSearch = !showSearch
-                            },
-                            modifier = Modifier.clip(CircleShape).background(Color.White.copy(0.15f))
-                        ) {
-                            Icon(Icons.Rounded.Search, "البحث عن صنف", tint = if (showSearch) Cyan500 else Color.White)
-                        }
-                    }
-
-                    AnimatedVisibility(showSearch) {
-                        Column {
-                            Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(
-                                value = state.searchQuery,
-                                onValueChange = viewModel::setQuery,
-                                placeholder = {
-                                    Text("ابحث عن صنف...", color = Color.White.copy(0.5f))
-                                },
-                                singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.White.copy(0.5f),
-                                    unfocusedBorderColor = Color.White.copy(0.25f),
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    focusedContainerColor = Color.White.copy(0.1f),
-                                    unfocusedContainerColor = Color.White.copy(0.07f)
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            AnimatedVisibility(state.searchResults.isNotEmpty()) {
-                                Card(
-                                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = appColors.cardBackground)
-                                ) {
-                                    state.searchResults.forEach {
-                                        product ->
-                                        SearchResultItem(product = product, onSelect = {
-                                            unit ->
-                                            viewModel.addProductWithUnit(product, unit)
-                                            showSearch = false
-                                        })
+    Scaffold(
+        containerColor = appColors.screenBackground,
+        topBar = {
+            ScreenHeader("أصناف الفاتورة", subtitle = "الزبون: $customerName", onNavigateUp = onNavigateUp) {
+                if (barcodeScanner != null) {
+                    IconButton(onClick = { showScanner = true }) { Icon(Icons.Rounded.QrCodeScanner, "مسح الباركود", tint = appColors.brand) }
+                }
+                IconButton(onClick = { showSearch = !showSearch }) {
+                    Icon(Icons.Rounded.Search, "البحث عن صنف", tint = if (showSearch) appColors.brand else appColors.textPrimary)
+                }
+            }
+        },
+        bottomBar = {
+            val lines = state.lines
+            val total = state.totalAmount
+            ConfirmBar(lines.size, total, state.hasOverStockWarnings, remember(lines, total, onConfirm) { { onConfirm(lines, total) } })
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            AnimatedVisibility(showSearch) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                    ModernSearchBar(state.searchQuery, viewModel::setQuery, placeholder = "ابحث عن صنف...")
+                    if (state.searchResults.isNotEmpty()) {
+                        Panel(Modifier.padding(top = 8.dp).heightIn(max = 320.dp)) {
+                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                                state.searchResults.forEachIndexed { index, product ->
+                                    if (index > 0) RowDivider()
+                                    SearchResult(product) { unit ->
+                                        viewModel.addProductWithUnit(product, unit)
+                                        showSearch = false
                                     }
                                 }
                             }
@@ -287,501 +215,98 @@ fun InvoiceItemsContent(
                     }
                 }
             }
-
-            // ── ملخص ──────────────────────────────────────────────
-            AnimatedVisibility(state.lines.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                    .fillMaxWidth()
-                    .background(appColors.cardBackground)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("${state.lines.size} صنف",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textSecondary)
-                    Text("الإجمالي: ₪${state.totalAmount.formatAmount()}",
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Violet500)
-                }
-            }
-
-            // ── قائمة الأصناف ────────────────────────────────────
             if (state.lines.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.ShoppingCart, null,
-                            Modifier.size(64.dp), tint = appColors.textSubtle)
-                        Spacer(Modifier.height(12.dp))
-                        Text("لا توجد أصناف بعد", color = appColors.textSubtle)
-                        Text("امسح باركود أو ابحث عن صنف",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textSubtle)
-                    }
+                    EmptyState(Icons.Rounded.ShoppingCart, "لا توجد أصناف بعد", "امسح باركود أو ابحث عن صنف")
                 }
             } else {
-                LazyColumn(
-                    Modifier.weight(1f),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(state.lines, key = {
-                        _, l -> l.tempId
-                    }) {
-                        index, line ->
-                        InvoiceLineCard(
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    panelItems(state.lines.withIndex().toList(), key = { it.value.tempId }) { (index, line) ->
+                        InvoiceLineRow(
                             line = line,
-                            onEdit = {
-                                editingIndex = index
-                            }, // ✅ نحفظ الـ index فقط
-                            onIncrement = {
-                                viewModel.updateDisplayQty(index, line.displayQty + 1)
-                            },
-                            onDecrement = {
-                                viewModel.updateDisplayQty(index, line.displayQty - 1)
-                            }
+                            onEdit = { editingIndex = index },
+                            onIncrement = { viewModel.updateDisplayQty(index, line.displayQty + 1) },
+                            onDecrement = { viewModel.updateDisplayQty(index, line.displayQty - 1) }
                         )
                     }
-                    item {
-                        Spacer(Modifier.height(80.dp))
-                    }
-                }
-            }
-
-            // ✅ Banner تحذير عام عند تجاوز أي صنف للمخزون
-            AnimatedVisibility(visible = state.hasOverStockWarnings) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = DebtRed.copy(0.1f)
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.Warning, null,
-                            tint = DebtRed, modifier = Modifier.size(18.dp))
-                        Text(
-                            "بعض الأصناف تتجاوز الكمية المتاحة في المخزون",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DebtRed,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            // ── زر التأكيد ────────────────────────────────────────
-            Surface(
-                Modifier.fillMaxWidth(),
-                shadowElevation = 8.dp,
-                color = appColors.cardBackground
-            ) {
-                Button(
-                    onClick = {
-                        onConfirm(state.lines, state.totalAmount)
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    // ✅ اللون يتغير: Violet عادي → Amber عند وجود تجاوز
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (state.hasOverStockWarnings) UnpaidAmber else Violet500
-                    ),
-                    enabled = state.lines.isNotEmpty()
-                ) {
-                    Icon(
-                        if (state.hasOverStockWarnings) Icons.Rounded.Warning else Icons.Rounded.CheckCircle,
-                        null, modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        when {
-                            state.lines.isEmpty() -> "أضف أصناف أولاً"
-                            state.hasOverStockWarnings -> "تأكيد رغم تجاوز المخزون  ₪${state.totalAmount.formatAmount()}"
-                            else -> "تأكيد  ₪${state.totalAmount.formatAmount()}"
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
                 }
             }
         }
     }
 }
 
-// ── بطاقة صنف واحد ───────────────────────────────────────────────
+/** The warning stays beside the button that it is about. */
 @Composable
-private fun InvoiceLineCard(
-    line: InvoiceLineItem,
-    onEdit: () -> Unit,
-    onIncrement: () -> Unit,
-    onDecrement: () -> Unit
-) {
-    // ── الألوان المتحركة حسب حالة المخزون ────────────────────────
-    val accentColor by animateColorAsState(
-        targetValue = if (line.isOverStock) DebtRed else Emerald500,
-        animationSpec = tween(400),
-        label = "accent"
-    )
-    val qtyColor by animateColorAsState(
-        targetValue = if (line.isOverStock) DebtRed else appColors.textPrimary,
-        animationSpec = tween(300),
-        label = "qty_color"
-    )
+private fun ConfirmBar(count: Int, total: Double, overStock: Boolean, onConfirm: () -> Unit) {
+    BottomActionBar {
+        AnimatedVisibility(overStock) {
+            Notice("بعض الأصناف تتجاوز الكمية المتاحة في المخزون", Icons.Rounded.Warning, Modifier.padding(bottom = 10.dp), warning = true)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (count > 0) {
+                Text("$count صنف", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
+            }
+            PrimaryButton(
+                when {
+                    count == 0 -> "أضف أصناف أولاً"
+                    overStock -> "تأكيد رغم تجاوز المخزون  ₪${total.formatAmount()}"
+                    else -> "تأكيد  ₪${total.formatAmount()}"
+                },
+                onConfirm, Modifier.weight(1f), enabled = count > 0
+            )
+        }
+    }
+}
 
-    // نسبة الاستخدام للـ progress bar (بين 0 و 1، يتجاوز 1 عند الـ overstock)
-    val usageRatio = if (line.stockAvailable > 0 && line.stockAvailable != Double.MAX_VALUE)
-        (line.quantity / line.stockAvailable).coerceAtMost(2.0).toFloat() else 0f
-
-    val progressColor by animateColorAsState(
-        targetValue = when {
-            usageRatio >= 1f -> DebtRed
-            usageRatio >= 0.75f -> UnpaidAmber
-            else -> Emerald500
-        },
-        animationSpec = tween(400),
-        label = "progress"
-    )
-    val progressWidth by animateFloatAsState(
-        targetValue = usageRatio.coerceAtMost(1f),
-        animationSpec = tween(600, easing = FastOutSlowInEasing),
-        label = "progress_w"
-    )
-
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (line.isOverStock) 4.dp else 2.dp),
-        colors = CardDefaults.cardColors(containerColor = appColors.cardBackground)
-    ) {
-        Column {
-            Row(Modifier.fillMaxWidth()) {
-
-                // ── شريط ملون رأسي على اليسار ────────────────────
-                Box(
-                    modifier = Modifier
-                    .width(4.dp)
-                    .height(80.dp)
-                    .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 0.dp))
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = if (line.isOverStock)
-                                listOf(DebtRed, DebtRed.copy(0.5f))
-                            else
-                                listOf(Emerald500, Cyan500)
-                        )
-                    )
+@Composable
+private fun InvoiceLineRow(line: InvoiceLineItem, onEdit: () -> Unit, onIncrement: () -> Unit, onDecrement: () -> Unit) {
+    val name = "${line.product.product.name} (${line.selectedUnit.unitLabel})"
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(line.product.product.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "₪${line.effectivePrice.formatAmount()} / ${line.selectedUnit.unitLabel}",
+                    style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary
                 )
-
-                // ── محتوى البطاقة ─────────────────────────────────
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-
-                    // ── أيقونة الصنف ──────────────────────────────
-                    Box(
-                        modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(accentColor.copy(0.1f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = line.product.product.name.firstOrNull()?.toString() ?: "؟",
-                            color = accentColor,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-
-                    // ── اسم الصنف + badges ────────────────────────
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = line.product.product.name,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = appColors.textPrimary
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // وحدة
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = appColors.surfaceVariant
-                            ) {
-                                Text(
-                                    line.selectedUnit.unitLabel,
-                                    Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = appColors.textSecondary
-                                )
-                            }
-                            // كيلو label
-                            if (line.kgLabel.isNotEmpty()) {
-                                Text(line.kgLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Cyan500)
-                            }
-                            // سعر معدّل badge
-                            if (line.customPrice != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = UnpaidAmber.copy(0.12f)
-                                ) {
-                                    Text("معدّل",
-                                        Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = UnpaidAmber,
-                                        fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                        // سعر الوحدة
-                        Text(
-                            "₪${line.effectivePrice.formatAmount()} / ${line.selectedUnit.unitLabel}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = appColors.textSubtle
-                        )
-                    }
-
-                    // ── عداد الكمية ───────────────────────────────
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(0.dp)
-                        ) {
-                            // زر ناقص
-                            Box(
-                                Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(DebtRed.copy(0.08f))
-                                .clickable {
-                                    onDecrement()
-                                },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.Remove, "تقليل كمية ${line.product.product.name} (${line.selectedUnit.unitLabel})",
-                                    tint = DebtRed,
-                                    modifier = Modifier.size(16.dp))
-                            }
-
-                            // الكمية بـ AnimatedContent
-                            AnimatedContent(
-                                targetState = line.displayQtyLabel,
-                                transitionSpec = {
-                                    (slideInVertically {
-                                        -it
-                                    } + fadeIn()) togetherWith
-                                    (slideOutVertically {
-                                        it
-                                    } + fadeOut())
-                                },
-                                modifier = Modifier.widthIn(min = 50.dp),
-                                label = "qty"
-                            ) {
-                                label ->
-                                Text(
-                                    text = label,
-                                    modifier = Modifier.padding(horizontal = 8.dp),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    textAlign = TextAlign.Center,
-                                    color = qtyColor
-                                )
-                            }
-
-                            // زر زائد
-                            Box(
-                                Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Emerald500.copy(0.08f))
-                                .clickable {
-                                    onIncrement()
-                                },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.Add, "زيادة كمية ${line.product.product.name} (${line.selectedUnit.unitLabel})",
-                                    tint = Emerald500,
-                                    modifier = Modifier.size(16.dp))
-                            }
-                        }
-
-                        // السعر الإجمالي + زر تعديل
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                "₪${line.totalPrice.formatAmount()}",
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Violet500
-                            )
-                            Box(
-                                Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Violet500.copy(0.12f))
-                                .clickable {
-                                    onEdit()
-                                },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.Edit, "تعديل ${line.product.product.name} (${line.selectedUnit.unitLabel})",
-                                    tint = Violet500,
-                                    modifier = Modifier.size(12.dp))
-                            }
-                        }
-                    }
+            }
+            if (line.customPrice != null) Tag("معدّل", appColors.warning, appColors.warningSoft)
+            Text("₪${line.totalPrice.formatAmount()}", style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "تعديل $name", Modifier.size(20.dp), tint = appColors.brand) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                if (line.kgLabel.isNotEmpty()) Text(line.kgLabel, style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
+                if (line.isOverStock) {
+                    Text(
+                        "نقص ${line.overStockAmount.formatQty()} ${line.selectedUnit.unitLabel}",
+                        style = MaterialTheme.typography.labelLarge, color = appColors.warning
+                    )
+                    Text(
+                        "${line.quantity.formatQty()} من ${line.stockAvailable.formatQty()} متاح",
+                        style = MaterialTheme.typography.bodySmall, color = appColors.warning
+                    )
+                } else if (line.stockAvailable != Double.MAX_VALUE) {
+                    Text("متاح: ${line.stockAvailable.formatQty()}", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
                 }
             }
-
-            // ── شريط تقدم المخزون ─────────────────────────────────
-            if (line.stockAvailable != Double.MAX_VALUE) {
-                Column(
-                    Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // شريط التقدم
-                    Box(
-                        Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(appColors.divider)
-                    ) {
-                        Box(
-                            Modifier
-                            .fillMaxWidth(progressWidth)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(progressColor, progressColor.copy(0.7f))
-                                )
-                            )
-                        )
-                    }
-
-                    // نص الحالة
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // ✅ حالة overstock — chip أنيق بدل نص أحمر بارد
-                        AnimatedVisibility(
-                            visible = line.isOverStock,
-                            enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
-                            exit = scaleOut() + fadeOut()
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = DebtRed.copy(0.1f)
-                            ) {
-                                Row(
-                                    Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Rounded.TrendingUp, null,
-                                        tint = DebtRed,
-                                        modifier = Modifier.size(12.dp))
-                                    Text(
-                                        "نقص ${line.overStockAmount.formatQty()} ${line.selectedUnit.unitLabel}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = DebtRed,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 10.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        // المتاح / المطلوب
-                        Text(
-                            if (line.isOverStock)
-                                "${line.quantity.formatQty()} من ${line.stockAvailable.formatQty()} متاح"
-                            else
-                                "متاح: ${line.stockAvailable.formatQty()}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (line.isOverStock) DebtRed.copy(0.8f) else appColors.textSubtle,
-                            fontSize = 10.sp
-                        )
-                    }
-                }
-            }
+            QuantityStepper(line.displayQtyLabel, "تقليل كمية $name", "زيادة كمية $name", onDecrement, onIncrement)
         }
     }
 }
 
-// ── نتيجة بحث ────────────────────────────────────────────────────
+/** A product with one unit is added with one press; otherwise each unit has its own line. */
 @Composable
-private fun SearchResultItem(product: ProductWithUnits, onSelect: (ProductUnit) -> Unit) {
-    Column {
-        if (product.units.size == 1) {
-            Row(
-                modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    onSelect(product.units.first())
-                }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(product.product.name, Modifier.weight(1f),
-                    fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = appColors.textPrimary)
-                Text("₪${product.units.first().price.formatAmount()}",
-                    color = Violet500,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        } else {
-            Text(product.product.name,
-                Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.bodyMedium,
-                color = appColors.textPrimary)
-            product.units.forEach {
-                unit ->
-                Row(
-                    modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        onSelect(unit)
-                    }
-                    .padding(horizontal = 24.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(unit.unitLabel,
-                        color = appColors.textSecondary,
-                        style = MaterialTheme.typography.bodySmall)
-                    Text("₪${unit.price.formatAmount()}",
-                        color = Violet500,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.bodySmall)
-                }
-            }
+private fun SearchResult(product: ProductWithUnits, onSelect: (ProductUnit) -> Unit) {
+    product.units.forEach { unit ->
+        Row(
+            Modifier.fillMaxWidth().clickable { onSelect(unit) }.heightIn(min = 48.dp).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(product.product.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (product.units.size > 1) Text(unit.unitLabel, style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
+            Text("₪${unit.price.formatAmount()}", style = MaterialTheme.typography.titleSmall)
         }
-        HorizontalDivider(color = appColors.divider)
     }
 }
 
@@ -822,7 +347,7 @@ private fun EditLineDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(12.dp),
         title = {
             Text(line.product.product.name,
                 fontWeight = FontWeight.Bold,
@@ -848,8 +373,8 @@ private fun EditLineDialog(
                                     Text(unit.unitLabel)
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Violet500.copy(0.15f),
-                                    selectedLabelColor = Violet500
+                                    selectedContainerColor = appColors.brand.copy(0.15f),
+                                    selectedLabelColor = appColors.brand
                                 )
                             )
                         }
@@ -883,8 +408,8 @@ private fun EditLineDialog(
                                     Text(wu.labelAr)
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Cyan500.copy(0.15f),
-                                    selectedLabelColor = Cyan500,
+                                    selectedContainerColor = appColors.brand.copy(0.15f),
+                                    selectedLabelColor = appColors.brand,
                                     containerColor = appColors.cardBackground,
                                     labelColor = appColors.textSecondary
                                 )
@@ -897,13 +422,13 @@ private fun EditLineDialog(
                         val kgEquiv = toKgQuantity(enteredQty, selectedWeightUnit)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Cyan500.copy(0.1f)
+                            color = appColors.brand.copy(0.1f)
                         ) {
                             Text(
                                 "= ${kgEquiv.formatQty()} كيلو",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Cyan500,
+                                color = appColors.brand,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -952,7 +477,7 @@ private fun EditLineDialog(
                     onDismiss()
                 },
                 enabled = (qtyInput.toSafeDouble() ?: 0.0) > 0,
-                colors = ButtonDefaults.buttonColors(containerColor = Violet500)
+                colors = ButtonDefaults.buttonColors(containerColor = appColors.brandFill)
             ) {
                 Text("تطبيق")
             }
@@ -962,7 +487,7 @@ private fun EditLineDialog(
                 TextButton(onClick = {
                     onRemove(); onDismiss()
                 }) {
-                    Text("حذف", color = DebtRed)
+                    Text("حذف", color = appColors.owed)
                 }
                 OutlinedButton(onClick = onDismiss) {
                     Text("إلغاء")
@@ -971,6 +496,3 @@ private fun EditLineDialog(
         }
     )
 }
-
-@Composable
-private fun rememberScrollState() = androidx.compose.foundation.rememberScrollState()

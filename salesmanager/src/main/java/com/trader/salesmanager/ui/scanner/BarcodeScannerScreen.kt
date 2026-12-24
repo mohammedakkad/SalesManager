@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.scanner
 
+import com.trader.salesmanager.ui.theme.Emerald400
 import org.jetbrains.compose.resources.stringResource
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_close_scanner
@@ -69,8 +70,6 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.trader.salesmanager.ui.theme.Cyan500
-import com.trader.salesmanager.ui.theme.Emerald500
 import java.util.concurrent.Executors
 
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
@@ -179,6 +178,7 @@ fun BarcodeScannerScreen(
             )
 
             // إطار المسح
+            val frame = Emerald400 // over the camera picture, in both themes
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.size(300.dp, 180.dp).drawWithContent {
@@ -186,13 +186,13 @@ fun BarcodeScannerScreen(
                         val lineY = scanLineY * size.height
                         drawLine(
                             brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(Color.Transparent, Emerald500, Color.Transparent)
+                                listOf(Color.Transparent, frame, Color.Transparent)
                             ),
                             start = Offset(0f, lineY), end = Offset(size.width, lineY),
                             strokeWidth = 3.dp.toPx()
                         )
                         drawRoundRect(
-                            Emerald500.copy(0.6f),
+                            frame.copy(0.6f),
                             cornerRadius = CornerRadius(12.dp.toPx()),
                             style = Stroke(3.dp.toPx())
                         )
@@ -228,7 +228,7 @@ fun BarcodeScannerScreen(
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(0.5f))
             ) {
                 Icon(if (torchEnabled) Icons.Rounded.FlashOff else Icons.Rounded.FlashOn,
-                    stringResource(if (torchEnabled) Res.string.cd_torch_off else Res.string.cd_torch_on), tint = if (torchEnabled) Cyan500 else Color.White)
+                    stringResource(if (torchEnabled) Res.string.cd_torch_off else Res.string.cd_torch_on), tint = if (torchEnabled) Emerald400 else Color.White)
             }
         }
     }

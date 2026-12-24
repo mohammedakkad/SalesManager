@@ -1,9 +1,13 @@
 package com.trader.salesmanager.ui.coverage
 
+import kotlinx.coroutines.runBlocking
+import com.trader.core.data.repository.WelcomeSettingsImpl
+import com.trader.core.data.local.appDataStore
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.compose.ui.test.*
 import com.trader.core.domain.model.*
 import com.trader.core.domain.repository.*
-import com.trader.core.sync.GlobalSyncState
 import com.trader.salesmanager.MainActivity
 import com.trader.salesmanager.ui.activation.*
 import com.trader.salesmanager.ui.home.*
@@ -26,9 +30,6 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.koin.core.module.dsl.viewModel
-import org.koin.core.context.loadKoinModules
-import org.koin.dsl.module
 
 /** Real NavHost, notification entry points and invoice SavedStateHandle round trips; no real backend. */
 @RunWith(RobolectricTestRunner::class)
@@ -63,11 +64,25 @@ class NavigationDestinationsUiTest:OfflineNavigationFixture() {
         var handled=0;show{AppNavigation("unknown-offline-action"){handled++}}
         ui.onNodeWithText("مدير المبيعات").assertExists();assertEquals(0,handled)
     }
+    /** The settings file outlives one test in the same process, so each case states what it starts from. */
+    private fun welcomed(before:Boolean)=runBlocking{
+        activity.appDataStore.edit{it[booleanPreferencesKey("welcome_shown")]=before}
+        assertEquals(before,WelcomeSettingsImpl(activity.appDataStore).wasShown())
+    }
+    private fun awaitText(text:String)=ui.waitUntil(5000){ui.waitForIdle();ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
     @Test fun notificationCannotBypassAnUnactivatedStartup() {
-        startup.value=StartupState.NeedActivation;var handled=0
+        welcomed(true);startup.value=StartupState.NeedActivation;var handled=0
         show{AppNavigation(MainActivity.NAV_SETTINGS){handled++}}
-        ui.onNodeWithText("كود التفعيل").assertExists();assertEquals(0,handled)
+        awaitText("كود التفعيل");assertEquals(0,handled)
         ui.onNode(hasText("المخزن") and isSelectable()).assertDoesNotExist()
+    }
+    @Test fun notificationOnANewInstallationMeetsTheWelcomeAndThenTheCode() {
+        welcomed(false);startup.value=StartupState.NeedActivation;var handled=0
+        show{AppNavigation(MainActivity.NAV_SETTINGS){handled++}}
+        awaitText("تخطّي");ui.onNodeWithText("كود التفعيل").assertDoesNotExist();assertEquals(0,handled)
+        ui.onNodeWithText("تخطّي").performClick()
+        awaitText("كود التفعيل");assertEquals(0,handled)
+        ui.waitUntil(5000){runBlocking{WelcomeSettingsImpl(activity.appDataStore).wasShown()}}
     }
     @Test fun freeStartupUsesTheSameLowStockEntryContract() {
         startup.value=StartupState.ProceedFree;var handled=0

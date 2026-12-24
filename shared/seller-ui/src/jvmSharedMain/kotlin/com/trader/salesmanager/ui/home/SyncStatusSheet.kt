@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
@@ -67,12 +66,9 @@ import com.trader.core.sync.GlobalSyncState
 import com.trader.core.sync.UnsyncedItem
 import com.trader.core.sync.UnsyncedItemType
 import com.trader.salesmanager.ui.components.EmptyState
-import com.trader.salesmanager.ui.theme.DebtRed
-import com.trader.salesmanager.ui.theme.Emerald500
-import com.trader.salesmanager.ui.theme.PaidGreen
-import com.trader.salesmanager.ui.theme.UnpaidAmber
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.trader.salesmanager.ui.theme.appColors
 
 @Composable
 fun SyncStatusIconButton(
@@ -89,15 +85,12 @@ fun SyncStatusIconButton(
 @Composable
 private fun SyncedIconButton(onClick: () -> Unit) {
     IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(0.2f))
+        onClick = onClick
     ) {
         Icon(
             Icons.Rounded.CloudDone,
             contentDescription = stringResource(Res.string.sync_status_synced_desc),
-            tint = Color.White.copy(alpha = 0.85f),
+            tint = appColors.textSecondary,
             modifier = Modifier.size(22.dp)
         )
     }
@@ -116,15 +109,12 @@ private fun PendingIconButton(onClick: () -> Unit) {
         label = "rotation"
     )
     IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(0.2f))
+        onClick = onClick
     ) {
         Icon(
             Icons.Rounded.CloudSync,
             contentDescription = stringResource(Res.string.sync_status_pending_desc),
-            tint = UnpaidAmber,
+            tint = appColors.warning,
             modifier = Modifier
                 .size(22.dp)
                 .graphicsLayer { rotationZ = rotation }
@@ -145,15 +135,12 @@ private fun FailedIconButton(onClick: () -> Unit) {
         label = "pulse"
     )
     IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(0.2f))
+        onClick = onClick
     ) {
         Icon(
             Icons.Rounded.SyncProblem,
             contentDescription = stringResource(Res.string.sync_status_failed_desc),
-            tint = DebtRed,
+            tint = appColors.owed,
             // Single-colour icon: layer alpha equals tint alpha, but is applied without recomposition.
             modifier = Modifier.size(22.dp).graphicsLayer { alpha = pulseAlpha; compositingStrategy = CompositingStrategy.ModulateAlpha }
         )
@@ -240,19 +227,19 @@ private fun SheetHeader(syncState: GlobalSyncState) {
         val (icon, color, title, subtitle) = when (syncState) {
             is GlobalSyncState.AllSynced -> SheetHeaderData(
                 Icons.Rounded.CloudDone,
-                PaidGreen,
+                appColors.brand,
                 stringResource(Res.string.sync_sheet_title_synced),
                 stringResource(Res.string.sync_sheet_subtitle_synced)
             )
             is GlobalSyncState.Pending -> SheetHeaderData(
                 Icons.Rounded.CloudSync,
-                UnpaidAmber,
+                appColors.warning,
                 stringResource(Res.string.sync_sheet_title_pending),
                 stringResource(Res.string.sync_sheet_subtitle_pending, AppNumberFormat.number(syncState.count, "%d"))
             )
             is GlobalSyncState.Failed -> SheetHeaderData(
                 Icons.Rounded.SyncProblem,
-                DebtRed,
+                appColors.owed,
                 stringResource(Res.string.sync_sheet_title_failed),
                 stringResource(Res.string.sync_sheet_subtitle_failed, AppNumberFormat.number(syncState.count, "%d"))
             )
@@ -260,7 +247,7 @@ private fun SheetHeader(syncState: GlobalSyncState) {
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(color.copy(0.12f)),
             contentAlignment = Alignment.Center
         ) {
@@ -297,8 +284,8 @@ private fun RetryButton(
     Button(
         onClick = { if (!isSyncing) onClick() },
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Emerald500)
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = appColors.brandFill)
     ) {
         if (isSyncing) {
             CircularProgressIndicator(
@@ -327,9 +314,9 @@ private fun RetryButton(
 @Composable
 private fun UnsyncedItemRow(item: UnsyncedItem) {
     val statusColor = when (item.syncStatus) {
-        SyncStatus.FAILED -> DebtRed
-        SyncStatus.PENDING -> UnpaidAmber
-        else -> PaidGreen
+        SyncStatus.FAILED -> appColors.owed
+        SyncStatus.PENDING -> appColors.warning
+        else -> appColors.brand
     }
     val typeIcon = when (item.type) {
         UnsyncedItemType.TRANSACTION -> Icons.Rounded.Receipt
@@ -344,7 +331,7 @@ private fun UnsyncedItemRow(item: UnsyncedItem) {
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(0.5f),
         tonalElevation = 0.dp
     ) {
@@ -358,7 +345,7 @@ private fun UnsyncedItemRow(item: UnsyncedItem) {
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(statusColor.copy(0.1f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -372,7 +359,7 @@ private fun UnsyncedItemRow(item: UnsyncedItem) {
                 overflow = TextOverflow.Ellipsis
             )
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = statusColor.copy(0.12f)
             ) {
                 Text(
