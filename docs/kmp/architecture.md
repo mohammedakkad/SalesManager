@@ -109,6 +109,9 @@ and `sm/` means `salesmanager/src/main/java/com/trader/salesmanager/`.
 | `core/util`, `core/sync`, `core/device`, `core/worker` | mixed, see the per-file inventory | K2.4, K3.5, K4.5 |
 | `admin/src/main` | stays in `:admin` | K10 |
 
+`sellerDataModule` in `core-remote` wires the repositories, sale commands and synchronization for Android and the desktop; each
+application adds its database, settings file, connectivity and `MerchantDataGate`.
+
 `:app` is emptied step by step. The master prompt does not say when it is removed; that decision is open.
 
 ### Conflicts to resolve during the moves

@@ -8,7 +8,10 @@ import com.trader.core.domain.model.UnitType
 import com.trader.core.domain.repository.ProductRepository
 import com.trader.core.domain.repository.TransactionRepository
 import kotlinx.coroutines.flow.Flow
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -45,7 +48,9 @@ data class StockReportsUiState(
 
 class StockReportsViewModel(
     private val productRepo: ProductRepository,
-    private val transactionRepo: TransactionRepository
+    private val transactionRepo: TransactionRepository,
+    /** Where the stock and the whole sales history are added up; the applications keep it off the main thread. */
+    calculation: CoroutineContext = EmptyCoroutineContext
 ) : ViewModel() {
 
     val uiState: StateFlow<StockReportsUiState> = combine(
@@ -90,7 +95,7 @@ class StockReportsViewModel(
             totalProductsValue = totalValue,
             isLoading = false
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StockReportsUiState())
+    }.flowOn(calculation).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StockReportsUiState())
 
     private fun buildCashFlow(): Flow<CashSummary> {
         val now = System.currentTimeMillis()

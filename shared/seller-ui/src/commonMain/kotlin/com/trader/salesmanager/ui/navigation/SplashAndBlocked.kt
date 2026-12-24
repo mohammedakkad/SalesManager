@@ -111,7 +111,7 @@ fun BlockedScreen(message: String, canRetry: Boolean, onRetry: () -> Unit) {
             elevation = CardDefaults.cardElevation(0.dp)
         ) {
             Column(
-                modifier = Modifier.padding(32.dp),
+                modifier = Modifier.fillMaxWidth().padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Icon

@@ -72,6 +72,7 @@ import com.trader.salesmanager.ui.transactions.details.TransactionDetailsViewMod
 import com.trader.salesmanager.ui.transactions.list.TransactionsScreen
 import com.trader.salesmanager.ui.transactions.list.TransactionsViewModel
 import com.trader.salesmanager.util.invoiceText
+import kotlinx.coroutines.Dispatchers
 import org.koin.core.Koin
 
 /** The view model of the current screen (back stack entry), built from the application's [Koin]. */
@@ -209,7 +210,7 @@ internal class DesktopSellerScreens(private val koin: Koin, private val say: (St
     override fun Reports(onNavigateUp: () -> Unit, onViewDayTransactions: (Long) -> Unit) {
         val actions = actions()
         val storeName = storeName()
-        val viewModel = koin.screenModel { ReportsViewModel(get(), get(), get()) }
+        val viewModel = koin.screenModel { ReportsViewModel(get(), get(), get(), Dispatchers.Default) }
         ReportsContent(
             onNavigateUp = onNavigateUp,
             onViewDayTransactions = onViewDayTransactions,
@@ -332,7 +333,7 @@ internal class DesktopSellerScreens(private val koin: Koin, private val say: (St
 
     @Composable
     override fun StockReports(onNavigateUp: () -> Unit) =
-        StockReportsScreen(onNavigateUp, koin.screenModel { StockReportsViewModel(get(), get()) })
+        StockReportsScreen(onNavigateUp, koin.screenModel { StockReportsViewModel(get(), get(), Dispatchers.Default) })
 
     @Composable
     override fun InvoiceItems(

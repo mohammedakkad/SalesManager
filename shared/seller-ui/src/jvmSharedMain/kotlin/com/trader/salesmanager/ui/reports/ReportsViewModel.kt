@@ -14,12 +14,15 @@ import com.trader.core.domain.repository.TransactionRepository
 import com.trader.core.util.DateUtils.todayEnd
 import com.trader.core.util.DateUtils.todayStart
 import com.trader.salesmanager.util.pdf.ReportPdfGenerator
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -84,7 +87,9 @@ data class ReportsUiState(
 class ReportsViewModel(
     private val txRepo: TransactionRepository,
     private val customerRepo: CustomerRepository,
-    private val reportsRepo: ReportsRepository
+    private val reportsRepo: ReportsRepository,
+    /** Where the whole sales history is added up; the applications keep it off the main thread. */
+    private val calculation: CoroutineContext = EmptyCoroutineContext
 ) : ViewModel() {
 
     private val _period = MutableStateFlow(ReportPeriod.MONTH)
@@ -172,7 +177,7 @@ class ReportsViewModel(
                     year = year,
                     selectedDay = selectedDay
                 )
-            }.collect { baseState ->
+            }.flowOn(calculation).collect { baseState ->
                 _uiState.update { current ->
                     val monthlyReportMatches =
                         current.monthlyReportMonth == baseState.calendarMonth &&
@@ -333,11 +338,9 @@ class ReportsViewModel(
 
     private fun buildDayTotals(all: List<Transaction>, month: Int, year: Int): Map<Int, Double> {
         val cal = Calendar.getInstance()
+        val (start, end) = monthRange(month, year)
         return all
-            .filter { tx ->
-                cal.timeInMillis = tx.date
-                cal.get(Calendar.MONTH) == month && cal.get(Calendar.YEAR) == year
-            }
+            .filter { it.date in start..end }
             .groupBy { tx ->
                 cal.timeInMillis = tx.date
                 cal.get(Calendar.DAY_OF_MONTH)
@@ -346,12 +349,10 @@ class ReportsViewModel(
     }
 
     private fun transactionsForDay(all: List<Transaction>, day: Int, month: Int, year: Int): List<Transaction> {
+        val (start, end) = monthRange(month, year)
         val cal = Calendar.getInstance()
         return all.filter { tx ->
-            cal.timeInMillis = tx.date
-            cal.get(Calendar.DAY_OF_MONTH) == day &&
-                cal.get(Calendar.MONTH) == month &&
-                cal.get(Calendar.YEAR) == year
+            tx.date in start..end && cal.apply { timeInMillis = tx.date }.get(Calendar.DAY_OF_MONTH) == day
         }.sortedByDescending { it.date }
     }
 
@@ -493,11 +494,13 @@ class ReportsViewModel(
         val dailyMap = mutableMapOf<String, Pair<Double, Double>>()
         // Sort by (month, day) from the date itself, never by parsing the display label.
         val dayOrder = mutableMapOf<String, Int>()
+        val labels = HashMap<Int, String>() // formatting a date is slow; a day has many sales
         val calendar = Calendar.getInstance()
         filtered.forEach { tx ->
-            val label = AppNumberFormat.formatDate("dd/MM", Date(tx.date))
             calendar.timeInMillis = tx.date
-            dayOrder[label] = calendar.get(Calendar.MONTH) * 100 + calendar.get(Calendar.DAY_OF_MONTH)
+            val day = calendar.get(Calendar.MONTH) * 100 + calendar.get(Calendar.DAY_OF_MONTH)
+            val label = labels.getOrPut(day) { AppNumberFormat.formatDate("dd/MM", Date(tx.date)) }
+            dayOrder[label] = day
             val (t, p) = dailyMap.getOrDefault(label, 0.0 to 0.0)
             dailyMap[label] = (t + tx.amount) to (p + if (tx.isPaid) tx.amount else 0.0)
         }

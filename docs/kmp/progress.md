@@ -128,7 +128,7 @@ screens only in tests until the whole set has moved.
 | Stock count; stock reports | same commit | nothing | `StockScreensTest` |
 | Activation; employees; sessions | same commit | nothing | `AccountScreensTest` |
 | Chat; home | same commit | chat: the back button | `HomeAndChatScreensTest` |
-| Reports | "feat(kmp): K7 share the reports and backup screens" | the Excel and PDF files with their share sheet, the print service | `ReportsScreenTest` |
+| Reports | `2b8849e` | the Excel and PDF files with their share sheet, the print service | `ReportsScreenTest` |
 | Backup | same commit | `BackupViewModel` and `BackupManager`: file picker, share sheet, toasts | `BackupScreenTest` |
 | Splash, blocked | K5.4 | nothing | `StartScreensTest` |
 
@@ -139,8 +139,6 @@ screens only in tests until the whole set has moved.
   function was renamed; every limit is unchanged.
 - The backup page texts moved to the shared resources; the messages of `BackupViewModel` stay in the Android ones. The two
   Android tests that read the moved texts now take them from the shared resources; what they check is unchanged.
-- For K8: the desktop needs its own backup and export actions behind these screens, and the blocked page is not centred in
-  a wide window.
 
 - [x] move it with its components, without changing behaviour;  
   - commit: see the table · evidence: the table above
@@ -152,17 +150,37 @@ screens only in tests until the whole set has moved.
   - commit: see the table · evidence: labels moved with the code; `RecompositionGuardTest` and `IconButtonAccessibility` tests pass
 
 ### K8 — Desktop app experience
-- [ ] K8.1 Window: minimum size, remembered size and position, title, icon. Use the existing `WideScreenContainer` for wide windows.  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K8.2 Keyboard: shortcuts for the main actions; Tab order; Enter submits forms; a USB barcode scanner fills the active product search.  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K8.3 System tray and notifications (chat messages, sync failures, low stock) while the app runs.  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K8.4 Single instance (a second launch focuses the window). Graceful shutdown flushes the outbox.  
-  - commit: _pending_ · evidence: _pending_
-- [ ] K8.5 Logging to `%APPDATA%\SalesManager\logs` with rotation. No secrets or personal data in logs (test).  
-  - commit: _pending_ · evidence: _pending_
+**Wiring first.** The desktop had screens without data and data without screens. Now `sellerDataModule` (`:shared:core-remote`)
+builds the repositories, sale commands and synchronization for both applications (`60687fb`, `6767d45`), and
+`DesktopSellerScreens` connects all routes of the shared graph. Files, printing, Excel, backup and one database per merchant:
+`838a6f1`. `SellerAppTest` runs the application without a server: a sale goes from the form into the database and the outbox.
 
+- [x] K8.1 Window: minimum size, remembered size and position, title, icon. Use the existing `WideScreenContainer` for wide windows.  
+  - commit: "feat(kmp): K8 the desktop application with the real screens, keyboard, scanner, tray, single instance and log" · evidence: `WindowMemory` with `ApplicationTest` (restored place, maximized, a screen that is gone); 420 x 600 at least; the content is at most 840 dp wide, the limit of `WideScreenContainer`, which itself stays in `:app`. Seen running on a virtual Linux screen
+- [x] K8.2 Keyboard: shortcuts for the main actions; Tab order; Enter submits forms; a USB barcode scanner fills the active product search.  
+  - commit: same · evidence: Ctrl+N new sale, Ctrl+L sales, Ctrl+comma settings, Ctrl+1 to 5 the tabs; ignored while a form is open, so that nothing typed is lost. Esc goes back (Compose's own window handling, checked in a real window). Enter submits the sale, customer, product, opening balance and backup password forms, not a cash box adjustment. A scanned code acts like the Android camera's: it opens the product, adds the line or fills the barcode, and never lands in a focused price field. `KeyboardInputTest`, `SellerAppTest`. Tab uses Compose's own order, without a test. **Not verified:** a real scanner
+- [x] K8.3 System tray and notifications (chat messages, sync failures, low stock) while the app runs.  
+  - commit: same · evidence: `notifyAboutChat`, `notifyAboutFailedSync`, `DesktopLowStockJob` (once a day from the chosen hour, three days' pause per product as on Android) with tests. **Not verified:** the tray itself; the virtual screen has none
+- [x] K8.4 Single instance (a second launch focuses the window). Graceful shutdown flushes the outbox.  
+  - commit: same · evidence: `SingleInstance` (file lock, loopback call with a token), test plus two real processes: the second ended with 0, the first stayed. At the end the outbox gets five seconds to send; the rest stays queued. **Not verified:** the flush against the real server, the restart after signing in as another merchant
+- [x] K8.5 Logging to `%APPDATA%\SalesManager\logs` with rotation. No secrets or personal data in logs (test).  
+  - commit: same · evidence: `AppLog`, 5 files of 512 KB. Exception messages are not written, only types and places, because messages can hold names or codes; tested with both
+
+- Moving `ActivationRepositoryImpl` changed one line of `ActivationImportIntegrityTest`: the type argument of
+  `getApplicationContext` is now written out. What it checks is unchanged.
+- A build without the four `DESKTOP_FIREBASE_*` values (desktopApp/build.gradle.kts) says so in Arabic instead of signing in.
+
+### Size, speed and build time (owner request, December 2026)
+| Measured | Before | After | How |
+|---|---|---|---|
+| Seller release APK, unsigned | 27,574,347 bytes | 14,823,774 bytes (-46%) | native libraries compressed, two languages instead of all, unused library sources left out, Firebase Auth and Remote Config only where they are used (Auth in `:admin`); one APK for every device as before, so the updater of installed versions keeps working |
+| Reports page, one recalculation of 20,000 sales, server JVM | 6.4 ms (first 28.8 ms), on the main thread | 3.6 ms (first 17.2 ms), off the main thread | dates are formatted once per day; the resulting state is identical, compared as text for four selections |
+
+- `baseline-prof.txt` has the application's start-up and main pages compiled at installation. Its effect was **not measured**: that needs a phone.
+- Gradle's build cache and parallel modules are on.
+- Android unpacks compressed native libraries at installation, so the installed size falls less than the download.
+- Leaving out the x86 and x86_64 libraries would save about 5 MB more, but removes those devices: owner's decision.
+- The blocked page is now centred in a wide window.
 ### K9 — Windows packaging and release
 - [ ] K9.1 Compose Desktop native distribution: MSI (x64), bundled runtime, Arabic app name, icon, version from the catalog.  
   - commit: _pending_ · evidence: _pending_

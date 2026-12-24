@@ -35,6 +35,7 @@ import com.trader.salesmanager.ui.transactions.details.TransactionDetailsViewMod
 import com.trader.salesmanager.ui.transactions.list.TransactionsViewModel
 import com.trader.salesmanager.update.AppUpdateViewModel
 import com.trader.salesmanager.util.export.ExportViewModel
+import kotlinx.coroutines.Dispatchers
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -107,7 +108,7 @@ val salesManagerModule = module {
         )
     }
     viewModel {
-        ReportsViewModel(get(), get(), get())
+        ReportsViewModel(get(), get(), get(), Dispatchers.Default)
     }
     viewModel { params ->
         DayTransactionsViewModel(get(), params.get())
@@ -168,7 +169,7 @@ val salesManagerModule = module {
         InvoiceItemsViewModel(get())
     }
     viewModel {
-        StockReportsViewModel(get(), get())
+        StockReportsViewModel(get(), get(), Dispatchers.Default)
     }
     viewModel { params ->
         ReturnViewModel(

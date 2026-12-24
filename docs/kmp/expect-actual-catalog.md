@@ -14,3 +14,7 @@ Every platform abstraction: declaration, implementations and tests (master promp
 | `BarcodeScanner` | `:shared:seller-ui` | optional composable slot; Android passes the camera scanner, the desktop none | there is no camera scanner on the desktop | `ProductScreensTest`, `InvoiceItemsScreenTest` |
 
 Both actuals are shared by Android and desktop, so behaviour is the same call as before the move.
+| `AppDatabase.isInTransaction` | `:shared:core-data` | `androidMain`: Room's `inTransaction()`; `desktopMain`: a coroutine context element set by `inTransaction` | Room's check is Android-only | `DesktopTransactionTest` |
+| `MerchantDataGate` | `:shared:core-domain` | interface. Android: `MerchantDatabaseSelector`; `desktopMain`: `DesktopMerchantGate` | one database file per merchant; only the platform can restart the application | `DesktopMerchantGateTest`; Android switch tests |
+| `ConnectivityStatus` | `:shared:core-domain` | interface. Android: `NetworkMonitor`; desktop: `DesktopConnectivity` | Java has no network callback, so the desktop looks every five seconds | used by `SellerAppTest` through a fake |
+| `ComputerInput` | `:shared:seller-ui` | `LocalComputerInput`: null on Android; `KeyboardInput` feeds it on the desktop | shortcuts, Enter and USB scans exist only on a computer | `KeyboardInputTest`, `SellerAppTest` |
