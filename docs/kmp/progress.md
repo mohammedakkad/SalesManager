@@ -121,7 +121,8 @@ screens only in tests until the whole set has moved.
 | Settings | `5c9a2f8` | alert schedule (WorkManager), toast after copying, updating the APK | `SettingsScreenTest` |
 | Payment methods | `2cea507` | nothing | `PaymentMethodsScreenTest` |
 | Customers: list, details, add/edit | `7327a42` | details: dialer, WhatsApp, the statement file with its share sheet | `CustomerScreensTest` |
-| Products: list, details, add/edit | "feat(kmp): K7 share the product screens" | camera scanner (optional `BarcodeScanner`; no scan button without it), the Excel file with its share sheet | `ProductScreensTest` |
+| Products: list, details, add/edit | `ea1120e` | camera scanner (optional `BarcodeScanner`; no scan button without it), the Excel file with its share sheet | `ProductScreensTest` |
+| Invoice items | "feat(kmp): K7 share the invoice items screen" | camera scanner | `InvoiceItemsScreenTest` |
 
 - Settings: the age of the last backup now follows the digit setting, like the other counts (K5.3). On the desktop the
   low stock alert is stored but nothing sends it yet (K8.3), and copying the merchant code shows no message (K8).
