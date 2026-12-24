@@ -75,7 +75,6 @@ import com.trader.salesmanager.ui.theme.Emerald500
 import com.trader.salesmanager.ui.theme.Emerald700
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.Violet500
-import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +83,7 @@ fun CustomersScreen(
     onCustomerClick: (Long) -> Unit,
     onAddCustomer: () -> Unit,
     showNavigateUp: Boolean = true,
-    viewModel: CustomersViewModel = koinViewModel()
+    viewModel: CustomersViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val deleteConfirm by viewModel.deleteConfirm.collectAsStateWithLifecycle()

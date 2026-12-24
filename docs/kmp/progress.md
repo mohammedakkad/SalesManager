@@ -118,8 +118,9 @@ screens only in tests until the whole set has moved.
 
 | Screen | Commit | Stays on the platform | Desktop test |
 |---|---|---|---|
-| Settings | "feat(kmp): K7 share the settings screen" | alert schedule (WorkManager), toast after copying, updating the APK | `SettingsScreenTest` |
-| Payment methods | "feat(kmp): K7 share the payment methods screen" | nothing | `PaymentMethodsScreenTest` |
+| Settings | `5c9a2f8` | alert schedule (WorkManager), toast after copying, updating the APK | `SettingsScreenTest` |
+| Payment methods | `2cea507` | nothing | `PaymentMethodsScreenTest` |
+| Customers: list, details, add/edit | "feat(kmp): K7 share the customer screens" | details: dialer, WhatsApp, the statement file with its share sheet | `CustomerScreensTest` |
 
 - Settings: the age of the last backup now follows the digit setting, like the other counts (K5.3). On the desktop the
   low stock alert is stored but nothing sends it yet (K8.3), and copying the merchant code shows no message (K8).

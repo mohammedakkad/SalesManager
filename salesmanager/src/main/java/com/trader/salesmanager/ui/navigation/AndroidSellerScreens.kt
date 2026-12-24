@@ -66,12 +66,13 @@ internal object AndroidSellerScreens : SellerScreens {
             onNavigateUp = onNavigateUp,
             onCustomerClick = onCustomerClick,
             onAddCustomer = onAddCustomer,
-            showNavigateUp = false
+            showNavigateUp = false,
+            viewModel = koinViewModel()
         )
 
     @Composable
     override fun AddEditCustomer(customerId: Long?, onNavigateUp: () -> Unit) =
-        AddEditCustomerScreen(customerId = customerId, onNavigateUp = onNavigateUp)
+        AddEditCustomerScreen(customerId = customerId, onNavigateUp = onNavigateUp, viewModel = koinViewModel())
 
     @Composable
     override fun CustomerDetails(

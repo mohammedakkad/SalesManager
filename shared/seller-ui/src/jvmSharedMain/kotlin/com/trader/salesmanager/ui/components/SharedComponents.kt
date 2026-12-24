@@ -60,7 +60,6 @@ import com.trader.salesmanager.ui.theme.GradientEnd
 import com.trader.salesmanager.ui.theme.GradientStart
 import com.trader.salesmanager.ui.theme.PaidGreen
 import com.trader.salesmanager.ui.theme.UnpaidAmber
-import java.util.Locale
 
 // ── Gradient Card ────────────────────────────────────────────────────
 @Composable

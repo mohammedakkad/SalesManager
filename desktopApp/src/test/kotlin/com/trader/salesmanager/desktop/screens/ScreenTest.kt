@@ -31,8 +31,11 @@ abstract class ScreenTest {
 
     // A window delivers clicks on the main thread, the test rule on the test's own: let both count as the main thread.
     @OptIn(ExperimentalCoroutinesApi::class)
+    private val main = UnconfinedTestDispatcher()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Before fun prepareScreen() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         digits = AppNumberFormat.digits
         AppNumberFormat.digits = AppNumberFormat.DigitSystem.LATIN
     }
@@ -45,6 +48,13 @@ abstract class ScreenTest {
 
     protected fun open(screen: @Composable () -> Unit) {
         ui.setContent { SalesManagerTheme(LightTheme) { screen() } }
+        ui.waitForIdle()
+    }
+
+    /** Ends the short waits of a view model, such as the pause after typing in a search field. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    protected fun passTime(millis: Long) {
+        ui.runOnIdle { main.scheduler.advanceTimeBy(millis) }
         ui.waitForIdle()
     }
 

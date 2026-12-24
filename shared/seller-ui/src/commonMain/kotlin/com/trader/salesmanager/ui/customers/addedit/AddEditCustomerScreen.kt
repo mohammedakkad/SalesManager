@@ -78,13 +78,12 @@ import com.trader.salesmanager.ui.theme.Emerald700
 import com.trader.salesmanager.ui.theme.UnpaidAmber
 import com.trader.salesmanager.ui.theme.Violet500
 import com.trader.salesmanager.ui.theme.appColors
-import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun AddEditCustomerScreen(
     customerId: Long?,
     onNavigateUp: () -> Unit,
-    viewModel: AddEditCustomerViewModel = koinViewModel()
+    viewModel: AddEditCustomerViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
