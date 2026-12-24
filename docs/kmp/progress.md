@@ -200,7 +200,9 @@ Rules of the design, written once in `ui/theme` and `ui/components/Ledger.kt`:
 - One green for money received and for the main action; red only for debts and deleting; amber only for warnings and low stock.
 - Money that is not paid yet is hatched, everywhere: the split bar, the debt panels, the mark on the splash screen.
 - Lists are rows inside one panel, with thin lines between them. No gradients, no shadows, no tinted card per value.
-- One main action per page, docked at the bottom, instead of floating buttons. Everything that is touched is at least 48 dp high.
+- One main action per page. On a page that is read it is a floating button (`AddFab`), which shrinks while the list is read
+  downwards; in a wide window it stands beside the title (`HeaderAdd`). A button that saves a form stays docked at the bottom
+  (`BottomActionBar`). Everything that is touched is at least 48 dp high.
 - In a wide window: navigation at the side, and two columns where a page has two parts (sale form, reports).
 - Movement only where it says something. The splash mark is drawn hatched and then fills; each welcome page has one short scene;
   the split bar moves to its new share. The entrance animation of every row and the growing charts were removed.
@@ -214,7 +216,24 @@ docked buttons did not keep clear of the Android system buttons and the keyboard
 `BottomActionBar`, the side navigation and the money column of the sale form; `DockedActionInsetsUiTest` fails without the fix.
 Not verified on a real phone: the contrast of the status bar icons and the Android 12+ launch screen.
 
-Limits: on an Android tablet the page is still the centred column of 840 dp. The launcher icon was not changed.
+Limits: on an Android tablet the page is still the centred column of 840 dp.
+
+After the owner tried test build 1.3.0 on a phone (24 December 2026):
+- **Start.** The splash was over before the first page of a cold start was laid out, so only the check of the account was seen.
+  Android 12+ now plays the mark itself (`drawable/launch_mark.xml`, kept until it is complete by `letLaunchMarkFinish`); before
+  that, and on desktop, `playIntro` never lets one long frame skip the movement.
+- **Check of the account.** An account that the server confirmed within the last 7 days on this device (`ConfirmedAccount`) opens
+  at once and is asked about in the background; a disabled, expired or deleted one is still closed by that answer, and must wait
+  for the server at the next start. Without a connection the account now opens within these 7 days; before, it was sent to the
+  sign-in page. Being offline does not prolong the 7 days, and neither does setting the clock back.
+- **Saved files.** "Saved to the downloads" with a button that opens the file (`SavedFileMessage`, `DesktopActions`).
+- **Customers** are added and changed in a sheet over the page (`FormSheet`, `CustomerFormSheet`; a dialog in a wide window). The
+  two routes for it are gone.
+- **Debts** show their ages with the limits of the reports, the oldest debt, sorting, search from six customers on, and a
+  WhatsApp reminder that the merchant still sends. The amounts come from the same query as before.
+- **Icon.** `docs/design/app-icon.svg` is the source of the Android (also themed) and Windows icons. The admin icon is unchanged.
+
+Not verified: the launch screen, the icon and opening a saved file on a real phone.
 
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  

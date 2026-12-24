@@ -1,11 +1,20 @@
 package com.trader.salesmanager.ui.navigation
 
+import com.trader.core.data.local.appDataStore
+import com.trader.core.data.repository.StoreSettingsImpl
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import com.trader.salesmanager.ui.debts.DebtContact
+import com.trader.salesmanager.util.openLink
+import com.trader.salesmanager.util.dial
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.trader.salesmanager.ui.activation.ActivationScreen
 import com.trader.salesmanager.ui.boxes.BoxesScreen
 import com.trader.salesmanager.ui.chat.ChatScreen
-import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerScreen
+import com.trader.salesmanager.ui.customers.addedit.CustomerFormSheet
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsScreen
 import com.trader.salesmanager.ui.customers.list.CustomersScreen
 import com.trader.salesmanager.ui.debts.DebtsScreen
@@ -74,8 +83,8 @@ internal object AndroidSellerScreens : SellerScreens {
         )
 
     @Composable
-    override fun AddEditCustomer(customerId: Long?, onNavigateUp: () -> Unit) =
-        AddEditCustomerScreen(customerId = customerId, onNavigateUp = onNavigateUp, viewModel = koinViewModel())
+    override fun CustomerForm(customerId: Long?, onClose: () -> Unit) =
+        CustomerFormSheet(customerId, onClose, viewModel = koinViewModel())
 
     @Composable
     override fun CustomerDetails(
@@ -144,13 +153,17 @@ internal object AndroidSellerScreens : SellerScreens {
         )
 
     @Composable
-    override fun Debts(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit) =
+    override fun Debts(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit) {
+        val context = LocalContext.current
+        val storeName by remember(context) { StoreSettingsImpl(context.appDataStore).storeName }.collectAsState("")
         DebtsScreen(
             onNavigateUp = onNavigateUp,
             onCustomerClick = onCustomerClick,
             showNavigateUp = false,
+            contact = remember(context, storeName) { DebtContact(storeName, context::dial, context::openLink) },
             viewModel = koinViewModel()
         )
+    }
 
     @Composable
     override fun Reports(onNavigateUp: () -> Unit, onViewDayTransactions: (Long) -> Unit) =

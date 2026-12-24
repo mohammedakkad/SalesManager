@@ -17,7 +17,7 @@ import com.trader.salesmanager.util.export.ExportState
 import com.trader.salesmanager.util.export.ExportSuccessBottomSheet
 import com.trader.salesmanager.util.export.ExportType
 import com.trader.salesmanager.util.export.ExportViewModel
-import com.trader.salesmanager.util.export.saveExportToDownloads
+import com.trader.salesmanager.util.export.rememberSavedFileMessage
 import com.trader.salesmanager.util.pdf.PdfPrintManager
 import org.koin.androidx.compose.koinViewModel
 
@@ -30,6 +30,7 @@ fun ReportsScreen(
     viewModel: ReportsViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
+    val saved = rememberSavedFileMessage()
     val storeName by remember(context) { StoreSettingsImpl(context.appDataStore).storeName }.collectAsState(initial = "")
 
     val exportVm: ExportViewModel = koinViewModel()
@@ -85,7 +86,7 @@ fun ReportsScreen(
                 exportVm.reset()
             },
             onDownload = {
-                if (saveExportToDownloads(context, file, success.fileName)) {
+                if (saved.save(success)) {
                     showExportSheet = false
                     pendingExportAction = null
                     exportVm.reset()
@@ -134,6 +135,7 @@ fun ReportsScreen(
                 data = viewModel.buildMonthlyReportData(storeName),
                 cacheDir = context.cacheDir
             )
-        }
+        },
+        messages = saved.content
     )
 }

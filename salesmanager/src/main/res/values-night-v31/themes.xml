@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!--
-        Android 12 and later show a launch screen of their own. It is the same plain green, without the launcher icon:
-        the application's mark draws itself on this green as soon as the first page is there.
+        Android 12 and later show a launch screen of their own, before the application's process is ready. It plays the
+        moving mark on the green of the first page; MainActivity lets it finish and then fades to the page behind it.
     -->
     <style name="Theme.SalesManager" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/start_green</item>
         <item name="android:colorBackground">#0F1D19</item>
         <item name="android:windowIsTranslucent">false</item>
         <item name="android:windowSplashScreenBackground">@color/start_green</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_mark</item>
+        <item name="android:windowSplashScreenAnimationDuration">900</item>
+        <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
     </style>
 </resources>

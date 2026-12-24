@@ -24,7 +24,7 @@ class EmployeeInteractionBoundaryUiTest:OfflineSellerUiTest() {
     }
     @After fun closeEvents() { events.close() }
     private fun render(back:()->Unit={}) { show { EmployeeManagementScreen(back,vm) } }
-    private fun openSheet() { ui.onNodeWithText("إضافة موظف",useUnmergedTree=true).performClick();ui.onNodeWithText("إضافة موظف جديد").assertExists() }
+    private fun openSheet() { ui.onNodeWithContentDescription("إضافة موظف").performClick();ui.onNodeWithText("إضافة موظف جديد").assertExists() }
     @Test fun emptyEmployeeListExplainsCreationAndBackNavigates() {
         var back=0;render { back++ };ui.onNodeWithText("لا يوجد موظفون بعد").assertExists()
         ui.onNodeWithContentDescription("رجوع").performClick();assertEquals(1,back)

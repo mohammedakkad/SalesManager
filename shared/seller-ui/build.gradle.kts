@@ -48,6 +48,7 @@ kotlin {
             implementation(libs.cmp.material.icons)
             implementation(libs.cmp.navigation.compose)
             implementation(libs.cmp.lifecycle.runtime.compose)
+            implementation(libs.cmp.lifecycle.viewmodel.compose) // the owner of a form over a page
         }
         androidMain.dependencies { implementation(libs.androidx.activity.compose) } // the system back action
         named("jvmSharedMain") {

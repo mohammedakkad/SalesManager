@@ -1,10 +1,12 @@
 package com.trader.salesmanager.ui.customers.list
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.trader.salesmanager.ui.components.HeaderAdd
+import com.trader.salesmanager.ui.components.FabRoom
+import com.trader.salesmanager.ui.components.AddFab
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
-import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.LocalWideLayout
-import com.trader.salesmanager.ui.components.PrimaryButton
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.Tag
 import com.trader.salesmanager.ui.components.panelItems
@@ -55,6 +57,8 @@ import com.trader.core.domain.model.SyncStatus
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.components.ModernSearchBar
 import com.trader.salesmanager.ui.theme.appColors
+
+private const val ADD = "إضافة زبون"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,18 +137,16 @@ fun CustomersScreen(
     }
 
     val wide = LocalWideLayout.current
-    val addButton = @Composable { modifier: Modifier ->
-        PrimaryButton("إضافة زبون", onAddCustomer, modifier, icon = Icons.Rounded.PersonAdd, description = "إضافة زبون")
-    }
+    val list = rememberLazyListState()
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
             ScreenHeader("الزبائن", subtitle = "${uiState.customers.size} زبون", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !wide }) {
                 PendingTag { pending.value }
-                if (wide) addButton(Modifier.padding(horizontal = 8.dp))
+                HeaderAdd(ADD, onAddCustomer, Icons.Rounded.PersonAdd)
             }
         },
-        bottomBar = { if (!wide) BottomActionBar { addButton(Modifier.fillMaxWidth()) } }
+        floatingActionButton = { AddFab(ADD, onAddCustomer, Icons.Rounded.PersonAdd) { !list.canScrollBackward || list.lastScrolledBackward } }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             ModernSearchBar(
@@ -157,7 +159,7 @@ fun CustomersScreen(
                 customers.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(icon = Icons.Rounded.People, title = "لا يوجد زبائن بعد", subtitle = "أضف أول زبون لتسجّل له العمليات والديون")
                 }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+                else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = FabRoom)) {
                     panelItems(customers, key = { it.id }) { customer ->
                         CustomerRow(customer, { onCustomerClick(customer.id) }, { viewModel.requestDelete(customer) })
                     }

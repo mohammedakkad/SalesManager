@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.home
 
+import com.trader.salesmanager.ui.components.FabRoom
+import com.trader.salesmanager.ui.components.AddFab
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Badge
@@ -40,11 +41,9 @@ import com.trader.core.util.format.AppNumberFormat
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_new_transaction
 import com.trader.salesmanager.ui.components.BigAmount
-import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.LocalWideLayout
 import com.trader.salesmanager.ui.components.MoneySplitBar
 import com.trader.salesmanager.ui.components.Panel
-import com.trader.salesmanager.ui.components.PrimaryButton
 import com.trader.salesmanager.ui.components.RowDivider
 import com.trader.salesmanager.ui.components.SaleRow
 import com.trader.salesmanager.ui.components.ScreenHeader
@@ -82,6 +81,7 @@ fun HomeScreen(
         )
     }
 
+    val scroll = rememberScrollState()
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
@@ -95,20 +95,16 @@ fun HomeScreen(
                 }
             })
         },
-        bottomBar = {
-            if (!besideNavigation) {
-                BottomActionBar {
-                    PrimaryButton("عملية جديدة", onAddTransaction, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, description = stringResource(Res.string.cd_new_transaction))
-                }
-            }
+        floatingActionButton = {
+            AddFab("عملية جديدة", onAddTransaction, description = stringResource(Res.string.cd_new_transaction)) { !scroll.canScrollBackward || scroll.lastScrolledBackward }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().padding(padding).verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
             BoxWithConstraints(Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
                 val twoColumns = maxWidth >= 720.dp
                 val dashboard = uiState.dashboard
                 val recent = @Composable { RecentSales(uiState.recentTransactions, onNavigateToTransactions, onTransactionClick) }
-                Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.padding(bottom = if (besideNavigation) 24.dp else FabRoom), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column {
                         Text("إجمالي اليوم", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
                         BigAmount(uiState.todayTotal)

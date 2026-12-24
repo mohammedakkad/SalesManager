@@ -18,7 +18,7 @@ import com.trader.salesmanager.util.export.ExportState
 import com.trader.salesmanager.util.export.ExportSuccessBottomSheet
 import com.trader.salesmanager.util.export.ExportType
 import com.trader.salesmanager.util.export.ExportViewModel
-import com.trader.salesmanager.util.export.saveExportToDownloads
+import com.trader.salesmanager.util.export.rememberSavedFileMessage
 import com.trader.salesmanager.util.pdf.PdfPrintManager
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -33,6 +33,7 @@ fun TransactionDetailsScreen(
     viewModel: TransactionDetailsViewModel = koinViewModel { parametersOf(transactionId) }
 ) {
     val context = LocalContext.current
+    val saved = rememberSavedFileMessage()
     val storeName by remember(context) { StoreSettingsImpl(context.appDataStore).storeName }.collectAsState(initial = "")
 
     val exportVm: ExportViewModel = koinViewModel()
@@ -84,7 +85,7 @@ fun TransactionDetailsScreen(
                 exportVm.reset()
             },
             onDownload = {
-                if (saveExportToDownloads(context, file, success.fileName)) {
+                if (saved.save(success)) {
                     showExportSheet = false
                     pendingExportAction = null
                     exportVm.reset()
@@ -131,6 +132,7 @@ fun TransactionDetailsScreen(
             sale.transaction?.let { transaction ->
                 InvoiceSharer.shareInvoice(context, transaction, sale.invoiceItems, storeName)
             }
-        }
+        },
+        messages = saved.content
     )
 }

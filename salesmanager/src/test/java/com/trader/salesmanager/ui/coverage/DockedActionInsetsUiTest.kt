@@ -18,7 +18,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
 import com.trader.salesmanager.ui.components.BottomActionBar
-import com.trader.salesmanager.ui.customers.addedit.*
+import com.trader.core.domain.model.Customer
+import com.trader.core.domain.repository.ProductRepository
+import com.trader.salesmanager.ui.customers.list.*
+import com.trader.salesmanager.ui.inventory.addedit.*
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.*
@@ -46,16 +49,29 @@ class DockedActionInsetsUiTest:OfflineSellerUiTest() {
     private fun room(node:SemanticsNodeInteraction)=
         ui.onRoot().fetchSemanticsNode().boundsInRoot.bottom-node.fetchSemanticsNode().boundsInRoot.bottom
 
-    @Test fun theSaveButtonOfTheCustomerFormMovesAboveTheSystemButtonsAndTheKeyboard() {
-        val vm=mockk<AddEditCustomerViewModel>(relaxed=true)
-        every { vm.uiState } returns MutableStateFlow(AddEditCustomerUiState(name="سلمى",isEditMode=true))
-        show { AddEditCustomerScreen(8,{},vm) }
-        val save=ui.onNode(hasText("حفظ التعديلات") and hasClickAction())
+    @Test fun theSaveButtonOfTheProductFormMovesAboveTheSystemButtonsAndTheKeyboard() {
+        val repo=mockk<ProductRepository>(relaxed=true);coEvery { repo.saveProduct(any(),any(),any()) } returns "saved"
+        val vm=owned(AddEditProductViewModel(repo))
+        show { AddEditProductScreen(onNavigateUp={},viewModel=vm) }
+        ui.onNode(hasSetTextAction() and hasText("اسم الصنف *")).performTextReplacement("قهوة")
+        ui.runOnIdle { vm.updateUnitPrice(0,"25.5") }
+        val save=ui.onNode(hasText("إضافة الصنف") and hasClickAction())
         val plain=room(save)
         system(buttons=48,keyboard=0);assertEquals(plain+48,room(save),1f)
         system(buttons=48,keyboard=200);assertEquals(plain+200,room(save),1f)
-        save.assertIsDisplayed().performClick();verify(exactly=1) { vm.save() }
+        save.assertIsDisplayed().performClick();coVerify(exactly=1) { repo.saveProduct(any(),any(),any()) }
         system(buttons=48,keyboard=0);assertEquals(plain+48,room(save),1f)
+    }
+    @Test fun theFloatingAddButtonStaysAboveTheSystemButtonsAndTheKeyboard() {
+        val vm=mockk<CustomersViewModel>(relaxed=true);var adds=0
+        every { vm.uiState } returns MutableStateFlow(CustomersUiState(customers=listOf(Customer(7,"ليلى"))))
+        every { vm.deleteConfirm } returns MutableStateFlow(null)
+        show { CustomersScreen({},{},{adds++},viewModel=vm) }
+        val add=ui.onNodeWithContentDescription("إضافة زبون")
+        val plain=room(add)
+        system(buttons=48,keyboard=0);assertEquals(plain+48,room(add),1f)
+        system(buttons=48,keyboard=200);assertEquals(plain+200,room(add),1f)
+        add.assertIsDisplayed().performClick();assertEquals(1,adds)
     }
     @Test fun spaceAlreadyKeptByThePageIsNotAddedTwice() {
         show {

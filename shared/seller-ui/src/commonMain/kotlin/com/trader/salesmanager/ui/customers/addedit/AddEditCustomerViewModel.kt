@@ -62,7 +62,7 @@ class AddEditCustomerViewModel(private val repo: CustomerRepository) : ViewModel
     private var phoneCheckJob: Job? = null
 
     fun loadCustomer(id: Long?) {
-        if (id == null) return
+        if (id == null || id == editingId) return // shown again after a rotation: what was typed stays
         editingId = id
         viewModelScope.launch {
             val c = repo.getCustomerById(id) ?: return@launch

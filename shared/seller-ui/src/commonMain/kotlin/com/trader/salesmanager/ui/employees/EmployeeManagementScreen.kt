@@ -1,8 +1,10 @@
 package com.trader.salesmanager.ui.employees
 
+import com.trader.salesmanager.ui.components.HeaderAdd
+import com.trader.salesmanager.ui.components.FabRoom
+import com.trader.salesmanager.ui.components.AddFab
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.components.ScreenHeader
-import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.PrimaryButton
 import com.trader.salesmanager.ui.components.SegmentedChoice
 import com.trader.salesmanager.ui.components.panelItems
@@ -103,16 +105,10 @@ fun EmployeeManagementScreen(
         }
     }
 
+    val add = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); showSheet = true }
     Scaffold(
-        topBar = { ScreenHeader("إدارة الموظفين", onNavigateUp = onNavigateUp) },
-        bottomBar = {
-            BottomActionBar {
-                PrimaryButton("إضافة موظف", {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    showSheet = true
-                }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
-            }
-        },
+        topBar = { ScreenHeader("إدارة الموظفين", onNavigateUp = onNavigateUp) { HeaderAdd("إضافة موظف", add) } },
+        floatingActionButton = { AddFab("إضافة موظف", add) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
@@ -121,7 +117,7 @@ fun EmployeeManagementScreen(
                 EmptyState(Icons.Rounded.Person, "لا يوجد موظفون بعد", "اضغط على زر الإضافة لإنشاء أول موظف")
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FabRoom)) {
                 panelItems(employees, key = { it.id }) { EmployeeRow(it) { pendingDelete = it } }
             }
         }

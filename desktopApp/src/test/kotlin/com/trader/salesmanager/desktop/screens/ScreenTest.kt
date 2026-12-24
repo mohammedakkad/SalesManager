@@ -1,12 +1,13 @@
 package com.trader.salesmanager.desktop.screens
 
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.isRoot
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.width
 import com.trader.core.domain.repository.ThemeSettings
 import com.trader.core.util.format.AppNumberFormat
@@ -63,7 +64,7 @@ abstract class ScreenTest {
 
     /** Kept as a build report, so that the Windows rendering can be checked by eye in CI. */
     protected fun picture(name: String) {
-        val bitmap = ui.onRoot().captureToImage().asSkiaBitmap()
+        val bitmap = ui.onAllNodes(isRoot()).onLast().captureToImage().asSkiaBitmap() // a form over the page is a root of its own
         val png = checkNotNull(Image.makeFromBitmap(bitmap).encodeToData()).bytes
         File("build/reports/screenshots").apply { mkdirs() }.resolve("$name.png").writeBytes(png)
     }

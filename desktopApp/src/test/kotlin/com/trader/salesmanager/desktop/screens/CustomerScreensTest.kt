@@ -1,5 +1,23 @@
 package com.trader.salesmanager.desktop.screens
 
+import kotlin.test.assertTrue
+import com.trader.salesmanager.ui.components.LocalWideLayout
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,7 +29,7 @@ import com.trader.core.domain.model.Customer
 import com.trader.core.domain.model.Transaction
 import com.trader.core.domain.repository.CustomerRepository
 import com.trader.core.domain.repository.TransactionRepository
-import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerScreen
+import com.trader.salesmanager.ui.customers.addedit.CustomerFormSheet
 import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerViewModel
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsContent
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsViewModel
@@ -53,7 +71,7 @@ class CustomerScreensTest : ScreenTest() {
     @Test fun aNewCustomerIsSavedOnceTheNameIsValid() {
         val viewModel = AddEditCustomerViewModel(customers)
         var left = 0
-        open { AddEditCustomerScreen(null, { left++ }, viewModel) }
+        open { CustomerFormSheet(null, { left++ }, viewModel) }
         ui.onNode(hasSetTextAction() and hasText("اسم الزبون *")).performTextInput("سامر")
         ui.onNode(hasSetTextAction() and hasText("رقم الهاتف")).performTextInput("0599000111")
         passTime(1_000)
@@ -62,6 +80,46 @@ class CustomerScreensTest : ScreenTest() {
         ui.runOnIdle { viewModel.save() }
         ui.waitUntil(5_000) { left == 1 }
         coVerify(exactly = 1) { customers.insertCustomer(match { it.name == "سامر" && it.phone == "0599000111" }) }
+    }
+
+    @Test fun theFormIsADialogInAWideWindowAndClosesByItsButton() {
+        val viewModel = AddEditCustomerViewModel(customers)
+        var closed = 0
+        open { CompositionLocalProvider(LocalWideLayout provides true) { CustomerFormSheet(7, { closed++ }, viewModel) } }
+        ui.waitUntil(5_000) { viewModel.uiState.value.name == "أحمد علي" }
+        ui.onNodeWithText("حفظ التعديلات").assertIsEnabled()
+        picture("customer-edit-dialog")
+        ui.onNodeWithContentDescription("إغلاق").performClick()
+        assertEquals(1, closed)
+        coVerify(exactly = 0) { customers.updateCustomer(any()) }
+    }
+
+    @Test fun aFormThatIsShownAgainKeepsWhatWasTyped() {
+        val viewModel = AddEditCustomerViewModel(customers)
+        var shown by mutableStateOf(true)
+        open { if (shown) CustomerFormSheet(7, {}, viewModel) }
+        ui.waitUntil(5_000) { viewModel.uiState.value.name == "أحمد علي" }
+        ui.runOnIdle { viewModel.updateName("أحمد سالم"); shown = false }
+        ui.waitForIdle()
+        ui.runOnIdle { shown = true }
+        ui.waitForIdle()
+        assertEquals("أحمد سالم", viewModel.uiState.value.name)
+    }
+
+    @Test fun theAddButtonShrinksOnTheWayDownAndNeverCoversTheLastRow() {
+        val many = (1L..40L).map { Customer(id = it, name = "زبون رقم $it") }
+        val all = mockk<CustomerRepository>(relaxed = true) { every { getAllCustomers() } returns MutableStateFlow(many) }
+        open { Box(Modifier.requiredSize(360.dp, 640.dp)) { CustomersScreen({}, {}, {}, viewModel = remember { CustomersViewModel(all) }) } }
+        passTime(1_000)
+        val button = ui.onNode(hasClickAction() and hasAnyDescendant(hasContentDescription("إضافة زبون")), useUnmergedTree = true)
+        fun width() = button.getBoundsInRoot().let { it.right - it.left }
+        val whole = width()
+        picture("customers-fab")
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(39)
+        ui.waitForIdle()
+        picture("customers-fab-end")
+        assertTrue(width() < whole / 1.5f, "still ${width()} of $whole")
+        assertTrue(ui.onNodeWithText("زبون رقم 40", useUnmergedTree = true).getBoundsInRoot().bottom <= button.getBoundsInRoot().top)
     }
 
     @Test fun thePageShowsTheDebtAndHandsContactAndStatementToThePlatform() {

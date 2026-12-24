@@ -20,7 +20,9 @@ interface SellerScreens {
     )
 
     @Composable fun Customers(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit, onAddCustomer: () -> Unit)
-    @Composable fun AddEditCustomer(customerId: Long?, onNavigateUp: () -> Unit)
+
+    /** Shown over the open page, which stays where it is. A new customer has no [customerId]. */
+    @Composable fun CustomerForm(customerId: Long?, onClose: () -> Unit)
 
     @Composable fun CustomerDetails(
         customerId: Long,

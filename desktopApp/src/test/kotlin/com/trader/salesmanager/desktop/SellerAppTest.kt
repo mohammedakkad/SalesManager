@@ -1,5 +1,13 @@
 package com.trader.salesmanager.desktop
 
+import com.trader.core.data.local.entity.TransactionEntity
+import com.trader.core.data.local.entity.CustomerEntity
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,7 +87,7 @@ class SellerAppTest : ScreenTest() {
         override fun after() { graph?.close(); scope.cancel(); database.close(); root.deleteRecursively() }
     }
 
-    private fun start() {
+    private fun start(width: Dp? = null) {
         DesktopFirebase.start(DesktopFirebaseConfig("demo", "1:1:android:1", "fake", "http://127.0.0.1:1?ns=demo"), File(root, "firebase"))
         val store = createDesktopDataStore(File(root, "settings.preferences_pb"), scope)
         val graph = sellerGraph(database, store, MerchantDataGate.SingleDatabase, offline, module {
@@ -88,7 +96,9 @@ class SellerAppTest : ScreenTest() {
             single { DesktopUpdates("1.0.0") { """[{"tag_name":"desktop-v1.1.0","draft":false,"prerelease":false,"html_url":"https://github.com/mohammedakkad/SalesManager/releases/tag/desktop-v1.1.0"}]""" } }
         })
         this.graph = graph
-        open { SellerApp(graph, input, pending) { pending = null } }
+        open {
+            Box(if (width == null) Modifier else Modifier.requiredSize(width, 740.dp)) { SellerApp(graph, input, pending) { pending = null } }
+        }
         waitFor("الرئيسية")
     }
 
@@ -151,12 +161,45 @@ class SellerAppTest : ScreenTest() {
         input.press(Shortcut.HOME) // would lose what is being typed
         ui.waitForIdle()
         waitFor("إضافة زبون جديد")
-        val name = ui.onAllNodes(hasSetTextAction())[0]
+        val name = ui.onNode(hasSetTextAction() and hasText("اسم الزبون *")) // the search field of the list is behind the form
         name.performTextInput("سامر")
         name.performKeyInput { pressKey(Key.Enter) }
         ui.waitUntil(10_000) { runBlocking { database.customerDao().getAllOnce().any { it.name == "سامر" } } }
         waitFor("سامر")
         input.press(Shortcut.NEW_SALE)
         waitFor("حفظ العملية")
+    }
+
+    @Test fun aNarrowWindowAddsACustomerInASheetOverTheList() {
+        val now = System.currentTimeMillis()
+        val day = 24 * 60 * 60 * 1000L
+        runBlocking {
+            for ((id, name) in listOf(1L to "أحمد علي", 2L to "سارة محمود", 3L to "خالد يوسف"))
+                database.customerDao().insertCustomer(CustomerEntity(id, name, phone = "059912345$id"))
+            for ((id, amount, days) in listOf(Triple(1L, 1250.0, 0), Triple(2L, 80.0, 130), Triple(3L, 640.5, 12), Triple(1L, 300.0, 45)))
+                database.transactionDao().insertTransaction(TransactionEntity(customerId = id, amount = amount, isPaid = false, date = now - days * day))
+            database.transactionDao().insertTransaction(TransactionEntity(customerId = 3, amount = 420.0, isPaid = true, date = now))
+        }
+        start(360.dp)
+        waitFor("أحمد علي")
+        picture("phone-home")
+        ui.onNode(hasText("الديون") and hasClickAction()).performClick()
+        waitFor("أعمار الديون")
+        picture("phone-debts")
+        ui.onNode(hasText("الزبائن") and hasClickAction()).performClick()
+        waitFor("سارة محمود")
+        ui.onNodeWithContentDescription("إضافة زبون").performClick()
+        waitFor("إضافة زبون جديد")
+        picture("phone-customer-form")
+        ui.onNode(hasSetTextAction() and hasText("اسم الزبون *")).performTextInput("سامر")
+        ui.onNodeWithText("إضافة الزبون").performClick()
+        ui.waitUntil(10_000) { passTime(100); ui.onAllNodesWithText("إضافة زبون جديد").fetchSemanticsNodes().isEmpty() }
+        waitFor("سامر")
+        picture("phone-customers")
+        assertEquals(1, runBlocking { database.customerDao().getAllOnce().count { it.name == "سامر" } })
+        // The next form is a new one.
+        ui.onNodeWithContentDescription("إضافة زبون").performClick()
+        waitFor("إضافة زبون جديد")
+        ui.onNodeWithText("إضافة الزبون").assertIsNotEnabled()
     }
 }

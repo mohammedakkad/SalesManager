@@ -1,5 +1,8 @@
 package com.trader.salesmanager.ui.transactions.list
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.trader.salesmanager.ui.components.FabRoom
+import com.trader.salesmanager.ui.components.AddFab
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,10 +34,7 @@ import com.trader.core.domain.model.TransactionReturnStatus
 import com.trader.core.util.format.AppNumberFormat
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_new_transaction
-import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.EmptyState
-import com.trader.salesmanager.ui.components.LocalWideLayout
-import com.trader.salesmanager.ui.components.PrimaryButton
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.SegmentedChoice
 import com.trader.salesmanager.ui.components.StatusChip
@@ -54,15 +53,12 @@ fun TransactionsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val list = rememberLazyListState()
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = { ScreenHeader("العمليات", subtitle = "${uiState.transactions.size} عملية", onNavigateUp = onNavigateUp) },
-        bottomBar = {
-            if (!LocalWideLayout.current) {
-                BottomActionBar {
-                    PrimaryButton("عملية جديدة", onAddTransaction, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, description = stringResource(Res.string.cd_new_transaction))
-                }
-            }
+        floatingActionButton = {
+            AddFab("عملية جديدة", onAddTransaction, description = stringResource(Res.string.cd_new_transaction)) { !list.canScrollBackward || list.lastScrolledBackward }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -75,7 +71,7 @@ fun TransactionsScreen(
                     EmptyState(Icons.Rounded.Receipt, "لا توجد عمليات", "ستظهر هنا كل عملية تسجّلها")
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = FabRoom)) {
                     panelItems(uiState.transactions, key = { it.id }) { sale -> TransactionRow(sale) { onTransactionClick(sale.id) } }
                 }
             }

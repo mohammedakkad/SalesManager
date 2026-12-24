@@ -3,7 +3,7 @@ package com.trader.salesmanager.ui.activation
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
-import com.trader.salesmanager.ui.start.ColumnsMark
+import com.trader.salesmanager.ui.start.ReceiptMark
 import com.trader.salesmanager.ui.start.StartFrame
 import com.trader.salesmanager.ui.start.StartGreen
 import androidx.compose.foundation.background
@@ -67,7 +67,7 @@ fun ActivationScreen(
     Box(Modifier.fillMaxSize().background(StartGreen).imePadding()) {
         StartFrame(picture = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                ColumnsMark({ 1f }, { 1f }, Modifier.size(96.dp))
+                ReceiptMark({ 1f }, { 1f }, Modifier.size(104.dp))
                 Spacer(Modifier.height(20.dp))
                 Text("مدير المبيعات", style = MaterialTheme.typography.headlineLarge, color = Color.White)
                 Text("إدارة مبيعاتك بذكاء وسهولة", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(0.8f))

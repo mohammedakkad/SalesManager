@@ -18,6 +18,10 @@ import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowToast
+import org.robolectric.Shadows.shadowOf
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
 import java.io.File
 
 /** Actual Compose actions and real XLSX source bytes. PDF tests verify delegation, never create stand-in PDFs. */
@@ -52,6 +56,29 @@ class ReportExportJourneysUiTest:OfflineSellerUiTest() {
         ui.onNodeWithText("تنزيل").performClick();ui.onNodeWithText(sheetTitle).assertDoesNotExist()
         verify(exactly=2){ExportManager.saveToDownloads(any(),file,file.name)}
         verify(exactly=if(hasReset)1 else 0){export.reset()};assertArrayEquals(original,file.readBytes())
+        if(hasReset)opensFromTheMessage() // the button of its own has no page to tell it on
+    }
+    /** What was saved is told at the bottom of the page, and its button opens that very file. */
+    private fun opensFromTheMessage(){
+        val uri=Uri.parse("content://fixture/saved.xlsx")
+        mockkStatic(FileProvider::class);every{FileProvider.getUriForFile(any(),any(),file)} returns uri
+        try{
+            ui.onNodeWithText("تم حفظ الملف في التنزيلات").assertIsDisplayed()
+            ui.onNodeWithText("فتح الملف").performClick();ui.waitForIdle()
+            val intent=checkNotNull(shadowOf(activity).nextStartedActivity)
+            assertEquals(Intent.ACTION_VIEW,intent.action);assertEquals(uri,intent.data);assertEquals(ExportType.XLSX.mimeType,intent.type)
+            assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION!=0)
+            ui.onNodeWithText("تم حفظ الملف في التنزيلات").assertDoesNotExist()
+        }finally{unmockkStatic(FileProvider::class)}
+    }
+    @Test fun aPhoneWithoutAnAppForTheFileIsToldWhereItIs(){
+        mockkStatic(FileProvider::class);every{FileProvider.getUriForFile(any(),any(),file)} returns Uri.parse("content://fixture/saved.xlsx")
+        try{
+            openExport(object:android.content.ContextWrapper(activity){
+                override fun startActivity(intent:Intent)=throw android.content.ActivityNotFoundException()
+            },file,ExportType.XLSX.mimeType)
+            assertEquals("لا يوجد تطبيق لفتح هذا الملف. ستجده في التنزيلات.",ShadowToast.getTextOfLatestToast())
+        }finally{unmockkStatic(FileProvider::class)}
     }
     @Test fun excelActionPassesTheSelectedPeriodTransactionsAndAnalytics(){
         report();ui.onNodeWithContentDescription("تصدير Excel").performClick()

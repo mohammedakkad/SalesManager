@@ -21,7 +21,7 @@ class ThemedDraftUiTest:AppThemeUiFixture() {
     @Test fun customerDraftSurvivesTwoThemeChangesAndOnlyExplicitSavePersistsIt(){
         val repo=mockk<CustomerRepository>(relaxed=true);coEvery{repo.getPhoneConflict(any(),any())} returns null
         val vm=owned(AddEditCustomerViewModel(repo));var back=0
-        showApp{AddEditCustomerScreen(null,{back++},vm)}
+        showApp{CustomerFormSheet(null,{back++},vm)}
         ui.onNodeWithText("اسم الزبون *").performTextInput("  زبون المظهر  ")
         dark(true);ui.onNodeWithText("  زبون المظهر  ").assertExists();coVerify(exactly=0){repo.insertCustomer(any())}
         dark(false)

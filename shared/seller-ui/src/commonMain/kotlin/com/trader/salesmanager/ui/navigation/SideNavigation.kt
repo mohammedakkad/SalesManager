@@ -84,7 +84,7 @@ private fun SideItem(label: String, icon: ImageVector, selected: Boolean, onClic
 
 /** The page of the side navigation that [route] belongs to, or null while a new sale is written. */
 internal fun sectionOf(route: String?): String? = when (route) {
-    Screen.AddCustomer.route, Screen.EditCustomer.route, Screen.CustomerDetails.route -> Screen.CustomersList.route
+    Screen.CustomerDetails.route -> Screen.CustomersList.route
     Screen.TransactionsList.route, Screen.TransactionDetails.route, Screen.EditTransaction.route, Screen.ReturnProcess.route -> Screen.Home.route
     Screen.AddProduct.route, Screen.EditProduct.route, Screen.ProductDetail.route, Screen.InventorySession.route, Screen.StockReports.route ->
         Screen.Inventory.route
@@ -97,6 +97,6 @@ internal fun sectionOf(route: String?): String? = when (route) {
 /** Pages that hold something not saved yet: leaving them from the side navigation asks first. */
 internal fun holdsUnsavedWork(route: String?): Boolean = when (route) {
     Screen.AddTransaction.route, Screen.EditTransaction.route, Screen.InvoiceItems.route, Screen.ReturnProcess.route,
-    Screen.AddCustomer.route, Screen.EditCustomer.route, Screen.AddProduct.route, Screen.EditProduct.route, Screen.InventorySession.route -> true
+    Screen.AddProduct.route, Screen.EditProduct.route, Screen.InventorySession.route -> true
     else -> false
 }

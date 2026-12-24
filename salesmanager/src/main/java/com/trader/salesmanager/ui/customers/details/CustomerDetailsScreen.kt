@@ -1,6 +1,7 @@
 package com.trader.salesmanager.ui.customers.details
 
-import android.content.Intent
+import com.trader.salesmanager.util.openLink
+import com.trader.salesmanager.util.dial
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -9,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.core.data.local.appDataStore
 import com.trader.core.data.repository.StoreSettingsImpl
@@ -17,7 +17,7 @@ import com.trader.salesmanager.util.export.ExportManager
 import com.trader.salesmanager.util.export.ExportState
 import com.trader.salesmanager.util.export.ExportSuccessBottomSheet
 import com.trader.salesmanager.util.export.ExportViewModel
-import com.trader.salesmanager.util.export.saveExportToDownloads
+import com.trader.salesmanager.util.export.rememberSavedFileMessage
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -32,6 +32,7 @@ fun CustomerDetailsScreen(
     viewModel: CustomerDetailsViewModel = koinViewModel(parameters = { parametersOf(customerId) })
 ) {
     val context = LocalContext.current
+    val saved = rememberSavedFileMessage()
     val storeName by remember(context) { StoreSettingsImpl(context.appDataStore).storeName }.collectAsState(initial = "")
 
     val exportVm: ExportViewModel = koinViewModel()
@@ -56,7 +57,7 @@ fun CustomerDetailsScreen(
                 ExportManager.shareToWhatsApp(context, file, success.type.mimeType); showExportSheet = false
             },
             onDownload = {
-                if (saveExportToDownloads(context, file, success.fileName)) {
+                if (saved.save(success)) {
                     showExportSheet = false; exportVm.reset()
                 }
             },
@@ -82,7 +83,8 @@ fun CustomerDetailsScreen(
                 cacheDir = context.cacheDir
             )
         },
-        onCall = { phone -> context.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())) },
-        onOpenWhatsApp = { url -> context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+        onCall = { context.dial(it) },
+        onOpenWhatsApp = { context.openLink(it) },
+        messages = saved.content
     )
 }

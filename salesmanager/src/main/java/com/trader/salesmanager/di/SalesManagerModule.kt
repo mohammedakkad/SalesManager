@@ -67,7 +67,7 @@ val salesManagerModule = module {
 
     // ── ViewModels ───────────────────────────────────────────────
     viewModel {
-        ActivationViewModel(get(), get())
+        ActivationViewModel(get(), get(), com.trader.core.data.repository.ConfirmedAccountImpl(get(), System::currentTimeMillis))
     }
     viewModel {
         ExportViewModel()

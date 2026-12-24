@@ -1,7 +1,8 @@
 package com.trader.salesmanager.ui.navigation
 
+import kotlinx.coroutines.currentCoroutineContext
+import androidx.compose.runtime.MutableFloatState
 import com.trader.salesmanager.ui.start.DarkTop
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -30,6 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -41,53 +46,71 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.trader.salesmanager.ui.start.ColumnsMark
+import com.trader.salesmanager.ui.start.MARK_MS
+import com.trader.salesmanager.ui.start.ReceiptMark
 import com.trader.salesmanager.ui.start.StartFrame
 import com.trader.salesmanager.ui.start.StartGreen
 import com.trader.salesmanager.ui.start.part
 import com.trader.salesmanager.ui.theme.appColors
 
-private const val INTRO_MS = 1000
+private const val LONGEST_FRAME_MS = 32f
 
 /**
- * Shown while the account is checked. The mark draws itself once, hatched, and then fills; [onIntroEnd] tells that it is
- * complete. If the check takes longer, a light runs along the line below. Everything moves in the draw phase only.
+ * The first page of the application. The mark prints itself once and [onIntroEnd] tells that it is complete; with
+ * [introDone] it is complete from the start. Only while the account is still being checked ([checking]) a light runs
+ * below the name. Everything moves in the draw phase only.
  */
 @Composable
-fun SplashCheckScreen(onIntroEnd: () -> Unit = {}) {
+fun SplashCheckScreen(introDone: Boolean = false, checking: Boolean = true, onIntroEnd: () -> Unit = {}) {
     DarkTop()
-    val intro = remember { Animatable(0f) }
+    val intro = remember { mutableFloatStateOf(if (introDone) 1f else 0f) }
     val ended by rememberUpdatedState(onIntroEnd)
-    LaunchedEffect(intro) {
-        intro.animateTo(1f, tween(INTRO_MS, easing = LinearEasing)) // finishes at once when the system has animations off
+    LaunchedEffect(Unit) {
+        playIntro(intro)
         ended()
     }
+
+    // The mark stands exactly in the middle, where Android's own launch screen has it.
+    Box(Modifier.fillMaxSize().background(StartGreen), contentAlignment = Alignment.Center) {
+        ReceiptMark({ intro.floatValue }, { 1f }, Modifier.size(120.dp))
+        Column(
+            Modifier.offset(y = 128.dp).height(96.dp).graphicsLayer { alpha = part(intro.floatValue, .4f, 1f) },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("مدير المبيعات", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+            if (checking) CheckingLine(Modifier.padding(top = 20.dp).graphicsLayer { alpha = part(intro.floatValue, .8f, 1f) })
+        }
+    }
+}
+
+/** The first frames of a cold start take long. The movement waits for them: it is never skipped, only a little later. */
+internal suspend fun playIntro(intro: MutableFloatState) {
+    val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+    if (scale == 0f) intro.floatValue = 1f // the system has animations off
+    if (intro.floatValue >= 1f) return
+    var last = withFrameNanos { it }
+    while (intro.floatValue < 1f) withFrameNanos { now ->
+        intro.floatValue += ((now - last) / 1_000_000f).coerceAtMost(LONGEST_FRAME_MS) / (MARK_MS * scale)
+        last = now
+    }
+}
+
+@Composable
+private fun CheckingLine(modifier: Modifier) {
     val run by rememberInfiniteTransition(label = "waiting")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "run")
-
-    Box(Modifier.fillMaxSize().background(StartGreen), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ColumnsMark({ part(intro.value, 0f, 1.6f) }, { ((intro.value - .5f) / .5f).coerceIn(0f, 1f) }, Modifier.size(112.dp))
-            Spacer(Modifier.height(24.dp))
-            Column(
-                Modifier.graphicsLayer { alpha = part(intro.value, .35f, .8f) },
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("مدير المبيعات", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-                Spacer(Modifier.height(28.dp))
-                Box(Modifier.width(120.dp).height(3.dp).drawBehind {
-                    val radius = CornerRadius(size.height / 2)
-                    drawRoundRect(Color.White.copy(alpha = .18f), cornerRadius = radius)
-                    val length = size.width * .35f
-                    val x = (size.width + length) * run - length
-                    val from = x.coerceAtLeast(0f)
-                    val to = (x + length).coerceAtMost(size.width)
-                    if (to > from) drawRoundRect(Color.White, Offset(from, 0f), Size(to - from, size.height), radius)
-                })
-                Spacer(Modifier.height(12.dp))
-                Text("جاري التحقق من الحساب...", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.75f))
-            }
-        }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.width(120.dp).height(3.dp).drawBehind {
+            val radius = CornerRadius(size.height / 2)
+            drawRoundRect(Color.White.copy(alpha = .18f), cornerRadius = radius)
+            val length = size.width * .35f
+            val x = (size.width + length) * run - length
+            val from = x.coerceAtLeast(0f)
+            val to = (x + length).coerceAtMost(size.width)
+            if (to > from) drawRoundRect(Color.White, Offset(from, 0f), Size(to - from, size.height), radius)
+        })
+        Spacer(Modifier.height(12.dp))
+        Text("جاري التحقق من الحساب...", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.75f))
     }
 }
 
@@ -95,7 +118,7 @@ fun SplashCheckScreen(onIntroEnd: () -> Unit = {}) {
 fun BlockedScreen(message: String, canRetry: Boolean, onRetry: () -> Unit) {
     StartFrame(picture = {
         // The columns stay hatched: nothing comes in while the account is closed.
-        ColumnsMark({ 1f }, { 0f }, Modifier.size(112.dp))
+        ReceiptMark({ 1f }, { 0f }, Modifier.size(120.dp))
     }) {
         Icon(Icons.Rounded.Lock, null, Modifier.size(32.dp), tint = appColors.owed)
         Spacer(Modifier.height(12.dp))

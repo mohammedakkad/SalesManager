@@ -1,9 +1,10 @@
 package com.trader.salesmanager.ui.payments
 
+import com.trader.salesmanager.ui.components.HeaderAdd
+import com.trader.salesmanager.ui.components.FabRoom
+import com.trader.salesmanager.ui.components.AddFab
 import androidx.compose.foundation.layout.heightIn
 import com.trader.salesmanager.ui.components.ScreenHeader
-import com.trader.salesmanager.ui.components.BottomActionBar
-import com.trader.salesmanager.ui.components.PrimaryButton
 import com.trader.salesmanager.ui.components.panelItems
 import com.trader.salesmanager.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,17 +57,14 @@ fun PaymentMethodsScreen(onNavigateUp: () -> Unit, viewModel: PaymentMethodsView
 
     Scaffold(
         containerColor = appColors.screenBackground,
-        topBar = { ScreenHeader("طرق الدفع", onNavigateUp = onNavigateUp) },
-        bottomBar = {
-            BottomActionBar {
-                PrimaryButton(
-                    "إضافة طريقة دفع", { showDialog = true }, Modifier.fillMaxWidth(), icon = Icons.Default.Add,
-                    description = stringResource(Res.string.cd_add_payment_method)
-                )
+        topBar = {
+            ScreenHeader("طرق الدفع", onNavigateUp = onNavigateUp) {
+                HeaderAdd("إضافة طريقة دفع", { showDialog = true }, description = stringResource(Res.string.cd_add_payment_method))
             }
-        }
+        },
+        floatingActionButton = { AddFab("إضافة طريقة دفع", { showDialog = true }, description = stringResource(Res.string.cd_add_payment_method)) }
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FabRoom)) {
             panelItems(uiState.methods, key = { it.id }) { method ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(method.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

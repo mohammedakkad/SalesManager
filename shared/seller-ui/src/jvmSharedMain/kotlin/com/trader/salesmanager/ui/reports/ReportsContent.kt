@@ -98,10 +98,12 @@ fun ReportsContent(
     isExporting: Boolean,
     exportAction: ReportExportAction?,
     onExportExcel: (ReportsUiState) -> Unit,
-    onExportPdf: (ReportExportAction) -> Unit
+    onExportPdf: (ReportExportAction) -> Unit,
+    messages: @Composable () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     Scaffold(
+        snackbarHost = messages,
         containerColor = appColors.screenBackground,
         topBar = {
             ScreenHeader("التقارير", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !LocalWideLayout.current }) {

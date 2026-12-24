@@ -27,7 +27,7 @@ class WelcomeScreensTest : ScreenTest() {
     @Test fun theSplashEndsItsMovementOnceAndKeepsWaiting() {
         var ends = 0
         ui.mainClock.autoAdvance = false
-        open { SplashCheckScreen { ends++ } }
+        open { SplashCheckScreen(onIntroEnd = { ends++ }) }
         for (at in listOf(200, 450, 700)) { ui.mainClock.advanceTimeBy(250); picture("splash-$at") }
         assertEquals(0, ends)
         ui.mainClock.advanceTimeBy(600)
@@ -36,6 +36,13 @@ class WelcomeScreensTest : ScreenTest() {
         assertEquals(1, ends)
         ui.onNodeWithText("جاري التحقق من الحساب...").assertIsDisplayed()
         picture("splash-waiting")
+    }
+
+    @Test fun aKnownAccountSeesTheNameWithoutTheCheck() {
+        open { SplashCheckScreen(introDone = true, checking = false) }
+        ui.onNodeWithText("مدير المبيعات").assertIsDisplayed()
+        ui.onNodeWithText("جاري التحقق من الحساب...").assertDoesNotExist()
+        picture("splash-known")
     }
 
     @Test fun theWelcomePagesFollowEachOtherAndEndWithStart() {

@@ -1,9 +1,11 @@
 package com.trader.salesmanager.ui.inventory.list
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.trader.salesmanager.ui.components.HeaderAdd
+import com.trader.salesmanager.ui.components.FabRoom
+import com.trader.salesmanager.ui.components.AddFab
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.LocalWideLayout
-import com.trader.salesmanager.ui.components.BottomActionBar
-import com.trader.salesmanager.ui.components.PrimaryButton
 import com.trader.salesmanager.ui.components.ModernSearchBar
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.components.Notice
@@ -31,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -71,6 +72,8 @@ import com.trader.salesmanager.ui.input.OnUsbScan
 import com.trader.salesmanager.ui.scanner.BarcodeScanner
 import com.trader.salesmanager.ui.theme.appColors
 
+private const val ADD = "إضافة صنف"
+
 /** The stock with its search and filters. Exporting it to a file belongs to the platform. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +89,8 @@ fun InventoryListContent(
     viewModel: InventoryListViewModel,
     isExporting: Boolean,
     onExport: (List<ProductWithUnits>) -> Unit,
-    barcodeScanner: BarcodeScanner?
+    barcodeScanner: BarcodeScanner?,
+    messages: @Composable () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showScanner by remember { mutableStateOf(false) }
@@ -122,7 +126,7 @@ fun InventoryListContent(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = appColors.brandFill)
                 ) {
-                    Text("إضافة صنف")
+                    Text(ADD)
                 }
             },
             dismissButton = {
@@ -154,6 +158,7 @@ fun InventoryListContent(
         return
     }
 
+    val list = rememberLazyListState()
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
@@ -166,13 +171,11 @@ fun InventoryListContent(
                 } else {
                     HeaderAction(Icons.Rounded.TableChart, "تصدير Excel") { onExport(state.products) }
                 }
+                HeaderAdd(ADD, { onAddProduct(null) })
             }
         },
-        bottomBar = {
-            BottomActionBar {
-                PrimaryButton("إضافة صنف", { onAddProduct(null) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
-            }
-        }
+        floatingActionButton = { AddFab(ADD, { onAddProduct(null) }) { !list.canScrollBackward || list.lastScrolledBackward } },
+        snackbarHost = messages
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             OfflineSyncBanner(state.isOnline, state.pendingSyncCount)
@@ -184,7 +187,7 @@ fun InventoryListContent(
                     if (state.query.isNotEmpty()) EmptyState(Icons.Rounded.Search, "لا توجد نتائج", "جرّب اسمًا أو باركودًا آخر")
                     else EmptyState(Icons.Rounded.Inventory2, "المخزن فارغ", "أضف أصنافك الآن")
                 }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FabRoom)) {
                     panelItems(state.filtered, key = { it.product.id }) { item -> ProductRow(item) { onProductClick(item.product.id) } }
                 }
             }

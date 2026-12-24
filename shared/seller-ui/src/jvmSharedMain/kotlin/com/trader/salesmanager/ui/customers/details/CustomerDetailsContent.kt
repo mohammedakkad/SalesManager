@@ -1,7 +1,9 @@
 package com.trader.salesmanager.ui.customers.details
 
-import com.trader.salesmanager.ui.components.BottomActionBar
-import com.trader.salesmanager.ui.components.PrimaryButton
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.trader.salesmanager.ui.components.HeaderAdd
+import com.trader.salesmanager.ui.components.FabRoom
+import com.trader.salesmanager.ui.components.AddFab
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.OwedPanel
 import com.trader.salesmanager.ui.components.Panel
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
@@ -44,6 +45,8 @@ import com.trader.core.util.DateUtils.toDateString
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.theme.appColors
 
+private const val ADD_SALE = "إضافة عملية للزبون"
+
 /**
  * A customer with their debt and transactions. Calling, WhatsApp and the PDF statement belong to the platform.
  */
@@ -58,7 +61,8 @@ fun CustomerDetailsContent(
     isExporting: Boolean,
     onExportStatement: (Customer, List<Transaction>) -> Unit,
     onCall: (phone: String) -> Unit,
-    onOpenWhatsApp: (url: String) -> Unit
+    onOpenWhatsApp: (url: String) -> Unit,
+    messages: @Composable () -> Unit = {}
 ) {
 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 val name = uiState.customer?.name ?: ""
@@ -69,23 +73,24 @@ val rawPhone = phone.filter {
     it.isDigit()
 }.trimStart('0')
     val unpaid = uiState.transactions.count { !it.isPaid }
+    val list = rememberLazyListState()
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
             ScreenHeader(name, subtitle = phone.ifEmpty { null }, onNavigateUp = onNavigateUp) {
+                HeaderAdd("عملية جديدة", onAddTransaction, description = ADD_SALE)
                 // ✅ إخفاء زر التعديل للزبون الزائر (id = -1)
                 if (customerId != -1L) {
                     IconButton(onClick = onEditCustomer) { Icon(Icons.Rounded.Edit, "تعديل الزبون", tint = appColors.textSecondary) }
                 }
             }
         },
-        bottomBar = {
-            BottomActionBar {
-                PrimaryButton("عملية جديدة", onAddTransaction, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add, description = "إضافة عملية للزبون")
-            }
-        }
+        floatingActionButton = {
+            AddFab("عملية جديدة", onAddTransaction, description = ADD_SALE) { !list.canScrollBackward || list.lastScrolledBackward }
+        },
+        snackbarHost = messages
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FabRoom)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (uiState.totalDebt > 0) {
@@ -121,7 +126,7 @@ val rawPhone = phone.filter {
             }
             if (uiState.transactions.isEmpty() && !uiState.isLoading) {
                 item {
-                    EmptyState(icon = Icons.Rounded.Receipt, title = "لا توجد عمليات", subtitle = "سجّل أول عملية لهذا الزبون من الزر أدناه")
+                    EmptyState(icon = Icons.Rounded.Receipt, title = "لا توجد عمليات", subtitle = "سجّل أول عملية لهذا الزبون من زر الإضافة")
                 }
             }
         }

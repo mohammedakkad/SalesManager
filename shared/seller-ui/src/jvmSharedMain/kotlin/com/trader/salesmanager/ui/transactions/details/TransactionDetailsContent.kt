@@ -94,7 +94,8 @@ fun TransactionDetailsContent(
     isExporting: Boolean,
     exportAction: InvoiceExportAction?,
     onExportPdf: (InvoiceExportAction, TransactionDetailsUiState) -> Unit,
-    onShareText: (TransactionDetailsUiState) -> Unit
+    onShareText: (TransactionDetailsUiState) -> Unit,
+    messages: @Composable () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDeleteDialog by remember {
@@ -162,6 +163,7 @@ fun TransactionDetailsContent(
 
     val hasReturn = t.isFullyReturned || t.isPartiallyReturned
     Scaffold(
+        snackbarHost = messages,
         containerColor = appColors.screenBackground,
         topBar = {
             ScreenHeader("تفاصيل العملية", onNavigateUp = onNavigateUp) {

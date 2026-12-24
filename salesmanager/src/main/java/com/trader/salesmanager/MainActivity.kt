@@ -3,7 +3,6 @@ package com.trader.salesmanager
 import com.trader.salesmanager.ui.theme.LocalDarkTheme
 import com.trader.salesmanager.ui.start.LocalDarkTop
 import androidx.core.view.WindowCompat
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private val updateViewModel: AppUpdateViewModel by viewModel()
 
     private var pendingNavigation by mutableStateOf<String?>(null)
+    private val darkTop = mutableIntStateOf(0)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) letLaunchMarkFinish(darkTop)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
@@ -62,7 +63,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             SalesManagerTheme(context = this@MainActivity) {
-                val darkTop = remember { mutableIntStateOf(0) }
                 val dark = LocalDarkTheme.current
                 // The appearance is chosen in the application, so the system cannot know what lies under its icons.
                 LaunchedEffect(dark, darkTop.intValue > 0) {

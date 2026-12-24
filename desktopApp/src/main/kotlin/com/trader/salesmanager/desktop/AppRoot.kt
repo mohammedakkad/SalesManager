@@ -1,5 +1,7 @@
 package com.trader.salesmanager.desktop
 
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import com.trader.salesmanager.ui.input.ComputerInput
 import com.trader.salesmanager.ui.input.LocalComputerInput
 import com.trader.salesmanager.ui.navigation.SellerNavHost
 import com.trader.salesmanager.ui.theme.SalesManagerTheme
+import com.trader.core.data.repository.ConfirmedAccountImpl
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.koin.core.Koin
@@ -36,11 +39,11 @@ import org.koin.core.Koin
 @Composable
 fun SellerApp(koin: Koin, input: ComputerInput = ComputerInput(), pendingNavigation: String? = null, onNavigationHandled: () -> Unit = {}) {
     val theme = remember(koin) { ThemeSettingsImpl(koin.get()) }
-    val messages = remember { Channel<String>(Channel.UNLIMITED) }
+    val messages = remember { Channel<Message>(Channel.UNLIMITED) }
     val screens = remember(koin) { DesktopSellerScreens(koin) { messages.trySend(it) } }
     CompositionLocalProvider(LocalComputerInput provides input) {
     AppFrame(theme, messages) {
-        val activation = koin.screenModel { ActivationViewModel(get(), get()) }
+        val activation = koin.screenModel { ActivationViewModel(get(), get(), ConfirmedAccountImpl(get(), System::currentTimeMillis)) }
         val watcher = koin.screenModel { MerchantWatcherViewModel(get()) }
         val startup by activation.startupState.collectAsStateWithLifecycle()
         SellerNavHost(
@@ -66,12 +69,20 @@ fun AppRoot(theme: ThemeSettings) = AppFrame(theme, null) {
     }
 }
 
+/** A line at the bottom of the window, with one thing to do about it at most. */
+class Message(val text: String, val action: String? = null, val onAction: () -> Unit = {})
+
 /** The theme and the messages at the bottom; the shared navigation lays the pages out over the window. */
 @Composable
-private fun AppFrame(theme: ThemeSettings, messages: Channel<String>?, content: @Composable () -> Unit) {
+private fun AppFrame(theme: ThemeSettings, messages: Channel<Message>?, content: @Composable () -> Unit) {
     SalesManagerTheme(theme) {
         val snackbar = remember { SnackbarHostState() }
-        LaunchedEffect(messages) { messages?.receiveAsFlow()?.collect { snackbar.showSnackbar(it) } }
+        LaunchedEffect(messages) {
+            messages?.receiveAsFlow()?.collect {
+                val length = if (it.action == null) SnackbarDuration.Short else SnackbarDuration.Long
+                if (snackbar.showSnackbar(it.text, it.action, duration = length) == SnackbarResult.ActionPerformed) it.onAction()
+            }
+        }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 content()

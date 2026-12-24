@@ -30,10 +30,13 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
-import com.trader.salesmanager.ui.theme.Emerald400
+import com.trader.salesmanager.ui.theme.Emerald500
 import com.trader.salesmanager.ui.theme.Emerald900
 
 /** The green of the start screens, the same in both appearances. The Android launch screen uses it too (themes.xml). */
@@ -83,42 +86,57 @@ private fun Paper(modifier: Modifier, shape: RoundedCornerShape, content: @Compo
     }
 }
 
+/** The movement of the mark, on every platform: Android's launch screen plays the same one (drawable/launch_mark.xml). */
+const val MARK_MS = 900
+
 /**
- * The application's mark: its rising columns. [draw] makes the ground line and the hatched columns appear, the way
- * unpaid money is shown everywhere, and [fill] fills them, the way it is once it is received.
- * Both run from 0 to 1 and are read only while drawing.
+ * The application's mark, the same as its icon: a receipt that comes out of the printer ([print]), with the rising
+ * columns of what was sold. A column is hatched, the way unpaid money is shown everywhere, until it is filled ([fill]).
+ * Both run from 0 to 1 and are read only while drawing. The receipt fills the height of a square.
  */
 @Composable
-internal fun ColumnsMark(draw: () -> Float, fill: () -> Float, modifier: Modifier = Modifier) {
+internal fun ReceiptMark(print: () -> Float, fill: () -> Float, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val heights = floatArrayOf(.38f, .62f, .9f)
-        val ground = size.height * .94f
-        val line = part(draw(), 0f, .4f)
-        drawLine(
-            Color.White, Offset(center.x - size.width / 2 * line, ground), Offset(center.x + size.width / 2 * line, ground),
-            size.height * .035f, StrokeCap.Round, alpha = if (line > 0f) 1f else 0f
-        )
-        val width = size.width * .2f
-        val gap = (size.width - 3 * width) / 4
-        heights.forEachIndexed { index, share ->
-            val grown = part(draw(), .2f + .15f * index, .7f + .15f * index)
-            val top = ground - size.height * .05f
-            val height = (size.height * share - size.height * .05f) * grown
-            if (height < 1f) return@forEachIndexed
-            val column = Rect(Offset(gap + index * (width + gap), top - height), Size(width, height))
-            val shape = Path().apply { addRoundRect(RoundRect(column, CornerRadius(width * .16f))) }
-            clipPath(shape) {
-                drawRect(Emerald400.copy(alpha = .28f), column.topLeft, column.size)
-                val step = width * .26f
-                var x = column.left - column.height
-                while (x < column.right) {
-                    drawLine(Emerald400.copy(alpha = .75f), Offset(x, column.bottom), Offset(x + column.height, column.top), width * .07f)
-                    x += step
+        val unit = size.minDimension / 50f // the receipt is 42 wide and 50 high
+        translate(center.x - 21 * unit, center.y - 25 * unit) {
+            scale(unit, unit, Offset.Zero) {
+                clipRect(0f, 0f, 42f, 50f) {
+                    translate(top = 50f * (1f - part(print(), 0f, .5f))) {
+                        drawPath(ReceiptPaper, Color.White)
+                        repeat(3) { index -> column(index, part(print(), .35f + .12f * index, .74f + .13f * index), fill()) }
+                    }
                 }
-                val filled = column.height * part(fill(), .2f * index, .6f + .2f * index)
-                drawRect(Color.White, Offset(column.left, column.bottom - filled), Size(width, filled))
             }
         }
+    }
+}
+
+private val MarkLight = Color(0xFF2DB892)
+
+private val ReceiptPaper = Path().apply {
+    moveTo(6f, 0f); lineTo(36f, 0f); quadraticTo(42f, 0f, 42f, 6f); lineTo(42f, 46f)
+    for (tooth in 4 downTo 1) quadraticTo(10.5f * tooth - 5.25f, 54f, 10.5f * (tooth - 1), 46f)
+    lineTo(0f, 6f); quadraticTo(0f, 0f, 6f, 0f); close()
+}
+
+private fun DrawScope.column(index: Int, grown: Float, fill: Float) {
+    if (grown <= 0f) return
+    val height = (11f + 9.5f * index) * grown
+    val frame = Rect(Offset(7f + 10f * index, 38f - height), Size(8f, height))
+    val corner = CornerRadius(minOf(2f, height))
+    val shape = Path().apply { addRoundRect(RoundRect(frame, topLeft = corner, topRight = corner)) }
+    val color = if (index == 2) MarkLight else Emerald500
+    clipPath(shape) {
+        drawRect(color.copy(alpha = .22f), frame.topLeft, frame.size)
+        if (fill < 1f) {
+            var x = frame.left - frame.height
+            while (x < frame.right) {
+                drawLine(color, Offset(x, frame.bottom), Offset(x + frame.height, frame.top), .7f)
+                x += 2.4f
+            }
+        }
+        val filled = frame.height * fill
+        drawRect(color, Offset(frame.left, frame.bottom - filled), Size(frame.width, filled))
     }
 }
 

@@ -1,5 +1,6 @@
 package com.trader.salesmanager.desktop
 
+import com.trader.salesmanager.ui.debts.DebtContact
 import com.trader.salesmanager.ui.theme.appColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -14,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.trader.core.data.repository.ConfirmedAccountImpl
 import com.trader.core.data.repository.StoreSettingsImpl
 import com.trader.core.domain.repository.ActivationRepository
 import com.trader.salesmanager.ui.activation.ActivationScreen
@@ -22,7 +24,7 @@ import com.trader.salesmanager.ui.boxes.BoxesContent
 import com.trader.salesmanager.ui.boxes.BoxesViewModel
 import com.trader.salesmanager.ui.chat.ChatContent
 import com.trader.salesmanager.ui.chat.ChatViewModel
-import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerScreen
+import com.trader.salesmanager.ui.customers.addedit.CustomerFormSheet
 import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerViewModel
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsContent
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsViewModel
@@ -86,13 +88,14 @@ internal inline fun <reified T : ViewModel> Koin.screenModel(noinline create: Ko
     viewModel { create(this) }
 
 /** Connects each route of the shared graph to its screen, with the desktop's files, printer and dialogs. */
-internal class DesktopSellerScreens(private val koin: Koin, private val say: (String) -> Unit) : SellerScreens {
+internal class DesktopSellerScreens(private val koin: Koin, private val show: (Message) -> Unit) : SellerScreens {
+    private val say: (String) -> Unit = { show(Message(it)) }
     private val storeSettings = StoreSettingsImpl(koin.get())
 
     @Composable
     private fun actions(): DesktopActions {
         val scope = rememberCoroutineScope()
-        return remember(scope) { DesktopActions(scope, say) }
+        return remember(scope) { DesktopActions(scope, show) }
     }
 
     @Composable
@@ -100,7 +103,7 @@ internal class DesktopSellerScreens(private val koin: Koin, private val say: (St
 
     @Composable
     override fun Activation(onActivated: () -> Unit, onFreeStart: () -> Unit) =
-        ActivationScreen(onActivated, onFreeStart, koin.screenModel { ActivationViewModel(get(), get()) })
+        ActivationScreen(onActivated, onFreeStart, koin.screenModel { ActivationViewModel(get(), get(), ConfirmedAccountImpl(get(), System::currentTimeMillis)) })
 
     @Composable
     override fun Home(
@@ -126,8 +129,8 @@ internal class DesktopSellerScreens(private val koin: Koin, private val say: (St
         CustomersScreen(onNavigateUp, onCustomerClick, onAddCustomer, showNavigateUp = false, viewModel = koin.screenModel { CustomersViewModel(get()) })
 
     @Composable
-    override fun AddEditCustomer(customerId: Long?, onNavigateUp: () -> Unit) =
-        AddEditCustomerScreen(customerId = customerId, onNavigateUp = onNavigateUp, viewModel = koin.screenModel { AddEditCustomerViewModel(get()) })
+    override fun CustomerForm(customerId: Long?, onClose: () -> Unit) =
+        CustomerFormSheet(customerId, onClose, viewModel = koin.screenModel { AddEditCustomerViewModel(get()) })
 
     @Composable
     override fun CustomerDetails(
@@ -148,7 +151,7 @@ internal class DesktopSellerScreens(private val koin: Koin, private val say: (St
             viewModel = koin.screenModel { CustomerDetailsViewModel(get(), get(), customerId) },
             isExporting = actions.isExporting,
             onExportStatement = { customer, transactions -> actions.saveStatement(customer, transactions, storeName) },
-            onCall = { phone -> actions.open("tel:" + phone.filter { it.isDigit() || it == '+' }) },
+            onCall = actions::call,
             onOpenWhatsApp = actions::open
         )
     }
@@ -208,8 +211,12 @@ internal class DesktopSellerScreens(private val koin: Koin, private val say: (St
     }
 
     @Composable
-    override fun Debts(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit) =
-        DebtsScreen(onNavigateUp, onCustomerClick, showNavigateUp = false, viewModel = koin.screenModel { DebtsViewModel(get(), get()) })
+    override fun Debts(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit) {
+        val actions = actions()
+        val storeName = storeName()
+        val contact = remember(actions, storeName) { DebtContact(storeName, actions::call, actions::open) }
+        DebtsScreen(onNavigateUp, onCustomerClick, showNavigateUp = false, contact, koin.screenModel { DebtsViewModel(get(), get()) })
+    }
 
     @Composable
     override fun Reports(onNavigateUp: () -> Unit, onViewDayTransactions: (Long) -> Unit) {

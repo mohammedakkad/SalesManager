@@ -2,7 +2,6 @@ package com.trader.salesmanager.ui.recomposition
 
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.trader.core.domain.model.*
 import com.trader.core.domain.repository.LowStockSettingsRepository
@@ -13,7 +12,7 @@ import com.trader.salesmanager.ui.boxes.BoxesScreen
 import com.trader.salesmanager.ui.boxes.BoxesViewModel
 import com.trader.salesmanager.ui.chat.ChatScreen
 import com.trader.salesmanager.ui.chat.ChatViewModel
-import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerScreen
+import com.trader.salesmanager.ui.customers.addedit.CustomerFormSheet
 import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerViewModel
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsScreen
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsViewModel
@@ -149,7 +148,7 @@ class ScreenRecompositionAuditTest : RecompositionAuditFixture() {
     @Test fun employees() { val (vm, _) = fake<EmployeeManagementViewModel>(); measure("employees") { EmployeeManagementScreen({}, vm) } }
     @Test fun splash() = measure("splash", interaction = null) { SplashCheckScreen() }.let { }
     @Test fun blocked() = measure("blocked") { BlockedScreen("الحساب موقوف", true) {} }.let { }
-    @Test fun addCustomer() { val (vm, _) = fake<AddEditCustomerViewModel>(); measure("customer-add") { AddEditCustomerScreen(null, {}, vm) } }
+    @Test fun addCustomer() { val (vm, _) = fake<AddEditCustomerViewModel>(); measure("customer-add") { CustomerFormSheet(null, {}, vm) } }
     @Test fun customerDetails() { val (vm, _) = fake<CustomerDetailsViewModel>(); measure("customer-details") { CustomerDetailsScreen(7, {}, {}, {}, {}, vm) } }
     @Test fun chat() { val (vm, _) = fake<ChatViewModel>(); measure("chat") { ChatScreen({}, vm) } }
     @Test fun sessions() { val (vm, _) = fake<SessionsViewModel>(); measure("sessions") { SessionsScreen({}, vm) } }

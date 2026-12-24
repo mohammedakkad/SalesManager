@@ -1,5 +1,7 @@
 package com.trader.salesmanager.desktop
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Modifier
@@ -51,12 +53,13 @@ class SellerNavHostTest {
     private var deactivated = 0
 
     private var welcome: WelcomeSettings? = null
+    private var introPlayedBySystem = false
     private var width by mutableStateOf(800.dp)
 
     private fun open() {
         ui.setContent {
             Box(Modifier.requiredSize(width, 700.dp)) {
-                SellerNavHost(screens, startup, events, {}, { deactivated++ }, pending, { pending = null }, welcome)
+                SellerNavHost(screens, startup, events, {}, { deactivated++ }, pending, { pending = null }, welcome, introPlayedBySystem)
             }
         }
         ui.waitForIdle()
@@ -100,6 +103,54 @@ class SellerNavHostTest {
         ui.waitForIdle()
         assertEquals("sale:null:42", screens.current)
         assertEquals(listOf("after"), screens.applied)
+    }
+
+    @Test fun aCustomerIsAddedAndChangedOverThePageItWasOpenedFrom() {
+        open()
+        ui.onNodeWithText("الزبائن").performClick()
+        ui.runOnIdle { screens.addCustomer() }
+        ui.onNodeWithText("form:null").assertExists()
+        assertEquals("customers", screens.current)
+        ui.onNodeWithText("الزبائن").assertIsSelected() // the page and its bottom bar stay where they are
+        ui.runOnIdle { screens.closeForm() }
+        ui.onNodeWithText("form:null").assertDoesNotExist()
+        ui.runOnIdle { screens.addCustomer() }
+        ui.waitForIdle()
+        assertEquals(listOf(true, false), screens.forms.map { it.cleared }) // the second form starts empty
+        ui.runOnIdle { screens.closeForm(); screens.customer(42) }
+        ui.waitForIdle()
+        ui.runOnIdle { screens.editCustomer() }
+        ui.onNodeWithText("form:42").assertExists()
+        ui.runOnIdle { screens.closeForm() }
+        ui.waitForIdle()
+        assertEquals("customer:42", screens.current)
+    }
+
+    @Test fun anAccountThatIsKnownAlreadySkipsTheCheckAndTheMovementThatTheSystemPlayed() {
+        startup = StartupState.Checking
+        introPlayedBySystem = true
+        ui.mainClock.autoAdvance = false
+        open()
+        ui.onNodeWithText("مدير المبيعات").assertExists()
+        ui.runOnUiThread { startup = StartupState.Proceed }
+        ui.mainClock.advanceTimeBy(400) // the fading only
+        assertEquals("home", screens.current)
+        ui.onNodeWithText("مدير المبيعات").assertDoesNotExist()
+    }
+
+    @Test fun anAccountOpenedEarlyIsClosedByTheAnswerOfTheServer() {
+        open()
+        ui.onNodeWithText("الزبائن").performClick()
+        ui.runOnIdle { screens.addCustomer() }
+        ui.onNodeWithText("form:null").assertExists()
+        ui.runOnIdle { startup = StartupState.Blocked("انتهى الاشتراك", canRetry = false) }
+        ui.onNodeWithText("انتهى الاشتراك").assertExists()
+        ui.onNodeWithText("form:null").assertDoesNotExist()
+        ui.onNodeWithText("customers").assertDoesNotExist()
+        ui.runOnIdle { startup = StartupState.NeedActivation }
+        ui.waitForIdle()
+        assertEquals("activation", screens.current)
+        ui.onNodeWithText("form:null").assertDoesNotExist()
     }
 
     @Test fun aDisabledMerchantIsSentToActivation() {
@@ -195,6 +246,15 @@ private class RecordingScreens : SellerScreens {
     var sale: () -> Unit = {}
     var invoice: (String, String?) -> Unit = { _, _ -> }
     var confirm: (String) -> Unit = {}
+    var addCustomer: () -> Unit = {}
+    var editCustomer: () -> Unit = {}
+    var closeForm: () -> Unit = {}
+    val forms = mutableListOf<FormModel>()
+
+    class FormModel : ViewModel() {
+        var cleared = false
+        override fun onCleared() { cleared = true }
+    }
 
     @Composable private fun show(name: String, onUp: () -> Unit = {}, record: () -> Unit = {}) {
         Text(name)
@@ -207,12 +267,16 @@ private class RecordingScreens : SellerScreens {
         onAddTransaction: () -> Unit, onTransactionClick: (Long) -> Unit, onCustomerClick: (Long) -> Unit,
     ) = show("home") { customer = onCustomerClick }
     @Composable override fun Customers(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit, onAddCustomer: () -> Unit) =
-        show("customers", onNavigateUp)
-    @Composable override fun AddEditCustomer(customerId: Long?, onNavigateUp: () -> Unit) = show("edit:$customerId", onNavigateUp)
+        show("customers", onNavigateUp) { addCustomer = onAddCustomer }
+    @Composable override fun CustomerForm(customerId: Long?, onClose: () -> Unit) {
+        val model = viewModel { FormModel() }
+        Text("form:$customerId")
+        SideEffect { if (forms.lastOrNull() !== model) forms += model; closeForm = onClose }
+    }
     @Composable override fun CustomerDetails(
         customerId: Long, onNavigateUp: () -> Unit, onEditCustomer: () -> Unit, onAddTransaction: () -> Unit,
         onTransactionClick: (Long) -> Unit,
-    ) = show("customer:$customerId", onNavigateUp) { sale = onAddTransaction }
+    ) = show("customer:$customerId", onNavigateUp) { sale = onAddTransaction; editCustomer = onEditCustomer }
     @Composable override fun Transactions(
         onNavigateUp: () -> Unit, onTransactionClick: (Long) -> Unit, onAddTransaction: () -> Unit,
     ) = show("transactions", onNavigateUp)

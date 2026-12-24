@@ -12,7 +12,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trader.core.domain.model.Customer
 import com.trader.core.domain.repository.CustomerRepository
-import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerScreen
+import com.trader.salesmanager.ui.customers.addedit.CustomerFormSheet
 import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerViewModel
 import kotlinx.coroutines.flow.*
 import org.junit.*
@@ -30,7 +30,7 @@ class CustomerJourneyTest {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme=darkColorScheme()) {
                     val vm=androidx.compose.runtime.remember { AddEditCustomerViewModel(repository).also { store.put("customer",it) } }
-                    AddEditCustomerScreen(id,onNavigate,vm)
+                    CustomerFormSheet(id,onNavigate,vm)
                 }
             }
         }

@@ -4,11 +4,6 @@ sealed class Screen(val route: String) {
     object Activation : Screen("activation")
     object Home : Screen("home")
     object CustomersList : Screen("customers_list")
-    object AddCustomer : Screen("add_customer")
-    object EditCustomer : Screen("edit_customer/{customerId}") {
-        fun createRoute(id: Long) = "edit_customer/$id"
-    }
-
     object CustomerDetails : Screen("customer_details/{customerId}") {
         fun createRoute(id: Long) = "customer_details/$id"
     }

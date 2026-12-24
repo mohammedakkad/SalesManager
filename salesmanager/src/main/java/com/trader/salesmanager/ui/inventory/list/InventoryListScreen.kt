@@ -16,7 +16,7 @@ import com.trader.salesmanager.util.export.ExportManager
 import com.trader.salesmanager.util.export.ExportState
 import com.trader.salesmanager.util.export.ExportSuccessBottomSheet
 import com.trader.salesmanager.util.export.ExportViewModel
-import com.trader.salesmanager.util.export.saveExportToDownloads
+import com.trader.salesmanager.util.export.rememberSavedFileMessage
 import org.koin.androidx.compose.koinViewModel
 
 /** The shared stock list with Android's camera scanner, and the Excel file to share or download. */
@@ -33,6 +33,7 @@ fun InventoryListScreen(
     viewModel: InventoryListViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
+    val saved = rememberSavedFileMessage()
     val storeName by remember(context) { StoreSettingsImpl(context.appDataStore).storeName }.collectAsState(initial = "")
 
     val exportVm: ExportViewModel = koinViewModel()
@@ -63,7 +64,7 @@ fun InventoryListScreen(
                 showExportSheet = false
             },
             onDownload = {
-                if (saveExportToDownloads(context, file, success.fileName)) {
+                if (saved.save(success)) {
                     showExportSheet = false
                     exportVm.reset()
                 }
@@ -96,6 +97,7 @@ fun InventoryListScreen(
         onExport = { products ->
             exportVm.exportInventoryExcel(products = products, storeName = storeName, cacheDir = context.cacheDir)
         },
-        barcodeScanner = { onBarcodeDetected, onDismiss -> BarcodeScannerScreen(onBarcodeDetected, onDismiss) }
+        barcodeScanner = { onBarcodeDetected, onDismiss -> BarcodeScannerScreen(onBarcodeDetected, onDismiss) },
+        messages = saved.content
     )
 }

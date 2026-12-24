@@ -4,6 +4,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.trader.core.data.repository.WelcomeSettingsImpl
 import com.trader.core.data.local.appDataStore
+import com.trader.salesmanager.systemPlaysLaunchMark
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +31,7 @@ fun AppNavigation(
         onDeactivate = { activationVm.deactivate() },
         pendingNavigation = pendingNavigation,
         onNavigationHandled = onNavigationHandled,
-        welcome = remember(context) { WelcomeSettingsImpl(context.appDataStore) }
+        welcome = remember(context) { WelcomeSettingsImpl(context.appDataStore) },
+        introPlayedBySystem = systemPlaysLaunchMark
     )
 }

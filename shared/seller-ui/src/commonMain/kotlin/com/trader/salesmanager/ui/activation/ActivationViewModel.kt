@@ -6,6 +6,7 @@ import com.trader.core.data.remote.ValidationResult
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.model.StartupStatus
 import com.trader.core.domain.repository.ActivationRepository
+import com.trader.core.domain.repository.ConfirmedAccount
 import com.trader.core.domain.repository.MerchantDataGate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +27,7 @@ sealed class StartupState {
 class ActivationViewModel(
     private val repo: ActivationRepository,
     private val dataGate: MerchantDataGate = MerchantDataGate.SingleDatabase,
+    private val confirmed: ConfirmedAccount = ConfirmedAccount.Never,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ActivationUiState())
@@ -41,25 +43,32 @@ class ActivationViewModel(
         checkStartup()
     }
 
+    /**
+     * An account that the server confirmed recently opens at once and is asked about meanwhile; it is only closed by an
+     * answer that says so, not by a missing connection. Any other start waits for the answer.
+     */
     fun checkStartup() {
         _startupState.value = StartupState.Checking
         viewModelScope.launch {
+            val open = confirmed.isConfirmed()
+            if (open) _startupState.value = StartupState.Proceed
+            val code = repo.getMerchantCode()
             val result = repo.verifyStatusOnStartup()
-            handleStartupResult(result)
+            when (result) {
+                StartupStatus.ACTIVE -> confirmed.confirm(code)
+                StartupStatus.OFFLINE -> if (open) return@launch
+                else -> confirmed.forget()
+            }
+            _startupState.value = stateFor(result)
         }
     }
 
-    private suspend fun handleStartupResult(result: StartupStatus) {
-        _startupState.value = when (result) {
-            StartupStatus.ACTIVE -> StartupState.Proceed
-            StartupStatus.NOT_ACTIVATED -> StartupState.NeedActivation
-            StartupStatus.DISABLED -> StartupState.Blocked(
-                "الحساب معطل من قِبل الإدارة",
-                canRetry = false
-            )
-            StartupStatus.OFFLINE -> StartupState.NeedActivation
-            else -> StartupState.Blocked("انتهى الاشتراك", canRetry = false)
-        }
+    private fun stateFor(result: StartupStatus): StartupState = when (result) {
+        StartupStatus.ACTIVE -> StartupState.Proceed
+        StartupStatus.NOT_ACTIVATED -> StartupState.NeedActivation
+        StartupStatus.DISABLED -> StartupState.Blocked("الحساب معطل من قِبل الإدارة", canRetry = false)
+        StartupStatus.OFFLINE -> StartupState.NeedActivation
+        else -> StartupState.Blocked("انتهى الاشتراك", canRetry = false)
     }
 
     /**
@@ -89,6 +98,7 @@ class ActivationViewModel(
                         return@launch
                     }
                     repo.saveActivationStatus(activated = true, code = code)
+                    confirmed.confirm(code)
                     _uiState.update {
                         it.copy(isLoading = false, isSuccess = true)
                     }
@@ -137,6 +147,7 @@ class ActivationViewModel(
     fun deactivate() {
         viewModelScope.launch {
             repo.deactivate()
+            confirmed.forget()
             _startupState.value = StartupState.NeedActivation
         }
     }

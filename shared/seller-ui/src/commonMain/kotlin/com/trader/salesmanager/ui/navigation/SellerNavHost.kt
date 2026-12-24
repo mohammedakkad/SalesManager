@@ -1,5 +1,11 @@
 package com.trader.salesmanager.ui.navigation
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModel
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.background
@@ -65,7 +71,8 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * The seller's navigation, shared by Android and desktop: start-up gate, account alerts, bottom bar and every route.
- * [pendingNavigation] is one of [PendingNavigation]; it waits until the account may enter.
+ * [pendingNavigation] is one of [PendingNavigation]; it waits until the account may enter. [introPlayedBySystem]: the
+ * system's launch screen shows the moving mark already, so it is not repeated here.
  */
 @Composable
 fun SellerNavHost(
@@ -76,17 +83,18 @@ fun SellerNavHost(
     onDeactivate: () -> Unit,
     pendingNavigation: String? = null,
     onNavigationHandled: () -> Unit = {},
-    welcome: WelcomeSettings? = null
+    welcome: WelcomeSettings? = null,
+    introPlayedBySystem: Boolean = false
 ) {
-    // The start-up check often ends in the middle of the splash's movement; the movement is short and is let finish once.
-    var introPlayed by rememberSaveable { mutableStateOf(startupState !is StartupState.Checking) }
+    // The account is often known in the middle of the splash's movement; the movement is short and is let finish once.
+    var introPlayed by rememberSaveable { mutableStateOf(introPlayedBySystem || startupState !is StartupState.Checking) }
     val splash = startupState is StartupState.Checking || !introPlayed
     Box(Modifier.fillMaxSize()) {
         SellerContent(
             splash, screens, startupState, merchantEvents, onCheckStartup, onDeactivate, pendingNavigation, onNavigationHandled, welcome
         )
         AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(250))) {
-            SplashCheckScreen(onIntroEnd = { introPlayed = true })
+            SplashCheckScreen(introPlayed, checking = startupState is StartupState.Checking, onIntroEnd = { introPlayed = true })
         }
     }
 }
@@ -104,6 +112,9 @@ private fun SellerContent(
     welcome: WelcomeSettings?
 ) {
     val navController = rememberNavController()
+    var customerForm by rememberSaveable { mutableStateOf<Long?>(null) }
+    val forms = viewModel { FormViewModels() }
+    val closeForm = { customerForm = null; forms.viewModelStore.clear() }
     var liveBlockMessage by remember {
         mutableStateOf<String?>(null)
     }
@@ -138,6 +149,7 @@ private fun SellerContent(
             confirmButton = {
                 Button(onClick = {
                     liveBlockMessage = null
+                    closeForm()
                     onDeactivate()
                     navController.navigate(Screen.Activation.route) {
                         popUpTo(0) {
@@ -203,7 +215,7 @@ private fun SellerContent(
     }
 
     val currentRoute = currentBackStackEntry?.destination?.route
-    ShortcutNavigation(navController)
+    ShortcutNavigation(navController) { customerForm != null }
     val showBottomNavigation = isMainBottomNavRoute(currentRoute)
 
     SystemBackHandler(
@@ -230,6 +242,12 @@ private fun SellerContent(
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val wide = maxWidth >= 900.dp && currentRoute != Screen.Activation.route
         CompositionLocalProvider(LocalWideLayout provides wide) {
+        // An account that is opened early can still be closed by the server's answer, with its forms.
+        customerForm?.takeIf { start == Screen.Home.route }?.let { id ->
+            CompositionLocalProvider(LocalViewModelStoreOwner provides forms) {
+                screens.CustomerForm(id.takeIf { it != NEW_CUSTOMER }, closeForm)
+            }
+        }
         Row(Modifier.fillMaxSize()) {
         if (wide) {
             SideNavigation(currentRoute) { target ->
@@ -351,25 +369,7 @@ private fun SellerContent(
                     navController.navigate(Screen.CustomerDetails.createRoute(it))
                 },
                 onAddCustomer = {
-                    navController.navigate(Screen.AddCustomer.route)
-                }
-            )
-        }
-        page(Screen.AddCustomer.route) {
-            screens.AddEditCustomer(customerId = null, onNavigateUp = {
-                navController.navigateUp()
-            })
-        }
-        page(
-            Screen.EditCustomer.route,
-            listOf(navArgument("customerId") {
-                type = NavType.LongType
-            })
-        ) {
-            screens.AddEditCustomer(
-                customerId = it.longArgument("customerId"),
-                onNavigateUp = {
-                    navController.navigateUp()
+                    customerForm = NEW_CUSTOMER
                 }
             )
         }
@@ -386,7 +386,7 @@ private fun SellerContent(
                     navController.navigateUp()
                 },
                 onEditCustomer = {
-                    navController.navigate(Screen.EditCustomer.createRoute(id))
+                    customerForm = id
                 },
                 onAddTransaction = {
                     navController.navigate(Screen.AddTransaction.createRoute(id))
@@ -749,13 +749,23 @@ private fun NavBackStackEntry.longArgument(name: String): Long = checkNotNull(ar
 
 private fun NavBackStackEntry.stringArgument(name: String): String = checkNotNull(arguments).read { getString(name) }
 
+private const val NEW_CUSTOMER = 0L
+
+/** Owns the view models of the form that is shown over a page: each opening starts empty, and a rotation keeps it. */
+private class FormViewModels : ViewModel(), ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+    override fun onCleared() = viewModelStore.clear()
+}
+
 /** Keyboard shortcuts work where the same buttons are visible: a form that is being filled in is never left by one. */
 @Composable
-private fun ShortcutNavigation(navController: NavHostController) {
+private fun ShortcutNavigation(navController: NavHostController, formIsOpen: () -> Boolean) {
     val input = LocalComputerInput.current ?: return
+    val busy by rememberUpdatedState(formIsOpen)
     LaunchedEffect(input, navController) {
         input.shortcuts.collect { shortcut ->
             val route = navController.currentDestination?.route
+            if (busy()) return@collect
             if (!isMainBottomNavRoute(route) && !(route == Screen.TransactionsList.route && shortcut == Shortcut.NEW_SALE)) return@collect
             when (shortcut) {
                 Shortcut.NEW_SALE -> navController.navigate(Screen.AddTransaction.createRoute())
