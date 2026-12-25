@@ -3,6 +3,7 @@ package com.trader.salesmanager.ui.activation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trader.core.data.remote.ValidationResult
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.model.StartupStatus
 import com.trader.core.domain.repository.ActivationRepository
@@ -65,6 +66,7 @@ class ActivationViewModel(
 
     private fun stateFor(result: StartupStatus): StartupState = when (result) {
         StartupStatus.ACTIVE -> StartupState.Proceed
+        StartupStatus.FREE -> StartupState.ProceedFree
         StartupStatus.NOT_ACTIVATED -> StartupState.NeedActivation
         StartupStatus.DISABLED -> StartupState.Blocked("الحساب معطل من قِبل الإدارة", canRetry = false)
         StartupStatus.OFFLINE -> StartupState.NeedActivation
@@ -76,7 +78,21 @@ class ActivationViewModel(
      * screen, so that the instance it observes is the one that reports success.
      */
     fun resumeInterruptedSignIn() {
-        dataGate.takePendingCode()?.let { updateCode(it); activate() }
+        val code = dataGate.takePendingCode() ?: return
+        if (FreeUse.isFree(code)) startFree() else { updateCode(code); activate() }
+    }
+
+    /** Works without an account and without a connection, on a database of its own. */
+    fun startFree() {
+        viewModelScope.launch {
+            if (dataGate.select(FreeUse.MERCHANT)) {
+                dataGate.restartToContinue(FreeUse.MERCHANT)
+                return@launch
+            }
+            repo.registerFree()
+            _uiState.update { it.copy(isSuccess = true) }
+            checkStartup()
+        }
     }
 
     fun updateCode(code: String) = _uiState.update {
@@ -94,6 +110,8 @@ class ActivationViewModel(
             when (repo.validateCodeDetailed(code)) {
                 ValidationResult.Active -> {
                     if (dataGate.select(code)) {
+                        // Free use ends here. Its data waits in its own database.
+                        if (repo.isSelfRegistered()) repo.deactivate()
                         dataGate.restartToContinue(code)
                         return@launch
                     }

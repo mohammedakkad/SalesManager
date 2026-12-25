@@ -22,7 +22,10 @@ import com.trader.core.data.repository.ReportsRepositoryImpl
 import com.trader.core.data.repository.ReturnRepositoryImpl
 import com.trader.core.data.repository.StockRepositoryImpl
 import com.trader.core.data.repository.TransactionRepositoryImpl
+import com.trader.core.domain.free.FreeQuota
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.repository.ActivationRepository
+import com.trader.salesmanager.sales.FreeQuotaImpl
 import com.trader.core.domain.repository.CashBoxRepository
 import com.trader.core.domain.repository.ChatRepository
 import com.trader.core.domain.repository.CustomerRepository
@@ -131,8 +134,10 @@ val sellerDataModule = module {
         com.trader.core.data.repository.ActivationMerchantContext(get())
     }
 
-    single { val activation = get<ActivationRepository>()
-        com.trader.salesmanager.sales.SaleCommands(get(), authorizedMerchant = { activation.getMerchantCode() }) }
+    single<FreeQuota> { FreeQuotaImpl(get<AppDatabase>().saleOutboxDao()) }
+    single { val activation = get<ActivationRepository>(); val quota = get<FreeQuota>()
+        com.trader.salesmanager.sales.SaleCommands(get(), authorizedMerchant = { activation.getMerchantCode() },
+            allowNewSale = { merchant -> if (FreeUse.isFree(merchant)) quota.requireRoom() }) }
     single<com.trader.core.domain.repository.SaleActions> { get<com.trader.salesmanager.sales.SaleCommands>() }
     single<com.trader.salesmanager.sales.outbox.OutboxTransport> { com.trader.salesmanager.sales.outbox.FirebaseOutboxTransport() }
     single { val activation = get<ActivationRepository>()

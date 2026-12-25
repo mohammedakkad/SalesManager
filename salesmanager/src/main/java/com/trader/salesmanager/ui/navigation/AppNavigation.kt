@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trader.salesmanager.ui.activation.ActivationViewModel
 import com.trader.salesmanager.ui.activation.MerchantWatcherViewModel
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 /** The shared navigation with the Android screens. */
 @Composable
@@ -32,6 +33,8 @@ fun AppNavigation(
         pendingNavigation = pendingNavigation,
         onNavigationHandled = onNavigationHandled,
         welcome = remember(context) { WelcomeSettingsImpl(context.appDataStore) },
-        introPlayedBySystem = systemPlaysLaunchMark
+        introPlayedBySystem = systemPlaysLaunchMark,
+        freeQuota = koinInject(),
+        onStartFree = activationVm::startFree
     )
 }

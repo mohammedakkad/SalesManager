@@ -6,7 +6,9 @@ import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.trader.core.data.local.appDataStore
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.repository.MerchantDataGate
+import java.util.Collections
 import java.util.WeakHashMap
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -25,7 +27,7 @@ class MerchantDatabaseSelector(
         val opened = openedName(context)
         val preferences = preferences(context)
         // The first merchant to sign in on an unclaimed database keeps it.
-        val owner = preferences.getString(OWNER, null) ?: code
+        val owner = legacyOwnerAfter(code, preferences.getString(OWNER, null), context in firstStarts)
         preferences.edit().putString(OWNER, owner).putString(SELECTED, code).commit()
         return merchantDatabaseName(code, owner) != opened
     }
@@ -51,6 +53,7 @@ class MerchantDatabaseSelector(
             "employees", "cash_boxes", "cash_box_movements", "sale_outbox", "sale_operations",
         )
         private val opened = WeakHashMap<Context, String>()
+        private val firstStarts = Collections.newSetFromMap(WeakHashMap<Context, Boolean>())
 
         private fun preferences(context: Context): SharedPreferences =
             context.getSharedPreferences("merchant_database", Context.MODE_PRIVATE)
@@ -61,6 +64,7 @@ class MerchantDatabaseSelector(
             val application = context.applicationContext
             return opened.getOrPut(application) {
                 val preferences = preferences(application)
+                if (!application.getDatabasePath(AppDatabase.DB_NAME).exists()) firstStarts.add(application)
                 if (!preferences.contains(OWNER)) claimExisting(application, preferences)
                 merchantDatabaseName(preferences.getString(SELECTED, null), preferences.getString(OWNER, null))
             }
@@ -74,8 +78,9 @@ class MerchantDatabaseSelector(
             val signedIn = runBlocking {
                 context.appDataStore.data.first()[stringPreferencesKey(MERCHANT_CODE_PREFERENCE)]
             }.orEmpty()
-            val owner = signedIn.ifBlank { onlyMerchantIn(context) ?: return }
-            preferences.edit().putString(OWNER, owner).putString(SELECTED, owner).commit()
+            // Free use never owns rows it did not write: while nobody is known to own these it works beside them.
+            val owner = signedIn.takeUnless { it.isBlank() || FreeUse.isFree(it) } ?: onlyMerchantIn(context) ?: return
+            preferences.edit().putString(OWNER, owner).putString(SELECTED, preferences.getString(SELECTED, null) ?: owner).commit()
         }
 
         private fun onlyMerchantIn(context: Context): String? {

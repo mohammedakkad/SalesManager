@@ -4,6 +4,7 @@ import com.google.firebase.database.*
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.trader.core.data.local.entity.SaleOutboxEntity
+import com.trader.core.domain.free.FreeUse
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.resume
@@ -15,6 +16,7 @@ class FirebaseOutboxTransport(
     private val realtime:FirebaseDatabase=FirebaseDatabase.getInstance()
 ):OutboxTransport {
     override suspend fun deliver(event:SaleOutboxEntity):RemoteDelivery {
+        if (FreeUse.isFree(event.merchantId)) return RemoteDelivery.Applied("local") // there is nowhere to send it
         val payload=try { ConditionalProtocol.payload(event) } catch(invalid:Exception) {
             return RemoteDelivery.Conflict("INVALID_OR_UNSUPPORTED_PAYLOAD")
         }

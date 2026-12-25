@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.customers.list
 
+import com.trader.salesmanager.ui.free.LocalPlan
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.trader.salesmanager.ui.components.HeaderAdd
 import com.trader.salesmanager.ui.components.FabRoom
@@ -142,7 +143,7 @@ fun CustomersScreen(
         containerColor = appColors.screenBackground,
         topBar = {
             ScreenHeader("الزبائن", subtitle = "${uiState.customers.size} زبون", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !wide }) {
-                PendingTag { pending.value }
+                if (LocalPlan.current.syncs) PendingTag { pending.value }
                 HeaderAdd(ADD, onAddCustomer, Icons.Rounded.PersonAdd)
             }
         },
@@ -188,7 +189,7 @@ private fun CustomerRow(customer: Customer, onClick: () -> Unit, onDelete: () ->
                 style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary
             )
         }
-        if (customer.syncStatus == SyncStatus.PENDING) Tag("جاري المزامنة", appColors.warning, appColors.warningSoft)
+        if (customer.syncStatus == SyncStatus.PENDING && LocalPlan.current.syncs) Tag("جاري المزامنة", appColors.warning, appColors.warningSoft)
         // ✅ إخفاء زر الحذف للزبون الزائر (id = -1)
         if (customer.id != -1L) {
             IconButton(onClick = onDelete) {

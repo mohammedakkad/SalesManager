@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.transactions.list
 
+import com.trader.salesmanager.ui.free.LocalPlan
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.trader.salesmanager.ui.components.FabRoom
 import com.trader.salesmanager.ui.components.AddFab
@@ -99,7 +100,7 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (tx.syncStatus == SyncStatus.PENDING) Tag("جاري المزامنة", appColors.warning, appColors.warningSoft)
+            if (tx.syncStatus == SyncStatus.PENDING && LocalPlan.current.syncs) Tag("جاري المزامنة", appColors.warning, appColors.warningSoft)
             when {
                 fullReturn -> Tag("↩ مرتجع", appColors.textSecondary, appColors.surfaceVariant)
                 partReturn -> Tag("↩ جزئي", appColors.textSecondary, appColors.surfaceVariant)

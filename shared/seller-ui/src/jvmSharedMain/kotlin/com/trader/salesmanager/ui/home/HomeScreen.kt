@@ -47,6 +47,8 @@ import com.trader.salesmanager.ui.components.Panel
 import com.trader.salesmanager.ui.components.RowDivider
 import com.trader.salesmanager.ui.components.SaleRow
 import com.trader.salesmanager.ui.components.ScreenHeader
+import com.trader.salesmanager.ui.free.FreeUseLine
+import com.trader.salesmanager.ui.free.LocalPlan
 import com.trader.salesmanager.ui.theme.appColors
 import java.util.Date
 import org.jetbrains.compose.resources.stringResource
@@ -71,6 +73,7 @@ fun HomeScreen(
     val unsyncedItems by syncViewModel.unsyncedItems.collectAsStateWithLifecycle()
     var showSyncSheet by rememberSaveable { mutableStateOf(false) }
     val besideNavigation = LocalWideLayout.current
+    val plan = LocalPlan.current
 
     if (showSyncSheet) {
         SyncStatusBottomSheet(
@@ -86,8 +89,8 @@ fun HomeScreen(
         containerColor = appColors.screenBackground,
         topBar = {
             ScreenHeader(if (besideNavigation) "الرئيسية" else "مدير المبيعات", actions = {
-                SyncStatusIconButton(syncState = syncState, onClick = { showSyncSheet = true })
-                if (!besideNavigation || hasUnread) SupportButton({ unread.value }, onNavigateToChat)
+                if (plan.syncs) SyncStatusIconButton(syncState = syncState, onClick = { showSyncSheet = true })
+                if (!plan.isFree && !besideNavigation || hasUnread) SupportButton({ unread.value }, onNavigateToChat)
                 if (!besideNavigation) {
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(Icons.Rounded.Settings, "الإعدادات", tint = appColors.textSecondary)
@@ -105,6 +108,7 @@ fun HomeScreen(
                 val dashboard = uiState.dashboard
                 val recent = @Composable { RecentSales(uiState.recentTransactions, onNavigateToTransactions, onTransactionClick) }
                 Column(Modifier.padding(bottom = if (besideNavigation) 24.dp else FabRoom), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    FreeUseLine()
                     Column {
                         Text("إجمالي اليوم", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
                         BigAmount(uiState.todayTotal)

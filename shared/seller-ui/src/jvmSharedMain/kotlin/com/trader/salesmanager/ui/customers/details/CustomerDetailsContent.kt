@@ -1,5 +1,8 @@
 package com.trader.salesmanager.ui.customers.details
 
+import androidx.compose.material.icons.rounded.Lock
+import com.trader.salesmanager.ui.free.PaidFeature
+import com.trader.salesmanager.ui.free.LocalPlan
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.trader.salesmanager.ui.components.HeaderAdd
 import com.trader.salesmanager.ui.components.FabRoom
@@ -74,6 +77,8 @@ val rawPhone = phone.filter {
 }.trimStart('0')
     val unpaid = uiState.transactions.count { !it.isPaid }
     val list = rememberLazyListState()
+    val plan = LocalPlan.current
+    val exportStatement = { customer: Customer -> plan.use(PaidFeature.EXPORT) { onExportStatement(customer, uiState.transactions) } }
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
@@ -106,14 +111,14 @@ val rawPhone = phone.filter {
                     if (rawPhone.isNotEmpty()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SecondaryButton("اتصال مباشر", Icons.Rounded.Call, { onCall(phone) }, Modifier.weight(1f))
-                            uiState.customer?.let { StatementButton(isExporting, Modifier.weight(1f)) { onExportStatement(it, uiState.transactions) } }
+                            uiState.customer?.let { StatementButton(isExporting, Modifier.weight(1f)) { exportStatement(it) } }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SecondaryButton("واتساب 972", Icons.AutoMirrored.Rounded.Chat, { onOpenWhatsApp("https://wa.me/972$rawPhone") }, Modifier.weight(1f))
                             SecondaryButton("واتساب 970", Icons.AutoMirrored.Rounded.Chat, { onOpenWhatsApp("https://wa.me/970$rawPhone") }, Modifier.weight(1f))
                         }
                     } else {
-                        uiState.customer?.let { StatementButton(isExporting, Modifier.fillMaxWidth()) { onExportStatement(it, uiState.transactions) } }
+                        uiState.customer?.let { StatementButton(isExporting, Modifier.fillMaxWidth()) { exportStatement(it) } }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("العمليات", style = MaterialTheme.typography.titleMedium)
@@ -136,6 +141,6 @@ val rawPhone = phone.filter {
 @Composable
 private fun StatementButton(isExporting: Boolean, modifier: Modifier, onClick: () -> Unit) =
     SecondaryButton(
-        if (isExporting) "جارٍ تحضير الكشف..." else "كشف حساب PDF", Icons.Rounded.PictureAsPdf, onClick, modifier,
+        if (isExporting) "جارٍ تحضير الكشف..." else "كشف حساب PDF", if (LocalPlan.current.isFree) Icons.Rounded.Lock else Icons.Rounded.PictureAsPdf, onClick, modifier,
         enabled = !isExporting, busy = isExporting
     )

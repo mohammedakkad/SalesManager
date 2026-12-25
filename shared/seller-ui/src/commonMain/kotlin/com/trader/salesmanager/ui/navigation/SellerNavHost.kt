@@ -64,15 +64,27 @@ import androidx.navigation.navArgument
 import androidx.savedstate.read
 import com.trader.salesmanager.ui.activation.MerchantEvent
 import com.trader.salesmanager.ui.activation.StartupState
+import com.trader.core.domain.free.FreePeriod
+import com.trader.core.domain.free.FreeQuota
+import com.trader.salesmanager.ui.free.FreeUseScreen
+import com.trader.salesmanager.ui.free.LimitReachedScreen
+import com.trader.salesmanager.ui.free.LocalPlan
+import com.trader.salesmanager.ui.free.LockedScreen
+import com.trader.salesmanager.ui.free.PaidFeature
+import com.trader.salesmanager.ui.free.Plan
+import com.trader.salesmanager.ui.free.paidFeatureOf
 import com.trader.salesmanager.ui.input.LocalComputerInput
 import com.trader.salesmanager.ui.input.Shortcut
 import com.trader.salesmanager.ui.inventory.list.StockFilter
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * The seller's navigation, shared by Android and desktop: start-up gate, account alerts, bottom bar and every route.
  * [pendingNavigation] is one of [PendingNavigation]; it waits until the account may enter. [introPlayedBySystem]: the
- * system's launch screen shows the moving mark already, so it is not repeated here.
+ * system's launch screen shows the moving mark already, so it is not repeated here. [freeQuota] counts free use, which
+ * [onStartFree] begins; its limits and locked pages are applied here, whichever way leads to a page.
  */
 @Composable
 fun SellerNavHost(
@@ -84,14 +96,17 @@ fun SellerNavHost(
     pendingNavigation: String? = null,
     onNavigationHandled: () -> Unit = {},
     welcome: WelcomeSettings? = null,
-    introPlayedBySystem: Boolean = false
+    introPlayedBySystem: Boolean = false,
+    freeQuota: FreeQuota? = null,
+    onStartFree: () -> Unit = {}
 ) {
     // The account is often known in the middle of the splash's movement; the movement is short and is let finish once.
     var introPlayed by rememberSaveable { mutableStateOf(introPlayedBySystem || startupState !is StartupState.Checking) }
     val splash = startupState is StartupState.Checking || !introPlayed
     Box(Modifier.fillMaxSize()) {
         SellerContent(
-            splash, screens, startupState, merchantEvents, onCheckStartup, onDeactivate, pendingNavigation, onNavigationHandled, welcome
+            splash, screens, startupState, merchantEvents, onCheckStartup, onDeactivate, pendingNavigation, onNavigationHandled, welcome,
+            freeQuota, onStartFree
         )
         AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(250))) {
             SplashCheckScreen(introPlayed, checking = startupState is StartupState.Checking, onIntroEnd = { introPlayed = true })
@@ -109,7 +124,9 @@ private fun SellerContent(
     onDeactivate: () -> Unit,
     pendingNavigation: String?,
     onNavigationHandled: () -> Unit,
-    welcome: WelcomeSettings?
+    welcome: WelcomeSettings?,
+    freeQuota: FreeQuota?,
+    onStartFree: () -> Unit
 ) {
     val navController = rememberNavController()
     var customerForm by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -192,6 +209,20 @@ private fun SellerContent(
         else -> Screen.Home.route
     }
 
+    val isFree = startupState is StartupState.ProceedFree
+    val usage = remember(isFree, freeQuota) { if (isFree && freeQuota != null) freeQuota.observe() else flowOf(null) }
+        .collectAsStateWithLifecycle(null)
+    val plan = remember(isFree, usage) {
+        if (!isFree) Plan()
+        else Plan(
+            isFree = true, usage = usage,
+            showLocked = { navController.navigate(Screen.Locked.createRoute(it)) { launchSingleTop = true } },
+            showFreeUse = { navController.navigate(Screen.FreeUse.route) { launchSingleTop = true } },
+            enterCode = { navController.navigate(Screen.Activation.route) { launchSingleTop = true } },
+            goBack = { navController.navigateUp() }
+        )
+    }
+
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val isNavigationReady = currentBackStackEntry != null
     LaunchedEffect(pendingNavigation, startupState, isNavigationReady) {
@@ -240,8 +271,9 @@ private fun SellerContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val wide = maxWidth >= 900.dp && currentRoute != Screen.Activation.route
-        CompositionLocalProvider(LocalWideLayout provides wide) {
+        // Before the account is open there are no other pages to go to.
+        val wide = maxWidth >= 900.dp && start == Screen.Home.route && currentRoute != Screen.Activation.route
+        CompositionLocalProvider(LocalWideLayout provides wide, LocalPlan provides plan) {
         // An account that is opened early can still be closed by the server's answer, with its forms.
         customerForm?.takeIf { start == Screen.Home.route }?.let { id ->
             CompositionLocalProvider(LocalViewModelStoreOwner provides forms) {
@@ -251,7 +283,8 @@ private fun SellerContent(
         Row(Modifier.fillMaxSize()) {
         if (wide) {
             SideNavigation(currentRoute) { target ->
-                if (holdsUnsavedWork(currentRoute)) leaveFor = target else navController.openSection(target, currentRoute)
+                val locked = isFree && currentRoute?.let(::paidFeatureOf) != null
+                if (holdsUnsavedWork(currentRoute) && !locked) leaveFor = target else navController.openSection(target, currentRoute)
             }
         }
         Scaffold(
@@ -328,14 +361,17 @@ private fun SellerContent(
         page(Screen.Activation.route, wide = true) {
             screens.Activation(
                 onActivated = onCheckStartup,
-                onFreeStart = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Activation.route) {
-                            inclusive = true
-                        }
-                    }
-                }
+                onFreeUse = { if (isFree) navController.popBackStack(Screen.Home.route, false) else navController.navigate(Screen.FreeUse.route) }
             )
+        }
+        page(Screen.FreeUse.route, wide = true) {
+            FreeUseScreen(plan.usage, onStartFree.takeUnless { isFree }, plan.enterCode, onNavigateUp = { navController.navigateUp() })
+        }
+        page(Screen.Locked.route, listOf(navArgument("feature") { type = NavType.StringType })) { back ->
+            LockedScreen(PaidFeature.valueOf(back.stringArgument("feature")), canGoBack = true)
+        }
+        page(Screen.LimitReached.route, listOf(navArgument("period") { type = NavType.StringType })) { back ->
+            LimitReachedScreen(FreePeriod.valueOf(back.stringArgument("period")))
         }
 
         page(Screen.Home.route, wide = true) {
@@ -425,7 +461,10 @@ private fun SellerContent(
                 .getStateFlow<String?>("invoice_lines_json", null)
                 .collectAsStateWithLifecycle()
 
-            screens.AddEditTransaction(
+            val full = { period: FreePeriod ->
+                navController.navigate(Screen.LimitReached.createRoute(period)) { popUpTo(Screen.AddTransaction.route) { inclusive = true } }
+            }
+            WithinFreeLimits(freeQuota.takeIf { isFree }, full) { screens.AddEditTransaction(
                 transactionId = null,
                 preselectedCustomerId = preselectedId,
                 invoiceLinesJson = linesJson,
@@ -444,7 +483,7 @@ private fun SellerContent(
                     }
                     navController.navigate(Screen.InvoiceItems.createRoute(customerName))
                 }
-            )
+            ) }
         }
         page(
             Screen.EditTransaction.route,
@@ -718,8 +757,22 @@ private fun SellerContent(
     }
 }
 
+/** A new sale when free use has room for one. Asked once: the sale that takes the last place must not lose its own page. */
+@Composable
+private fun WithinFreeLimits(quota: FreeQuota?, onFull: (FreePeriod) -> Unit, newSale: @Composable () -> Unit) {
+    if (quota == null) return newSale()
+    var room by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(quota) {
+        if (room) return@LaunchedEffect
+        val reached = quota.observe().first().reached
+        if (reached == null) room = true else onFull(reached)
+    }
+    if (room) newSale()
+}
+
 /**
  * A route whose page is a readable column in a wide window; a [wide] page lays itself out over the whole width.
+ * Free use sees what is missing in the place of a page that needs an account.
  */
 private fun NavGraphBuilder.page(
     route: String,
@@ -727,7 +780,9 @@ private fun NavGraphBuilder.page(
     wide: Boolean = false,
     content: @Composable (NavBackStackEntry) -> Unit
 ) = composable(route, arguments) { entry ->
-    if (wide) content(entry)
+    val locked = paidFeatureOf(route)
+    if (locked != null && LocalPlan.current.isFree) LockedScreen(locked, canGoBack = !isMainBottomNavRoute(route))
+    else if (wide) content(entry)
     else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = 960.dp).fillMaxSize()) { content(entry) }
     }

@@ -49,6 +49,10 @@ interface CashBoxDao {
     @Query("UPDATE cash_boxes SET syncStatus = 'SYNCED' WHERE id = :id")
     suspend fun markSynced(id: String)
 
+    /** Boxes that were made for the payment methods before anyone signed in, and hold nothing yet. */
+    @Query("UPDATE cash_boxes SET merchantId = :merchant WHERE merchantId = '' AND currentBalance = 0 AND initialBalanceSetAt IS NULL")
+    suspend fun claimUnused(merchant: String)
+
     @Query("DELETE FROM cash_boxes WHERE id = :id")
     suspend fun deleteById(id: String)
 

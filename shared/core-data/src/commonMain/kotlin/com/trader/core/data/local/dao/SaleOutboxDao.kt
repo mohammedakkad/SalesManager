@@ -61,6 +61,9 @@ interface SaleOutboxDao {
         leaseOwner = NULL, leaseExpiresAt = NULL, updatedAt = :now
         WHERE eventId = :eventId AND aggregateRevision = :revision AND leaseOwner = :owner AND state = 'PROCESSING'""")
     suspend fun finishAttempt(eventId: String, revision: Long, owner: String, state: String, next: Long, now: Long, error: String): Int
+    /** Sales written since [since], including those that were deleted afterwards. */
+    @Query("SELECT COUNT(*) FROM sale_outbox WHERE merchantId = :merchant AND eventType = 'CREATE' AND createdAt >= :since")
+    suspend fun createdSince(merchant: String, since: Long): Int
     @Query("DELETE FROM sale_outbox")
     suspend fun deleteAll()
 }

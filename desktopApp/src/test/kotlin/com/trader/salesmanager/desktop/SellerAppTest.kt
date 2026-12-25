@@ -1,5 +1,9 @@
 package com.trader.salesmanager.desktop
 
+import com.trader.salesmanager.sales.SaleCommands
+import com.trader.core.data.repository.WelcomeSettingsImpl
+import com.trader.core.domain.model.Transaction
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.data.local.entity.TransactionEntity
 import com.trader.core.data.local.entity.CustomerEntity
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -87,19 +91,22 @@ class SellerAppTest : ScreenTest() {
         override fun after() { graph?.close(); scope.cancel(); database.close(); root.deleteRecursively() }
     }
 
-    private fun start(width: Dp? = null) {
+    private fun start(width: Dp? = null, signedIn: Boolean = true) {
         DesktopFirebase.start(DesktopFirebaseConfig("demo", "1:1:android:1", "fake", "http://127.0.0.1:1?ns=demo"), File(root, "firebase"))
         val store = createDesktopDataStore(File(root, "settings.preferences_pb"), scope)
         val graph = sellerGraph(database, store, MerchantDataGate.SingleDatabase, offline, module {
-            single<ActivationRepository> { account }
-            single<ChatRepository> { chat }
+            if (signedIn) {
+                single<ActivationRepository> { account }
+                single<ChatRepository> { chat }
+            }
             single { DesktopUpdates("1.0.0") { """[{"tag_name":"desktop-v1.1.0","draft":false,"prerelease":false,"html_url":"https://github.com/mohammedakkad/SalesManager/releases/tag/desktop-v1.1.0"}]""" } }
         })
         this.graph = graph
+        if (!signedIn) runBlocking { WelcomeSettingsImpl(store).setShown() }
         open {
             Box(if (width == null) Modifier else Modifier.requiredSize(width, 740.dp)) { SellerApp(graph, input, pending) { pending = null } }
         }
-        waitFor("الرئيسية")
+        waitFor(if (signedIn) "الرئيسية" else "تفعيل التطبيق")
     }
 
     private fun waitFor(text: String) = ui.waitUntil(10_000) {
@@ -127,6 +134,64 @@ class SellerAppTest : ScreenTest() {
             val queued = database.saleOutboxDao().all().single()
             assertEquals("M1" to sale.id, queued.merchantId to queued.aggregateId)
         }
+    }
+
+    /** With the real account, chat and server classes: free use has to work where no server answers. */
+    @Test fun freeUseGoesFromThePageOfTheCodeToItsLastSaleOfTheDay() {
+        start(signedIn = false)
+        ui.onNodeWithText("الاستخدام المجاني").performScrollTo().performClick()
+        waitFor("ابدأ الاستخدام المجاني")
+        picture("app-free-use")
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").performClick()
+        waitFor("بقي لك 10 عمليات اليوم")
+        ui.onNodeWithContentDescription("الدعم الفني").assertDoesNotExist()
+
+        sell("25.5")
+        waitFor("بقي لك 9 عمليات اليوم")
+        runBlocking {
+            assertEquals(25.5, database.transactionDao().getAllOnce().single().amount)
+            assertEquals(FreeUse.MERCHANT, database.saleOutboxDao().all().single().merchantId)
+            // Money that was received reaches its box, although the boxes were made before anyone signed in.
+            assertEquals(25.5, database.cashBoxDao().getAllOnce().single { it.currentBalance != 0.0 }.currentBalance)
+            repeat(8) { graph!!.get<SaleCommands>().create("$it", FreeUse.MERCHANT, Transaction(customerId = -1, amount = 1.0, isPaid = false), emptyList()) }
+        }
+        waitFor("بقي لك عملية واحدة اليوم")
+        picture("app-free-home")
+        sell("3")
+        waitFor("انتهى حد اليوم، ويتجدد غدًا")
+        ui.onNodeWithContentDescription("عملية جديدة").performClick()
+        waitFor("إدخال كود التفعيل")
+        picture("app-free-limit")
+        assertEquals(10, runBlocking { database.transactionDao().getAllOnce().size })
+        ui.onNodeWithText("إدخال كود التفعيل").performClick()
+        waitFor("العودة إلى الاستخدام المجاني")
+    }
+
+    @Test fun freeUseShowsItsLocksOnAPhone() {
+        start(360.dp, signedIn = false)
+        picture("phone-activation")
+        ui.onNodeWithText("الاستخدام المجاني").performScrollTo().performClick()
+        waitFor("ابدأ الاستخدام المجاني")
+        picture("phone-free-use")
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").performClick()
+        waitFor("بقي لك 10 عمليات اليوم")
+        picture("phone-free-home")
+        ui.onNode(hasText("التقارير") and hasClickAction()).performClick()
+        waitFor("هذه الميزة تحتاج كود التفعيل")
+        picture("phone-free-locked")
+        pending = PendingNavigation.SETTINGS
+        waitFor("تحديث التطبيق")
+        picture("phone-free-settings")
+        ui.onNodeWithText("النسخ الاحتياطي").performScrollTo().performClick()
+        waitFor("نسخة من بياناتك تستعيدها متى احتجت.")
+    }
+
+    private fun sell(amount: String) {
+        ui.onNodeWithContentDescription("عملية جديدة").performClick()
+        waitFor("حفظ العملية")
+        ui.onNode(hasSetTextAction() and hasText("المبلغ الإجمالي ₪ *")).performTextInput(amount)
+        ui.onNodeWithText("حفظ العملية").performClick()
+        waitFor("إجمالي اليوم")
     }
 
     @Test fun everyTabAndSettingsPageOpens() {

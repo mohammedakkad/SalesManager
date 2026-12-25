@@ -11,6 +11,7 @@ import com.trader.core.data.local.entity.CashBoxEntity
 import com.trader.core.data.local.entity.CashBoxMovementEntity
 import com.trader.core.data.remote.recoverSellerRealtime
 import com.trader.core.data.remote.FirebaseSyncService
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.AdjustmentReason
 import com.trader.core.domain.model.CashBox
 import com.trader.core.domain.model.CashBoxMovement
@@ -49,6 +50,8 @@ class CashBoxRepositoryImpl(
                 .distinctUntilChanged()
                 .collectLatest { merchantCode ->
                     if (merchantCode.isBlank()) return@collectLatest
+                    // No server will ever send these boxes with their owner.
+                    if (FreeUse.isFree(merchantCode)) boxMutex.withLock { dao.claimUnused(merchantCode) }
                     coroutineScope {
                         launch {
                             sync.observeCashBoxes(merchantCode).recoverSellerRealtime().collect { list ->

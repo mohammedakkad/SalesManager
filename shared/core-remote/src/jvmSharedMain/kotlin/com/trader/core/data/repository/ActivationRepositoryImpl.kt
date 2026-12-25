@@ -16,6 +16,7 @@ import com.trader.core.data.remote.ProductFirestoreService
 import com.trader.core.data.remote.FirebaseSyncService
 import com.trader.core.data.remote.MerchantData
 import com.trader.core.data.local.db.MERCHANT_CODE_PREFERENCE
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.repository.MerchantDataGate
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.repository.ActivationRepository
@@ -90,6 +91,8 @@ class ActivationRepositoryImpl(
             .flatMapLatest { code ->
                 if (code.isBlank()) {
                     flowOf(null)
+                } else if (FreeUse.isFree(code)) {
+                    flowOf(MerchantStatus.ACTIVE)
                 } else {
                     callbackFlow {
                         val ref = realtimeDb.child(PATH_ACTIVATION_CODES).child(code)
@@ -269,6 +272,7 @@ class ActivationRepositoryImpl(
         if (code.isBlank() || !isActivated()) {
             return StartupStatus.NOT_ACTIVATED
         }
+        if (FreeUse.isFree(code)) return StartupStatus.FREE
 
         return when (firebaseService.validateCodeDetailed(code)) {
             ValidationResult.Active -> StartupStatus.ACTIVE
@@ -279,10 +283,14 @@ class ActivationRepositoryImpl(
         }
     }
 
-    override suspend fun isSelfRegistered(): Boolean = false
+    override suspend fun isSelfRegistered(): Boolean = FreeUse.isFree(getMerchantCode())
 
     override suspend fun registerFree() {
-        throw UnsupportedOperationException("Activation requires a code from the administrator")
+        check(dataGate.isOpenFor(FreeUse.MERCHANT)) { "Restart before starting free use" }
+        store.edit {
+            it[IS_ACTIVATED] = true
+            it[MERCHANT_CODE] = FreeUse.MERCHANT
+        }
     }
 
     companion object {

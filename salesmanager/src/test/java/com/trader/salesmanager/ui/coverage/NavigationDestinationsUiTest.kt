@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.coverage
 
+import com.trader.core.domain.free.FreeUsage
+import com.trader.core.domain.free.FreePeriod
 import org.junit.rules.ExternalResource
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.emptyPreferences
@@ -99,6 +101,24 @@ class NavigationDestinationsUiTest:OfflineNavigationFixture() {
         startup.value=StartupState.ProceedFree;var handled=0
         show{AppNavigation(MainActivity.NAV_LOW_STOCK){handled++}}
         ui.onNode(hasText("المخزن") and isSelectable()).assertIsSelected();assertEquals(1,handled)
+    }
+    @Test fun freeUseIsOfferedWithItsLimitsOnThePageOfTheCode() {
+        welcomed(true);startup.value=StartupState.NeedActivation;show{AppNavigation()}
+        awaitText("كود التفعيل");ui.onNodeWithText("الاستخدام المجاني").performScrollTo().performClick()
+        for(text in listOf("كل يوم","كل أسبوع","كل شهر","يفتح مع كود التفعيل"))ui.onNodeWithText(text).assertExists()
+        verify(exactly=0){activation.startFree()}
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").assertIsDisplayed().performClick();verify(exactly=1){activation.startFree()}
+        ui.runOnIdle{startup.value=StartupState.ProceedFree}
+        ui.onNode(hasText("الرئيسية") and isSelectable()).assertIsSelected();ui.onNodeWithText("بقي لك",substring=true).assertExists()
+    }
+    @Test fun freeUseLocksPagesAndStopsNewSalesAtTheLimit() {
+        startup.value=StartupState.ProceedFree;freeUsage.value=FreeUsage(FreePeriod.DAY.limit,20,20)
+        show{AppNavigation(MainActivity.NAV_SETTINGS)}
+        ui.onNodeWithText("الصناديق").performScrollTo().performClick()
+        ui.onNodeWithText("هذه الميزة تحتاج كود التفعيل").assertExists();ui.onNodeWithText("الرصيد الإجمالي").assertDoesNotExist()
+        repeat(2){ui.onNodeWithContentDescription("رجوع").performClick()}
+        ui.onNodeWithContentDescription("عملية جديدة").performClick()
+        ui.onNodeWithText("إدخال كود التفعيل").assertExists();ui.onNodeWithText("حفظ العملية").assertDoesNotExist()
     }
     @Test fun aNonRetryableStartupBlockCannotOfferAFalseRetry() {
         startup.value=StartupState.Blocked("حساب محجوب",false);show{AppNavigation()}

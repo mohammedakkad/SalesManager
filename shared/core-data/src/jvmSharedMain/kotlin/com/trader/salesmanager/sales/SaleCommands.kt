@@ -11,11 +11,14 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /** Seller aggregate writer. All collaborators here are local DAOs; no remote repository is used. */
-class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: (suspend () -> String)? = null, private val beforeCommit: suspend () -> Unit = {}) : com.trader.core.domain.repository.SaleActions {
+class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: (suspend () -> String)? = null,
+    /** Asked in the transaction of a new sale, never for the repetition of one that is written already; it throws to refuse. */
+    private val allowNewSale: suspend (merchantId: String) -> Unit = {}, private val beforeCommit: suspend () -> Unit = {}) : com.trader.core.domain.repository.SaleActions {
     override suspend fun create(operationId: String, merchantId: String, sale: Transaction, items: List<InvoiceItem>): Long {
         require(sale.id == 0L)
         val hash = hash(listOf(sale, items))
         return mutation(operationId, merchantId, "CREATE", hash, 0, items, sale.paymentMethodId) {
+            allowNewSale(merchantId)
             require(sale.amount.isFinite() && sale.amount > 0)
             validateLines(items, 0, sale.amount)
             val id = db.transactionDao().insertTransaction(TransactionEntity.fromDomain(

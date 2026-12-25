@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.trader.salesmanager.sharedui.resources.Res
 import com.trader.salesmanager.sharedui.resources.cd_new_transaction
+import com.trader.salesmanager.ui.free.LocalPlan
+import com.trader.salesmanager.ui.free.paidFeatureOf
 import com.trader.salesmanager.ui.theme.Emerald900
 import com.trader.salesmanager.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
@@ -62,15 +65,18 @@ internal fun SideNavigation(currentRoute: String?, onOpen: (String) -> Unit) {
             Text("عملية جديدة", Modifier.padding(start = 8.dp).clearAndSetSemantics { }, style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.size(12.dp))
-        mainBottomNavItems.forEach { SideItem(it.label, it.icon, section == it.route) { onOpen(it.route) } }
+        val isFree = LocalPlan.current.isFree
+        mainBottomNavItems.forEach {
+            SideItem(it.label, it.icon, section == it.route, locked = isFree && paidFeatureOf(it.route) != null) { onOpen(it.route) }
+        }
         Spacer(Modifier.size(24.dp))
-        SideItem("الدعم الفني", Icons.Rounded.Forum, section == Screen.Chat.route) { onOpen(Screen.Chat.route) }
+        SideItem("الدعم الفني", Icons.Rounded.Forum, section == Screen.Chat.route, locked = isFree) { onOpen(Screen.Chat.route) }
         SideItem("الإعدادات", Icons.Rounded.Settings, section == Screen.Settings.route) { onOpen(Screen.Settings.route) }
     }
 }
 
 @Composable
-private fun SideItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+private fun SideItem(label: String, icon: ImageVector, selected: Boolean, locked: Boolean = false, onClick: () -> Unit) {
     val content = if (selected) Emerald900 else Color(0xFFCFE2DB)
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(if (selected) Color(0xFFE3F0EA) else Color.Transparent)
@@ -78,7 +84,8 @@ private fun SideItem(label: String, icon: ImageVector, selected: Boolean, onClic
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(icon, null, Modifier.size(22.dp), tint = content)
-        Text(label, style = MaterialTheme.typography.titleSmall, color = content)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = content)
+        if (locked) Icon(Icons.Rounded.Lock, "يحتاج كود التفعيل", Modifier.size(16.dp), tint = content)
     }
 }
 
@@ -89,7 +96,7 @@ internal fun sectionOf(route: String?): String? = when (route) {
     Screen.AddProduct.route, Screen.EditProduct.route, Screen.ProductDetail.route, Screen.InventorySession.route, Screen.StockReports.route ->
         Screen.Inventory.route
     Screen.DayTransactions.route -> Screen.Reports.route
-    Screen.PaymentMethods.route, Screen.CashBoxes.route, Screen.Backup.route, Screen.Sessions.route, Screen.EmployeeManagement.route ->
+    Screen.FreeUse.route, Screen.PaymentMethods.route, Screen.CashBoxes.route, Screen.Backup.route, Screen.Sessions.route, Screen.EmployeeManagement.route ->
         Screen.Settings.route
     else -> route
 }

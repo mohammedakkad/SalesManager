@@ -8,7 +8,8 @@ import com.trader.salesmanager.ui.inventory.list.StockFilter
  * a screen owns its view model. Each function is called inside its own back stack entry.
  */
 interface SellerScreens {
-    @Composable fun Activation(onActivated: () -> Unit, onFreeStart: () -> Unit)
+    /** [onFreeUse] opens the page about free use, or returns to it while it runs. */
+    @Composable fun Activation(onActivated: () -> Unit, onFreeUse: () -> Unit)
 
     @Composable fun Home(
         onNavigateToTransactions: () -> Unit,

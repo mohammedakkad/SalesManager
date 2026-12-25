@@ -45,8 +45,8 @@ import org.koin.core.parameter.parametersOf
 /** Connects each route of the shared graph to its Android screen. */
 internal object AndroidSellerScreens : SellerScreens {
     @Composable
-    override fun Activation(onActivated: () -> Unit, onFreeStart: () -> Unit) =
-        ActivationScreen(onActivated = onActivated, onFreeStart = onFreeStart, viewModel = koinViewModel())
+    override fun Activation(onActivated: () -> Unit, onFreeUse: () -> Unit) =
+        ActivationScreen(onActivated = onActivated, onFreeUse = onFreeUse, viewModel = koinViewModel())
 
     @Composable
     override fun Home(

@@ -1,5 +1,6 @@
 package com.trader.salesmanager.desktop
 
+import com.trader.core.domain.free.FreeQuota
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +55,9 @@ fun SellerApp(koin: Koin, input: ComputerInput = ComputerInput(), pendingNavigat
             onDeactivate = activation::deactivate,
             pendingNavigation = pendingNavigation,
             onNavigationHandled = onNavigationHandled,
-            welcome = remember(koin) { WelcomeSettingsImpl(koin.get()) }
+            welcome = remember(koin) { WelcomeSettingsImpl(koin.get()) },
+            freeQuota = remember(koin) { koin.get<FreeQuota>() },
+            onStartFree = activation::startFree
         )
     }
     }

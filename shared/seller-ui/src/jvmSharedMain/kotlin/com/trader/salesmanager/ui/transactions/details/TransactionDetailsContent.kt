@@ -1,5 +1,8 @@
 package com.trader.salesmanager.ui.transactions.details
 
+import androidx.compose.material.icons.rounded.Lock
+import com.trader.salesmanager.ui.free.PaidFeature
+import com.trader.salesmanager.ui.free.LocalPlan
 import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.PrimaryButton
 import com.trader.salesmanager.ui.components.ScreenHeader
@@ -181,17 +184,20 @@ fun TransactionDetailsContent(
         },
         bottomBar = {
             val ready = !isExporting && uiState.isItemsLoaded
+            val plan = LocalPlan.current
+            val export = { action: InvoiceExportAction -> plan.use(PaidFeature.EXPORT) { onExportPdf(action, uiState) } }
             BottomActionBar {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondaryButton(
-                        "طباعة", Icons.Rounded.Print, { onExportPdf(InvoiceExportAction.PRINT, uiState) }, Modifier.weight(1f), ready,
+                        "طباعة", if (plan.isFree) Icons.Rounded.Lock else Icons.Rounded.Print, { export(InvoiceExportAction.PRINT) }, Modifier.weight(1f), ready,
                         isExporting && exportAction == InvoiceExportAction.PRINT
                     )
                     SecondaryButton("مشاركة نصية سريعة", Icons.AutoMirrored.Rounded.Chat, { onShareText(uiState) }, Modifier.weight(1.5f), ready)
                 }
                 Spacer(Modifier.height(10.dp))
                 PrimaryButton(
-                    "مشاركة PDF", { onExportPdf(InvoiceExportAction.SHARE, uiState) }, Modifier.fillMaxWidth(), ready, Icons.Rounded.Share
+                    "مشاركة PDF", { export(InvoiceExportAction.SHARE) }, Modifier.fillMaxWidth(), ready,
+                    if (plan.isFree) Icons.Rounded.Lock else Icons.Rounded.Share
                 )
             }
         }

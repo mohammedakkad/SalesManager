@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.transactions.addedit
 
+import com.trader.salesmanager.ui.free.limitReachedText
+import com.trader.core.domain.free.FreeLimitReached
 import com.trader.core.util.format.AppNumberFormat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -342,6 +344,9 @@ class AddEditTransactionViewModel(
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (e: FreeLimitReached) {
+                isSavingInProgress = false
+                _uiState.update { it.copy(isLoading = false, error = limitReachedText(e.period)) }
             } catch (e: Exception) {
                 isSavingInProgress = false
                 _uiState.update {

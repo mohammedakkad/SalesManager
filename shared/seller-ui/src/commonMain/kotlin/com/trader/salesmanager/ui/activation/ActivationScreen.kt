@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,12 +38,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trader.salesmanager.ui.free.LocalPlan
 import com.trader.salesmanager.ui.theme.appColors
 
 @Composable
 fun ActivationScreen(
     onActivated: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onFreeStart: () -> Unit,
+    onFreeUse: () -> Unit,
     viewModel: ActivationViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +107,18 @@ fun ActivationScreen(
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(if (uiState.isLoading) "جاري التحقق..." else "تفعيل التطبيق", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onFreeUse,
+                enabled = !uiState.isLoading,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Text(
+                    if (LocalPlan.current.isFree) "العودة إلى الاستخدام المجاني" else "الاستخدام المجاني",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
         }
         // At the top: on a phone the button to try again is at the bottom.

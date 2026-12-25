@@ -5,13 +5,13 @@ import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.Customer
 import com.trader.core.domain.model.PaymentMethod
 import com.trader.core.domain.model.PaymentType
 import com.trader.core.domain.model.Transaction as AppTransaction
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -80,6 +80,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun validateCodeDetailed(code: String): ValidationResult {
+        if (FreeUse.isFree(code)) return ValidationResult.NotFound
         return try {
             val snap = withTimeoutOrNull(8_000) {
                 db.reference.child(PATH_ACTIVATION_CODES).child(code).snapshotWhileActive()
@@ -103,7 +104,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         }
     }
 
-    override fun observeSubscriptionRequestStatus(merchantCode: String): Flow<SubscriptionStatus> = callbackFlow {
+    override fun observeSubscriptionRequestStatus(merchantCode: String): Flow<SubscriptionStatus> = listenTo(merchantCode) {
         val nodeReference = db.getReference(PATH_SUBSCRIPTION_REQUESTS).child(merchantCode)
 
         val listener = object : ValueEventListener {
@@ -129,7 +130,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         }
     }
 
-    override fun observeCurrentSession(merchantCode: String, sessionId: String): Flow<Boolean> = callbackFlow {
+    override fun observeCurrentSession(merchantCode: String, sessionId: String): Flow<Boolean> = listenTo(merchantCode) {
         val ref = db.reference
             .child("merchants")
             .child(merchantCode)
@@ -162,6 +163,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         validateCodeDetailed(code) == ValidationResult.Active
 
     override suspend fun getCodeStatus(code: String): String? {
+        if (FreeUse.isFree(code)) return "ACTIVE" // nobody can close it
         return try {
             val snap = withTimeoutOrNull(8_000) {
                 db.reference.child(PATH_ACTIVATION_CODES).child(code).snapshotWhileActive()
@@ -186,6 +188,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun fetchAllData(merchantCode: String): MerchantData {
+        if (FreeUse.isFree(merchantCode)) return MerchantData(emptyList(), emptyList(), emptyList())
         val root = db.reference.child("merchants").child(merchantCode)
 
         val customers = try {
@@ -414,7 +417,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         )
     }
 
-    override fun observeCashBoxes(merchantCode: String): Flow<List<CashBox>> = callbackFlow {
+    override fun observeCashBoxes(merchantCode: String): Flow<List<CashBox>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("cash_boxes")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
@@ -440,12 +443,14 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
 
     /** قراءة صندوق واحد — تُستخدم قبل الإنشاء التلقائي حتى لا نمسح رصيداً موجوداً عن بُعد */
     override suspend fun fetchCashBox(merchantCode: String, boxId: String): CashBox? {
+        if (FreeUse.isFree(merchantCode)) return null
         val snap = db.reference.child("merchants").child(merchantCode).child("cash_boxes")
             .child(boxId).get().await()
         return snap.toCashBox(merchantCode)
     }
 
     override suspend fun pushCashBox(merchantCode: String, box: CashBox) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("cash_boxes")
             .child(box.id)
             .setValue(
@@ -462,11 +467,12 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun deleteCashBox(merchantCode: String, boxId: String) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("cash_boxes")
             .child(boxId).removeValue().await()
     }
 
-    override fun observeCashBoxMovements(merchantCode: String): Flow<List<CashBoxMovement>> = callbackFlow {
+    override fun observeCashBoxMovements(merchantCode: String): Flow<List<CashBoxMovement>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("cash_box_movements")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
@@ -491,6 +497,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun pushCashBoxMovement(merchantCode: String, movement: CashBoxMovement) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("cash_box_movements")
             .child(movement.id)
             .setValue(
@@ -509,12 +516,13 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun deleteCashBoxMovements(merchantCode: String, cashBoxId: String) {
+        if (FreeUse.isFree(merchantCode)) return
         val ref = db.reference.child("merchants").child(merchantCode).child("cash_box_movements")
         val snap = ref.orderByChild("cashBoxId").equalTo(cashBoxId).get().await()
         snap.children.forEach { it.ref.removeValue().await() }
     }
 
-    override fun observeCustomers(merchantCode: String): Flow<List<Customer>> = callbackFlow {
+    override fun observeCustomers(merchantCode: String): Flow<List<Customer>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("customers")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
@@ -540,7 +548,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         }
     }
 
-    override fun observeTransactions(merchantCode: String): Flow<List<AppTransaction>> = callbackFlow {
+    override fun observeTransactions(merchantCode: String): Flow<List<AppTransaction>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("transactions")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
@@ -584,7 +592,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         }
     }
 
-    override fun observePaymentMethods(merchantCode: String): Flow<List<PaymentMethod>> = callbackFlow {
+    override fun observePaymentMethods(merchantCode: String): Flow<List<PaymentMethod>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("payment_methods")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
@@ -611,7 +619,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         }
     }
 
-    override fun observeInvoiceItems(merchantCode: String): Flow<List<InvoiceItem>> = callbackFlow {
+    override fun observeInvoiceItems(merchantCode: String): Flow<List<InvoiceItem>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("invoice_items")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
@@ -649,7 +657,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         }
     }
 
-    override fun observeReturnInvoices(merchantCode: String): Flow<List<Pair<ReturnInvoice, List<ReturnItem>>>> = callbackFlow {
+    override fun observeReturnInvoices(merchantCode: String): Flow<List<Pair<ReturnInvoice, List<ReturnItem>>>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("return_invoices")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
@@ -747,16 +755,19 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun pushCustomer(merchantCode: String, c: Customer) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("customers")
             .child(c.id.toString())
             .setValue(mapOf("id" to c.id, "name" to c.name, "phone" to c.phone, "createdAt" to c.createdAt)).await()
     }
 
     override suspend fun deleteCustomer(merchantCode: String, id: Long) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("customers").child(id.toString()).removeValue().await()
     }
 
     override suspend fun pushTransaction(merchantCode: String, t: AppTransaction) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("transactions")
             .child(t.id.toString())
             .setValue(
@@ -773,6 +784,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun pushReturnInvoice(merchantCode: String, returnInvoice: ReturnInvoice, items: List<ReturnItem>) {
+        if (FreeUse.isFree(merchantCode)) return
         withTimeout(8_000) {
             val ref = db.reference.child("merchants").child(merchantCode).child("return_invoices").child(returnInvoice.id)
             ref.setValue(mapOf(
@@ -803,19 +815,23 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun deleteTransaction(merchantCode: String, id: Long) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("transactions").child(id.toString()).removeValue().await()
     }
 
     override suspend fun pushPaymentMethod(merchantCode: String, m: PaymentMethod) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("payment_methods")
             .child(m.id.toString()).setValue(mapOf("id" to m.id, "name" to m.name, "type" to m.type.name)).await()
     }
 
     override suspend fun deletePaymentMethod(merchantCode: String, id: Long) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("payment_methods").child(id.toString()).removeValue().await()
     }
 
     override suspend fun pushInvoiceItems(merchantCode: String, items: List<InvoiceItem>) {
+        if (FreeUse.isFree(merchantCode)) return
         val ref = db.reference.child("merchants").child(merchantCode).child("invoice_items")
         items.forEach { item ->
             ref.child(item.id).setValue(
@@ -835,6 +851,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun deleteInvoiceItemsForTransaction(merchantCode: String, transactionId: Long) {
+        if (FreeUse.isFree(merchantCode)) return
         val ref = db.reference.child("merchants").child(merchantCode).child("invoice_items")
         val snap = ref.orderByChild("transactionId").equalTo(transactionId.toDouble()).get().await()
         snap.children.forEach {
@@ -843,6 +860,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun revokeSession(merchantCode: String, sessionId: String) {
+        if (FreeUse.isFree(merchantCode)) return
         db.reference
             .child("merchants")
             .child(merchantCode)
@@ -852,7 +870,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             .await()
     }
 
-    override fun observeEmployees(merchantCode: String): Flow<List<Employee>> = callbackFlow {
+    override fun observeEmployees(merchantCode: String): Flow<List<Employee>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("employees")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
@@ -881,6 +899,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun pushEmployee(merchantCode: String, e: Employee) {
+        if (FreeUse.isFree(merchantCode)) return
         runCatching {
             db.reference.child("merchants").child(merchantCode).child("employees")
                 .child(e.id)
@@ -897,6 +916,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     override suspend fun deleteEmployee(merchantCode: String, employeeId: String) {
+        if (FreeUse.isFree(merchantCode)) return
         runCatching {
             db.reference.child("merchants").child(merchantCode).child("employees")
                 .child(employeeId).removeValue().await()

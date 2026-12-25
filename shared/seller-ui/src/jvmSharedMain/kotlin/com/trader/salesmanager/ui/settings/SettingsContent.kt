@@ -1,5 +1,10 @@
 package com.trader.salesmanager.ui.settings
 
+import androidx.compose.foundation.layout.size
+import com.trader.salesmanager.ui.free.leftText
+import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.Lock
+import com.trader.salesmanager.ui.free.LocalPlan
 import com.trader.salesmanager.ui.components.LocalWideLayout
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.Panel
@@ -85,6 +90,7 @@ fun SettingsContent(
     appUpdateItem: @Composable () -> Unit
 ) {
     val copyText = rememberPlainTextCopier()
+    val plan = LocalPlan.current
     val scope = rememberCoroutineScope()
 
     val storeName by storeSettings.storeName.collectAsState(initial = "")
@@ -121,15 +127,21 @@ fun SettingsContent(
             Panel(title = "المحل") {
                 SettingItem(Icons.Rounded.Store, "اسم المحل", storeName.ifEmpty { "غير محدد — اضغط لتحديده" }, onClick = { showStoreNameDialog = true })
                 RowDivider()
-                MerchantCodeItem(merchantCode) {
-                    copyText(merchantCode)
-                    onMerchantCodeCopied()
+                if (plan.isFree) {
+                    SettingItem(Icons.Rounded.HourglassBottom, "الاستخدام المجاني", plan.usage?.let(::leftText).orEmpty(), onClick = plan.showFreeUse)
+                    RowDivider()
+                    SettingItem(Icons.Rounded.Key, "إدخال كود التفعيل", "يفتح كل المميزات بلا حد للعمليات", onClick = plan.enterCode)
+                } else {
+                    MerchantCodeItem(merchantCode) {
+                        copyText(merchantCode)
+                        onMerchantCodeCopied()
+                    }
                 }
             }
             Panel(title = "المال") {
                 SettingItem(Icons.Rounded.Payment, "طرق الدفع", "إدارة طرق دفع التاجر", onClick = onNavigateToPaymentMethods)
                 RowDivider()
-                SettingItem(Icons.Rounded.Savings, "الصناديق", "رصيد كل طريقة دفع لحظياً", onClick = onNavigateToCashBoxes)
+                SettingItem(Icons.Rounded.Savings, "الصناديق", "رصيد كل طريقة دفع لحظياً", locked = plan.isFree, onClick = onNavigateToCashBoxes)
             }
             Panel(title = "العرض والتنبيهات") {
                 DarkModeSettingItem()
@@ -153,9 +165,9 @@ fun SettingsContent(
                 )
             }
             Panel(title = "التطبيق") {
-                SettingItem(Icons.Rounded.Backup, stringResource(Res.string.settings_backup_title), backupSubtitle, onClick = onNavigateToBackup)
+                SettingItem(Icons.Rounded.Backup, stringResource(Res.string.settings_backup_title), backupSubtitle, locked = plan.isFree, onClick = onNavigateToBackup)
                 RowDivider()
-                SettingItem(Icons.Rounded.SupportAgent, "الدعم الفني", "تواصل مع الإدارة مباشرة", onClick = onNavigateToChat)
+                SettingItem(Icons.Rounded.SupportAgent, "الدعم الفني", "تواصل مع الإدارة مباشرة", locked = plan.isFree, onClick = onNavigateToChat)
                 RowDivider()
                 appUpdateItem()
             }
@@ -231,10 +243,11 @@ private fun DarkModeSettingItem() {
     ) { Switch(isDark, { toggle() }) }
 }
 
-/** A setting that opens something. */
+/** A setting that opens something; one that is [locked] opens what it needs. */
 @Composable
-fun SettingItem(icon: ImageVector, title: String, subtitle: String, color: Color = appColors.textSecondary, onClick: () -> Unit) {
+fun SettingItem(icon: ImageVector, title: String, subtitle: String, color: Color = appColors.textSecondary, locked: Boolean = false, onClick: () -> Unit) {
     SettingRow(icon, title, subtitle, color = color, onClick = onClick) {
+        if (locked) Icon(Icons.Rounded.Lock, "يحتاج كود التفعيل", Modifier.size(18.dp), tint = appColors.textSubtle)
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = appColors.textSubtle)
     }
 }

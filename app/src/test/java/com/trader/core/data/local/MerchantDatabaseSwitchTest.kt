@@ -1,5 +1,6 @@
 package com.trader.core.data.local
 
+import com.trader.core.domain.free.FreeUse
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
@@ -109,5 +110,37 @@ class MerchantDatabaseSwitchTest {
         assertEquals(AppDatabase.DB_NAME, merchantDatabaseName(null, "A"))
         assertEquals("sales_manager_AB-9.db", merchantDatabaseName("AB-9", "A"))
         assertFalse('/' in merchantDatabaseName("../x", "A"))
+    }
+
+    @Test fun freeUseTakesANewInstallAtOnceAndAnAccountNeverSeesItsRows() {
+        val process = restarted()
+        val selector = MerchantDatabaseSelector(process) {}
+        val free = database(process)
+        assertFalse(selector.select(FreeUse.MERCHANT))
+        assertTrue(selector.isOpenFor(FreeUse.MERCHANT))
+        sale(free, "free-customer")
+        assertTrue(selector.select("A"))
+        assertEquals(null to 0, customers(database(restarted())))
+        assertTrue(MerchantDatabaseSelector(restarted()) {}.select(FreeUse.MERCHANT))
+        assertEquals("free-customer" to 1, customers(database(restarted())))
+    }
+
+    @Test fun freeUseNeverTakesRowsThatNobodyIsKnownToOwn() = runBlocking {
+        // Signed out, and the rows name no merchant.
+        sale(androidx.room.Room.databaseBuilder(application, AppDatabase::class.java, AppDatabase.DB_NAME)
+            .allowMainThreadQueries().build().also(opened::add), "old-customer")
+        var process = restarted()
+        database(process)
+        assertTrue(MerchantDatabaseSelector(process) {}.select(FreeUse.MERCHANT))
+
+        process = restarted()
+        assertEquals(null to 0, customers(database(process)))
+        assertTrue(MerchantDatabaseSelector(process) {}.isOpenFor(FreeUse.MERCHANT))
+        application.appDataStore.edit { it[code] = FreeUse.MERCHANT }
+
+        process = restarted() // signed in as free use, which must not read as the owner of the old rows
+        assertEquals(null to 0, customers(database(process)))
+        assertTrue(MerchantDatabaseSelector(process) {}.select("A"))
+        assertEquals("the first account finds them as before", "old-customer" to 1, customers(database(restarted())))
     }
 }

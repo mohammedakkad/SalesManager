@@ -1,5 +1,15 @@
 package com.trader.salesmanager.desktop
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.assertCountEquals
+import kotlin.test.assertFalse
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.trader.core.util.format.AppNumberFormat
+import com.trader.core.domain.free.FreeUsage
+import com.trader.core.domain.free.FreeQuota
+import com.trader.core.domain.free.FreePeriod
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModel
 import androidx.compose.foundation.layout.Box
@@ -38,6 +48,8 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+private fun digits(number: Int) = AppNumberFormat.number(number, "%d")
+
 /** The shared graph on desktop, with screens that only record what the graph gives them. */
 class SellerNavHostTest {
     @get:Rule val ui = createComposeRule()
@@ -55,11 +67,17 @@ class SellerNavHostTest {
     private var welcome: WelcomeSettings? = null
     private var introPlayedBySystem = false
     private var width by mutableStateOf(800.dp)
+    private val written = MutableStateFlow(FreeUsage(day = 0, week = 0, month = 0))
+    private val quota = object : FreeQuota {
+        override fun observe() = written
+        override suspend fun requireRoom() = error("asked where a sale is written")
+    }
 
     private fun open() {
         ui.setContent {
             Box(Modifier.requiredSize(width, 700.dp)) {
-                SellerNavHost(screens, startup, events, {}, { deactivated++ }, pending, { pending = null }, welcome, introPlayedBySystem)
+                SellerNavHost(screens, startup, events, {}, { deactivated++ }, pending, { pending = null }, welcome, introPlayedBySystem,
+                    quota, { startup = StartupState.ProceedFree })
             }
         }
         ui.waitForIdle()
@@ -228,6 +246,106 @@ class SellerNavHostTest {
         ui.onNodeWithText("تخطّي").assertDoesNotExist()
     }
 
+    @Test fun freeUseStartsFromThePageOfTheCodeAfterItsLimitsAreShown() {
+        startup = StartupState.NeedActivation
+        open()
+        ui.runOnIdle { screens.freeUse() }
+        for (text in listOf("كل يوم", "كل أسبوع", "كل شهر", "متاح لك", "يفتح مع كود التفعيل")) ui.onNodeWithText(text).assertExists()
+        for (period in FreePeriod.entries) ui.onNodeWithText(digits(period.limit)).assertExists()
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").performClick()
+        ui.waitForIdle()
+        assertEquals("home", screens.current)
+
+        ui.runOnIdle { screens.settings() }
+        ui.waitForIdle()
+        assertEquals("settings", screens.current) // nothing of the start is left under the home page
+        ui.runOnIdle { screens.up() }
+        ui.waitForIdle()
+        assertEquals("home", screens.current)
+    }
+
+    @Test fun aPageThatNeedsACodeSaysSoWhicheverWayLeadsToIt() {
+        startup = StartupState.ProceedFree
+        open()
+        ui.onNodeWithText("التقارير").performClick()
+        ui.onNodeWithText("هذه الميزة تحتاج كود التفعيل").assertExists()
+        ui.onNodeWithContentDescription("رجوع").assertDoesNotExist() // a page of the bottom bar
+        ui.onNodeWithText("الرئيسية").performClick()
+        ui.runOnIdle { screens.settings() }
+        ui.waitForIdle()
+        ui.runOnIdle { screens.boxes() }
+        assertEquals("settings", screens.current)
+        ui.onNodeWithText("هذه الميزة تحتاج كود التفعيل").assertExists()
+        ui.onNodeWithText("إدخال كود التفعيل").performClick()
+        ui.waitForIdle()
+        assertEquals("activation", screens.current)
+        ui.runOnIdle { screens.freeUse() } // the way back
+        ui.waitForIdle()
+        assertEquals("home", screens.current)
+        assertFalse("reports" in screens.seen || "boxes" in screens.seen)
+    }
+
+    @Test fun anAccountHasNoLocks() {
+        written.value = FreeUsage(day = 99, week = 99, month = 999)
+        open()
+        ui.onNodeWithText("التقارير").performClick()
+        ui.waitForIdle()
+        assertEquals("reports", screens.current)
+        ui.onNodeWithText("الرئيسية").performClick()
+        ui.waitForIdle()
+        ui.runOnIdle { screens.newSale() }
+        ui.waitForIdle()
+        assertEquals("sale:null:null", screens.current)
+    }
+
+    @Test fun aNewSaleOpensOnlyWhileThereIsRoomForIt() {
+        startup = StartupState.ProceedFree
+        written.value = FreeUsage(day = FreePeriod.DAY.limit - 1, week = 20, month = 20)
+        open()
+        ui.runOnIdle { screens.newSale() }
+        ui.waitForIdle()
+        assertEquals("sale:null:null", screens.current)
+        ui.runOnIdle { written.value = FreeUsage(day = FreePeriod.DAY.limit, week = 21, month = 21) }
+        ui.waitForIdle()
+        ui.onNodeWithText("sale:null:null").assertExists() // it was the last one, and its page ends by itself
+        ui.runOnIdle { screens.up() }
+        ui.waitForIdle()
+
+        ui.runOnIdle { screens.newSale() }
+        ui.onNodeWithText("انتهى حد اليوم، ويتجدد غدًا").assertExists()
+        ui.onNodeWithText("sale:null:null").assertDoesNotExist()
+        ui.onNodeWithText("حدود الاستخدام المجاني").performClick()
+        ui.onNodeWithText("كتبت ${digits(FreePeriod.DAY.limit)} من ${digits(FreePeriod.DAY.limit)}").assertExists()
+        ui.onNodeWithContentDescription("رجوع").performClick()
+        ui.onNodeWithContentDescription("رجوع").performClick()
+        ui.waitForIdle()
+        assertEquals("home", screens.current)
+
+        ui.runOnIdle { screens.openSale(7) } // the sales that are there can still be opened and changed
+        ui.waitForIdle()
+        ui.runOnIdle { screens.editSale() }
+        ui.waitForIdle()
+        assertEquals("sale:7:null", screens.current)
+    }
+
+    @Test fun aWideWindowOpensNoPageBeforeFreeUseStartsAndMarksWhatNeedsACode() {
+        width = 1000.dp
+        startup = StartupState.NeedActivation
+        open()
+        ui.runOnIdle { screens.freeUse() }
+        ui.onNodeWithText("متاح لك").assertExists()
+        ui.onNodeWithText("الزبائن").assertDoesNotExist()
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").performClick()
+        ui.onAllNodesWithContentDescription("يحتاج كود التفعيل").assertCountEquals(2) // reports and support
+        ui.onNodeWithText("الدعم الفني").performClick()
+        ui.onNode(hasText("الدعم الفني") and hasClickAction()).assertIsSelected()
+        ui.onNodeWithText("هذه الميزة تحتاج كود التفعيل").assertExists()
+        ui.onNodeWithText("حدود الاستخدام المجاني").performClick()
+        ui.onNodeWithText("العمليات الجديدة").assertExists()
+        ui.onNodeWithText("الزبائن").performClick().assertIsSelected()
+        assertEquals("customers", screens.current)
+    }
+
     @Test fun aSignedInMerchantNeverSeesTheWelcomePages() {
         welcome = object : WelcomeSettings {
             override suspend fun wasShown() = false
@@ -240,6 +358,13 @@ class SellerNavHostTest {
 
 private class RecordingScreens : SellerScreens {
     var current = ""
+    val seen = mutableSetOf<String>()
+    var freeUse: () -> Unit = {}
+    var settings: () -> Unit = {}
+    var boxes: () -> Unit = {}
+    var newSale: () -> Unit = {}
+    var openSale: (Long) -> Unit = {}
+    var editSale: () -> Unit = {}
     val applied = mutableListOf<String>()
     var up: () -> Unit = {}
     var customer: (Long) -> Unit = {}
@@ -258,14 +383,14 @@ private class RecordingScreens : SellerScreens {
 
     @Composable private fun show(name: String, onUp: () -> Unit = {}, record: () -> Unit = {}) {
         Text(name)
-        SideEffect { current = name; up = onUp; record() }
+        SideEffect { current = name; seen += name; up = onUp; record() }
     }
 
-    @Composable override fun Activation(onActivated: () -> Unit, onFreeStart: () -> Unit) = show("activation")
+    @Composable override fun Activation(onActivated: () -> Unit, onFreeUse: () -> Unit) = show("activation") { freeUse = onFreeUse }
     @Composable override fun Home(
         onNavigateToTransactions: () -> Unit, onNavigateToSettings: () -> Unit, onNavigateToChat: () -> Unit,
         onAddTransaction: () -> Unit, onTransactionClick: (Long) -> Unit, onCustomerClick: (Long) -> Unit,
-    ) = show("home") { customer = onCustomerClick }
+    ) = show("home") { customer = onCustomerClick; settings = onNavigateToSettings; newSale = onAddTransaction; openSale = onTransactionClick }
     @Composable override fun Customers(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit, onAddCustomer: () -> Unit) =
         show("customers", onNavigateUp) { addCustomer = onAddCustomer }
     @Composable override fun CustomerForm(customerId: Long?, onClose: () -> Unit) {
@@ -289,7 +414,7 @@ private class RecordingScreens : SellerScreens {
     }
     @Composable override fun TransactionDetails(
         transactionId: Long, onNavigateUp: () -> Unit, onEdit: (Long) -> Unit, onNavigateToReturn: (Long) -> Unit,
-    ) = show("transaction:$transactionId", onNavigateUp)
+    ) = show("transaction:$transactionId", onNavigateUp) { editSale = { onEdit(transactionId) } }
     @Composable override fun Debts(onNavigateUp: () -> Unit, onCustomerClick: (Long) -> Unit) = show("debts", onNavigateUp)
     @Composable override fun Reports(onNavigateUp: () -> Unit, onViewDayTransactions: (Long) -> Unit) = show("reports", onNavigateUp)
     @Composable override fun PaymentMethods(onNavigateUp: () -> Unit) = show("methods", onNavigateUp)
@@ -297,7 +422,7 @@ private class RecordingScreens : SellerScreens {
     @Composable override fun Settings(
         onNavigateUp: () -> Unit, onNavigateToPaymentMethods: () -> Unit, onNavigateToCashBoxes: () -> Unit,
         onNavigateToChat: () -> Unit, onNavigateToBackup: () -> Unit,
-    ) = show("settings", onNavigateUp)
+    ) = show("settings", onNavigateUp) { boxes = onNavigateToCashBoxes }
     @Composable override fun Backup(onNavigateUp: () -> Unit) = show("backup", onNavigateUp)
     @Composable override fun Sessions(onNavigateUp: () -> Unit) = show("sessions", onNavigateUp)
     @Composable override fun Chat(onNavigateUp: () -> Unit) = show("chat", onNavigateUp)

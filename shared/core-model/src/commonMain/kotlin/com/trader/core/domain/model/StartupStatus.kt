@@ -7,5 +7,6 @@ enum class StartupStatus {
     EXPIRED,    // subscription ended
     DELETED,    // code no longer exists
     NOT_ACTIVATED, // never activated
+    FREE,       // free use on this device, without an account
     OFFLINE     // no internet — allow entry with warning
 }

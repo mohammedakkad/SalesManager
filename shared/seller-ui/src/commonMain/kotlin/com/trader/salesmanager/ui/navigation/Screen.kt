@@ -1,7 +1,17 @@
 package com.trader.salesmanager.ui.navigation
 
+import com.trader.core.domain.free.FreePeriod
+import com.trader.salesmanager.ui.free.PaidFeature
+
 sealed class Screen(val route: String) {
     object Activation : Screen("activation")
+    object FreeUse : Screen("free_use")
+    object Locked : Screen("locked/{feature}") {
+        fun createRoute(feature: PaidFeature) = "locked/${feature.name}"
+    }
+    object LimitReached : Screen("limit_reached/{period}") {
+        fun createRoute(period: FreePeriod) = "limit_reached/${period.name}"
+    }
     object Home : Screen("home")
     object CustomersList : Screen("customers_list")
     object CustomerDetails : Screen("customer_details/{customerId}") {

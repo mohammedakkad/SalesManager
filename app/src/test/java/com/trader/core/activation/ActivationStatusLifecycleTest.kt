@@ -1,5 +1,7 @@
 package com.trader.core.activation
 
+import com.trader.core.domain.repository.MerchantDataGate
+import com.trader.core.domain.free.FreeUse
 import android.app.Application
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -85,5 +87,21 @@ class ActivationStatusLifecycleTest {
     @Test fun inactiveAndBlankStartupSessionsNeverValidateRemotely()=runBlocking {
         session("a",false);assertEquals(StartupStatus.NOT_ACTIVATED,repo.verifyStatusOnStartup())
         session("   ");assertEquals(StartupStatus.NOT_ACTIVATED,repo.verifyStatusOnStartup());coVerify(exactly=0){sync.validateCodeDetailed(any())}
+    }
+    @Test fun freeUseStartsAndStaysWithoutAskingTheServer()=runTest {
+        assertFalse(repo.isSelfRegistered())
+        repo.registerFree()
+        assertEquals(FreeUse.MERCHANT,repo.getMerchantCode());assertTrue(repo.isActivated());assertTrue(repo.isSelfRegistered())
+        assertEquals(StartupStatus.FREE,repo.verifyStatusOnStartup())
+        val got=mutableListOf<MerchantStatus?>();repo.observeMerchantStatus().onEach{got+=it}.launchIn(backgroundScope);runCurrent()
+        assertEquals(listOf<MerchantStatus?>(MerchantStatus.ACTIVE),got);assertTrue(listeners.isEmpty())
+        verify{sync wasNot Called}
+        repo.deactivate();assertEquals(StartupStatus.NOT_ACTIVATED,repo.verifyStatusOnStartup())
+    }
+    @Test fun freeUseIsRefusedWhileTheDatabaseOfAnAccountIsOpen()=runBlocking {
+        val gate=mockk<MerchantDataGate>{every{isOpenFor(FreeUse.MERCHANT)} returns false}
+        val repo=ActivationRepositoryImpl(app.appDataStore,sync,mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),dataGate=gate)
+        assertThrows(IllegalStateException::class.java){runBlocking{repo.registerFree()}}
+        assertEquals("",repo.getMerchantCode())
     }
 }

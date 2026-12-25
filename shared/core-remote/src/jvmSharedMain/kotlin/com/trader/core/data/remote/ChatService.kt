@@ -4,13 +4,13 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.WriteBatch
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.ChatMessage
 import com.trader.core.domain.model.SENDER_ADMIN
 import com.trader.core.domain.repository.ChatRepository
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.tasks.await
 
@@ -22,9 +22,13 @@ class ChatService : ChatRepository {
         .document(merchantId)
         .collection("messages")
 
+    /** Support talks to accounts; free use has none. */
+    private fun isNoAccount(merchantId: String) = merchantId.isBlank() || FreeUse.isFree(merchantId)
+
     override fun getMessages(merchantId: String): Flow<List<ChatMessage>> {
         // ✅ Defensive Guard
         if (merchantId.isBlank()) throw IllegalArgumentException("Merchant ID is required")
+        if (FreeUse.isFree(merchantId)) return flowOf(emptyList())
 
         return callbackFlow {
             val listener = messagesRef(merchantId)
@@ -54,7 +58,7 @@ class ChatService : ChatRepository {
     }
 
     override suspend fun sendMessage(merchantId: String, message: ChatMessage) {
-        if (merchantId.isBlank()) throw IllegalArgumentException("Cannot send message without Merchant ID")
+        require(merchantId.isNotBlank() && !FreeUse.isFree(merchantId)) { "Cannot send message without Merchant ID" }
 
         val timestamp = Timestamp.now()
         // ✅ Use .document(message.id).set() to unify IDs between Local DB and Firestore
@@ -86,7 +90,7 @@ class ChatService : ChatRepository {
     }
 
     override suspend fun markAsRead(merchantId: String, messageId: String) {
-        if (merchantId.isBlank() || messageId.isBlank()) return
+        if (isNoAccount(merchantId) || messageId.isBlank()) return
         messagesRef(merchantId)
             .document(messageId)
             .update(
@@ -98,7 +102,7 @@ class ChatService : ChatRepository {
     }
 
     override suspend fun markAllAsRead(merchantId: String, messageIds: List<String>) {
-        if (merchantId.isBlank() || messageIds.isEmpty()) return
+        if (isNoAccount(merchantId) || messageIds.isEmpty()) return
         val now = System.currentTimeMillis()
         val ref = messagesRef(merchantId)
         messageIds.chunked(400).forEach { chunk ->
@@ -111,14 +115,14 @@ class ChatService : ChatRepository {
     }
 
     override suspend fun editMessage(merchantId: String, messageId: String, newText: String) {
-        if (merchantId.isBlank()) return
+        if (isNoAccount(merchantId)) return
         messagesRef(merchantId).document(messageId)
             .update(mapOf("text" to newText, "editedAt" to Timestamp.now()))
             .await()
     }
 
     override suspend fun deleteMessage(merchantId: String, messageId: String) {
-        if (merchantId.isBlank()) return
+        if (isNoAccount(merchantId)) return
         messagesRef(merchantId).document(messageId)
             .update("deletedAt", Timestamp.now())
             .await()
@@ -126,7 +130,7 @@ class ChatService : ChatRepository {
 
     override fun getUnreadCount(merchantId: String, excludeSenderId: String): Flow<Int> {
         // ✅ Defensive Guard: Prevents IllegalArgumentException
-        if (merchantId.isBlank()) return flowOf(0)
+        if (isNoAccount(merchantId)) return flowOf(0)
 
         return callbackFlow {
             val listener = messagesRef(merchantId)

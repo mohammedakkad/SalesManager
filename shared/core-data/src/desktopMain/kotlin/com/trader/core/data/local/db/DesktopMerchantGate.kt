@@ -16,6 +16,7 @@ class DesktopMerchantGate(
     private val restart: () -> Unit,
 ) : MerchantDataGate {
     private val file = File(directory, "merchant.properties")
+    private val firstStart = !File(directory, DESKTOP_DB_FILE).exists()
     private val values = Properties().apply { if (file.exists()) file.inputStream().use(::load) }
     private val opened = merchantDatabaseName(values.getProperty(SELECTED), values.getProperty(OWNER))
 
@@ -28,8 +29,8 @@ class DesktopMerchantGate(
     @Synchronized
     override fun select(code: String): Boolean {
         // The first merchant to sign in on this computer keeps the first database.
-        val owner = values.getProperty(OWNER) ?: code
-        values.setProperty(OWNER, owner)
+        val owner = legacyOwnerAfter(code, values.getProperty(OWNER), firstStart)
+        if (owner != null) values.setProperty(OWNER, owner)
         values.setProperty(SELECTED, code)
         save()
         return merchantDatabaseName(code, owner) != opened

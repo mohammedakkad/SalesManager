@@ -102,8 +102,8 @@ internal class DesktopSellerScreens(private val koin: Koin, private val show: (M
     private fun storeName(): String = storeSettings.storeName.collectAsState("").value
 
     @Composable
-    override fun Activation(onActivated: () -> Unit, onFreeStart: () -> Unit) =
-        ActivationScreen(onActivated, onFreeStart, koin.screenModel { ActivationViewModel(get(), get(), ConfirmedAccountImpl(get(), System::currentTimeMillis)) })
+    override fun Activation(onActivated: () -> Unit, onFreeUse: () -> Unit) =
+        ActivationScreen(onActivated, onFreeUse, koin.screenModel { ActivationViewModel(get(), get(), ConfirmedAccountImpl(get(), System::currentTimeMillis)) })
 
     @Composable
     override fun Home(

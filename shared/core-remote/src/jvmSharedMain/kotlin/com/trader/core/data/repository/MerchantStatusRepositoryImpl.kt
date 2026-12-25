@@ -4,17 +4,19 @@ import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.repository.MerchantStatusRepository
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOf
 import java.util.concurrent.TimeUnit
 
 class MerchantStatusRepositoryImpl : MerchantStatusRepository {
     private val db = FirebaseDatabase.getInstance()
 
-    override fun observeMerchantStatus(code: String): Flow<MerchantStatus?> = callbackFlow {
+    override fun observeMerchantStatus(code: String): Flow<MerchantStatus?> = if (FreeUse.isFree(code)) flowOf(MerchantStatus.ACTIVE) else callbackFlow {
         val ref = db.reference.child("activation_codes").child(code)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -45,7 +47,7 @@ class MerchantStatusRepositoryImpl : MerchantStatusRepository {
         awaitClose { ref.removeEventListener(listener) }
     }
 
-    override fun observeExpiryDays(code: String): Flow<Long?> = callbackFlow {
+    override fun observeExpiryDays(code: String): Flow<Long?> = if (FreeUse.isFree(code)) flowOf(null) else callbackFlow {
         val ref = db.reference.child("activation_codes").child(code)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {

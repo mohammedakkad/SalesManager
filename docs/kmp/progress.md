@@ -235,6 +235,31 @@ After the owner tried test build 1.3.0 on a phone (24 December 2026):
 
 Not verified: the launch screen, the icon and opening a saved file on a real phone.
 
+### Limited free use (owner request, 25 December 2026)
+
+The page of the activation code has a second button, "free use". It opens a page with the limits per day, week and month and with
+what is included; free use starts from there, without a code and without a connection.
+
+- **Limits.** 10 new sales a day, 50 a week, 150 a month: `FreePeriod` in `FreeUse.kt`, the only place to change them. Changing a
+  sale, collecting a debt and returns are not limited.
+- **Counting** (`FreeQuotaImpl`). From the journal of sales (`sale_outbox`), so deleting a sale gives nothing back; every sale from
+  the start of the period on counts, so neither does setting the clock back. The week starts on the same day as in the reports.
+  The limit is checked where the sale is written, in the same transaction (`SaleCommands.allowNewSale`), and once more before the
+  form opens.
+- **Needs a code** (`PaidFeature`): reports, PDF/Excel/printing, cash boxes, stocktaking, synchronization between devices, backup,
+  support. `SellerNavHost` puts the locked page in the place of these pages whichever way leads to them; exports are stopped by
+  `Plan.use`. The entries stay visible with a lock.
+- **No server.** The identity is `FreeUse.MERCHANT`, never a code. Each remote class answers for it on the device.
+  `FreeUseRemoteTest` calls every function of the remote interfaces with mocks that fail when Firebase is asked for anything, so a
+  function that is added later is covered too. No change to the Firebase data shape and no change to the Room schema.
+- **Own database**, through the same gate that separates merchants. Free use never takes over rows whose owner is not known. A
+  code opens the database of its account; the free data stays in its own file, and "free use" on the page of the code opens it again.
+- **Cash boxes** that were made before anyone signed in are given to free use (`CashBoxDao.claimUnused`): for an account the server
+  sends them, here nothing would.
+
+Limits of this design: the limits live on the device, so clearing the app's data starts them again; the admin app does not see
+free users; the free data does not move into the account of a later code (it needs the owner's decision, ids could collide).
+
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  
   - commit: _pending_ · evidence: _pending_

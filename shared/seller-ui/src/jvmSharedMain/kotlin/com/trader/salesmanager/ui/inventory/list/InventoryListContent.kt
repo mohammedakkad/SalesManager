@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.inventory.list
 
+import com.trader.salesmanager.ui.free.PaidFeature
+import com.trader.salesmanager.ui.free.LocalPlan
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.trader.salesmanager.ui.components.HeaderAdd
 import com.trader.salesmanager.ui.components.FabRoom
@@ -159,6 +161,7 @@ fun InventoryListContent(
     }
 
     val list = rememberLazyListState()
+    val plan = LocalPlan.current
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
@@ -169,7 +172,7 @@ fun InventoryListContent(
                 if (isExporting) {
                     Box(Modifier.size(48.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), color = appColors.brand, strokeWidth = 2.dp) }
                 } else {
-                    HeaderAction(Icons.Rounded.TableChart, "تصدير Excel") { onExport(state.products) }
+                    HeaderAction(Icons.Rounded.TableChart, "تصدير Excel") { plan.use(PaidFeature.EXPORT) { onExport(state.products) } }
                 }
                 HeaderAdd(ADD, { onAddProduct(null) })
             }
@@ -178,7 +181,7 @@ fun InventoryListContent(
         snackbarHost = messages
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            OfflineSyncBanner(state.isOnline, state.pendingSyncCount)
+            if (plan.syncs) OfflineSyncBanner(state.isOnline, state.pendingSyncCount)
             ModernSearchBar(state.query, viewModel::setQuery, Modifier.padding(horizontal = 16.dp), "بحث بالاسم أو الباركود...")
             StockFilters(state, viewModel::setFilter)
             when {
@@ -239,7 +242,7 @@ private fun OfflineSyncBanner(isOnline: Boolean, pendingSyncCount: Int) {
 @Composable
 private fun ProductRow(item: ProductWithUnits, onClick: () -> Unit) {
     // Nothing of this product has reached the server yet.
-    val isPending = item.units.isNotEmpty() && item.units.all { it.syncStatus == SyncStatus.PENDING }
+    val isPending = LocalPlan.current.syncs && item.units.isNotEmpty() && item.units.all { it.syncStatus == SyncStatus.PENDING }
     val stock = item.units.take(3).joinToString("، ") {
         val quantity = if (it.unitType == UnitType.WEIGHT) AppNumberFormat.number(it.quantityInStock, "%.2f") else "${it.quantityInStock.toInt()}"
         "$quantity ${it.unitLabel}"

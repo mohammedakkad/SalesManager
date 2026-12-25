@@ -1,10 +1,10 @@
 package com.trader.core.data.remote
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.*
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
 class ProductFirestoreService : ProductRemote {
@@ -22,17 +22,20 @@ class ProductFirestoreService : ProductRemote {
     // ── رفع ──────────────────────────────────────────────────────
 
     override suspend fun uploadProduct(merchantId: String, product: Product) {
+        if (FreeUse.isFree(merchantId)) return
         merchantRef(merchantId).collection("products").document(product.id)
         .set(product.toMap()).await()
     }
 
     override suspend fun uploadUnit(merchantId: String, unit: ProductUnit) {
+        if (FreeUse.isFree(merchantId)) return
         // ✅ الموقع الجديد داخل المنتج
         unitsRef(merchantId, unit.productId).document(unit.id)
         .set(unit.toMap()).await()
     }
 
     override suspend fun deleteProduct(merchantId: String, productId: String) {
+        if (FreeUse.isFree(merchantId)) return
         // احذف الوحدات أولاً ثم المنتج
         val units = unitsRef(merchantId, productId).get().await()
         if (units.documents.isNotEmpty()) {
@@ -46,15 +49,18 @@ class ProductFirestoreService : ProductRemote {
     }
 
     override suspend fun deleteUnit(merchantId: String, unitId: String, productId: String) {
+        if (FreeUse.isFree(merchantId)) return
         unitsRef(merchantId, productId).document(unitId).delete().await()
     }
 
     override suspend fun uploadMovement(merchantId: String, movement: StockMovement) {
+        if (FreeUse.isFree(merchantId)) return
         merchantRef(merchantId).collection("stock_movements").document(movement.id)
         .set(movement.toMap()).await()
     }
 
     override suspend fun uploadInvoiceItems(merchantId: String, items: List<InvoiceItem>) {
+        if (FreeUse.isFree(merchantId)) return
         if (items.isEmpty()) return
         val batch = db.batch()
         items.forEach {
@@ -70,6 +76,7 @@ class ProductFirestoreService : ProductRemote {
     // ── سحب كامل عند إعادة التثبيت / التفعيل ────────────────────
 
     override suspend fun fetchAllProducts(merchantId: String): List<Product> {
+        if (FreeUse.isFree(merchantId)) return emptyList()
         return run {
             merchantRef(merchantId).collection("products")
             .get().await()
@@ -95,6 +102,7 @@ class ProductFirestoreService : ProductRemote {
 
     // ✅ جلب وحدات منتج معين من subcollection
     override suspend fun fetchUnitsForProduct(merchantId: String, productId: String): List<ProductUnit> {
+        if (FreeUse.isFree(merchantId)) return emptyList()
         val documents = unitsRef(merchantId, productId).get().await().documents
         // Reject a malformed monetary/stock snapshot as a whole. Dropping only one
         // unit could make reconciliation interpret that missing row as a deletion.
@@ -129,7 +137,7 @@ class ProductFirestoreService : ProductRemote {
 
     // ── مراقبة real-time ──────────────────────────────────────────
 
-    override fun observeProducts(merchantId: String): Flow<List<Product>> = callbackFlow {
+    override fun observeProducts(merchantId: String): Flow<List<Product>> = listenTo(merchantId) {
         val listener = merchantRef(merchantId).collection("products")
         .addSnapshotListener {
             snapshot, error ->
@@ -167,10 +175,12 @@ class ProductFirestoreService : ProductRemote {
     // يحتاج productId لأن الوحدات مخزنة في products/{productId}/units/{unitId}
 
     override suspend fun getRemoteQuantity(merchantId: String, unitId: String, productId: String): Double? =
+        if (FreeUse.isFree(merchantId)) null else
         unitsRef(merchantId, productId).document(unitId)
             .get().await().getDouble("quantityInStock")
 
     override suspend fun updateRemoteQuantity(merchantId: String, unitId: String, qty: Double, productId: String) {
+        if (FreeUse.isFree(merchantId)) return
         unitsRef(merchantId, productId).document(unitId)
             .update("quantityInStock", qty, "updatedAt", System.currentTimeMillis()).await()
     }
