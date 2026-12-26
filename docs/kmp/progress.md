@@ -339,7 +339,9 @@ time by the test (desktop, Android device, Firebase emulators with a connection 
   unseen, the synchronization, and what was just written is not sent before the next start. Found because three tests failed on Windows in
   two runs: `RandomShopTest` with `FileNotFoundException`, `nothingIsLostOnAnUnreliableConnection` and `clearingTheDataDoesNotGiveNewSales`
   without ever sending. With 3 of 100 accesses refused on purpose the second fails here in the same way; with `PatientStorage`, which tries
-  again for about three seconds, all pass three times in a row under the same refusals.
+  again for about three seconds, all pass three times in a row under the same refusals. Real Windows then showed that trying again is not
+  enough: six that read all the time never let the seventh replace the file. So the program's own readers and writers now wait for each other,
+  and `theProgramNeverReadsAndReplacesTheFileAtTheSameTime` behaves like Windows on every computer (210 refusals before, none now).
 - The first explanation of `nothingIsLostOnAnUnreliableConnection` (commit `bcc6487`: 20 seconds are too short) was not the cause. The longer
   wait stays, because Firebase itself pauses for up to 30 (database) or 60 (Firestore) seconds after an outage.
 - The device tests of Android 7 stood still once for 30 minutes on GitHub, before the first result. The reason is not known; the script now

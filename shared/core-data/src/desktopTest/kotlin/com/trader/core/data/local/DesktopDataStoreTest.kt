@@ -27,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -93,6 +94,42 @@ class DesktopDataStoreTest {
             assertEquals(tries, storage.refused.get())
             job.cancelAndJoin()
         }
+    }
+
+    /** Windows neither opens a file that is being replaced nor replaces one that somebody reads. */
+    private class LikeWindows(private val real: Storage<Preferences>) : Storage<Preferences> {
+        private val readers = AtomicInteger()
+        @Volatile private var replacing = false
+        val refused = AtomicInteger()
+        private fun refuse(what: String): Nothing { refused.incrementAndGet(); throw IOException(what) }
+
+        override fun createConnection(): StorageConnection<Preferences> = object : StorageConnection<Preferences> {
+            private val connection = real.createConnection()
+            override val coordinator get() = connection.coordinator
+            override suspend fun <R> readScope(block: suspend ReadScope<Preferences>.(Boolean) -> R): R {
+                readers.incrementAndGet()
+                try { if (replacing) refuse("Access is denied"); delay(1); return connection.readScope(block) } finally { readers.decrementAndGet() }
+            }
+            override suspend fun writeScope(block: suspend WriteScope<Preferences>.() -> Unit) {
+                replacing = true
+                try { connection.writeScope { block(); delay(1); if (readers.get() > 0) refuse("Unable to rename") } } finally { replacing = false }
+            }
+            override fun close() = connection.close()
+        }
+    }
+
+    /** Six that read all the time would never let the seventh write, however often it tries. */
+    @Test fun theProgramNeverReadsAndReplacesTheFileAtTheSameTime() = runBlocking {
+        val job = Job()
+        val storage = LikeWindows(storage())
+        val store = PreferenceDataStoreFactory.create(PatientStorage(storage), scope = CoroutineScope(Dispatchers.IO + job))
+        withContext(Dispatchers.IO) {
+            val writer = launch { repeat(200) { count -> store.edit { it[key] = "$count" } } }
+            repeat(6) { launch { while (writer.isActive) store.data.first() } }
+        }
+        assertEquals("199", store.data.first()[key])
+        assertEquals(0, storage.refused.get())
+        job.cancelAndJoin()
     }
 
     /** The whole program reads the settings while a page changes one. It runs on Windows too, where the file is refused now and then. */

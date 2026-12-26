@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Same base name as Android's `preferencesDataStore("settings")`. */
 const val DESKTOP_SETTINGS_FILE = "settings.preferences_pb"
@@ -34,14 +36,17 @@ fun createDesktopDataStore(
 )
 
 /**
- * Windows refuses a file for a moment while something else has it open: an antivirus program that looks at what was just
- * written, or DataStore itself, which may read while it puts the new file in the place of the old one. DataStore passes that
- * on to whoever reads or changes a setting, and the program would stop. So it is tried again for about three seconds.
+ * Windows neither opens a file that is being replaced nor replaces one that somebody reads, and DataStore passes that on to
+ * whoever reads or changes a setting: a page or the synchronization would stop. DataStore itself does both at the same time,
+ * so here one waits for the other. Other programs do it too, as an antivirus program that looks at what was just written:
+ * for them it is tried again for about three seconds.
  */
 internal class PatientStorage<T>(private val storage: Storage<T>) : Storage<T> {
-    override fun createConnection(): StorageConnection<T> = Connection(storage.createConnection())
+    private val file = Mutex()
 
-    private class Connection<T>(private val real: StorageConnection<T>) : StorageConnection<T> {
+    override fun createConnection(): StorageConnection<T> = Connection(storage.createConnection(), file)
+
+    private class Connection<T>(private val real: StorageConnection<T>, private val file: Mutex) : StorageConnection<T> {
         override val coordinator: InterProcessCoordinator get() = real.coordinator
         override suspend fun <R> readScope(block: suspend ReadScope<T>.(locked: Boolean) -> R): R = patiently { real.readScope(block) }
         override suspend fun writeScope(block: suspend WriteScope<T>.() -> Unit) = patiently { real.writeScope(block) }
@@ -50,14 +55,14 @@ internal class PatientStorage<T>(private val storage: Storage<T>) : Storage<T> {
         private suspend fun <R> patiently(action: suspend () -> R): R {
             for (pause in PAUSES) {
                 try {
-                    return action()
+                    return file.withLock { action() }
                 } catch (damaged: CorruptionException) {
                     throw damaged
                 } catch (_: IOException) {
                     delay(pause)
                 }
             }
-            return action()
+            return file.withLock { action() }
         }
     }
 
