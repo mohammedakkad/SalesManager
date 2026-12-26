@@ -6,7 +6,7 @@
 # Needs a device that allows `adb root`: the data of an application that is not debuggable is written from outside.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-apk=$1 package=$2 rounds=${3:-4} events=${4:-2500}
+apk=$1 package=$2 rounds=${3:-6} events=${4:-2500}
 reports=${RANDOM_TAPS_REPORTS:-/tmp/seller-random-taps}
 home=/data/data/$package
 mkdir -p "$reports"
@@ -17,6 +17,7 @@ adb wait-for-device
 # Without a network nothing reaches a server, and the account stays the one that was confirmed.
 adb shell 'svc wifi disable; svc data disable'
 adb logcat -c || true
+adb shell settings put global hide_error_dialogs 1 # those of the emulator's own programs; monkey tells about this application
 
 finish() {
   result=$?
@@ -46,6 +47,12 @@ for round in $(seq "$rounds"); do
     adb shell 'rm -f /sdcard/window.xml; uiautomator dump /sdcard/window.xml' > /dev/null || true
     adb shell cat /sdcard/window.xml > "$reports/round-$round.xml" || true
     if grep -q 'إجمالي اليوم' "$reports/round-$round.xml"; then opened=yes; break; fi
+    # A slow emulator's own launcher may stop answering, and its dialog covers everything. Not when it is about this application.
+    if grep -q "isn't responding\|has stopped" "$reports/round-$round.xml" && ! grep -q 'مدير المبيعات' "$reports/round-$round.xml"; then
+      close=$(sed -n 's/.*text="Close app"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' "$reports/round-$round.xml")
+      read -r left top right bottom <<< "${close:-0 0 0 0}"
+      adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+    fi
     echo "Round $round, look $try: $(grep -o 'text="[^"]\+"\|package="[^"]*"' "$reports/round-$round.xml" | sort -u | head -n 30 | tr '\n' ' ')"
   done
   adb exec-out screencap -p > "$reports/round-$round.png" || true
