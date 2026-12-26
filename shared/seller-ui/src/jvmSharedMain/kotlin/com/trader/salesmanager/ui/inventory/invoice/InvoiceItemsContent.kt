@@ -1,5 +1,10 @@
 package com.trader.salesmanager.ui.inventory.invoice
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.trader.salesmanager.ui.components.TwoPanes
+import com.trader.salesmanager.ui.components.LocalShortWindow
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.PrimaryButton
@@ -82,13 +87,13 @@ fun InvoiceItemsContent(
     barcodeScanner: BarcodeScanner?
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showScanner by remember {
+    var showScanner by rememberSaveable {
         mutableStateOf(false)
     }
-    var showSearch by remember {
+    var showSearch by rememberSaveable {
         mutableStateOf(false)
     }
-    var editingIndex by remember {
+    var editingIndex by rememberSaveable {
         mutableStateOf<Int?>(null)
     }
     var barcodeNotFound by remember {
@@ -178,6 +183,37 @@ fun InvoiceItemsContent(
         return
     }
 
+    val short = LocalShortWindow.current
+    // Read where they are shown, so that typing in the search does not draw the page again.
+    val confirm = { onConfirm(state.lines, state.totalAmount) }
+    val confirmText = {
+        when {
+            state.lines.isEmpty() -> "أضف أصناف أولاً"
+            state.hasOverStockWarnings -> "تأكيد رغم تجاوز المخزون  ₪${state.totalAmount.formatAmount()}"
+            else -> "تأكيد  ₪${state.totalAmount.formatAmount()}"
+        }
+    }
+    val lines = @Composable { modifier: Modifier ->
+        if (state.lines.isEmpty()) {
+            Box(modifier.fillMaxWidth(), Alignment.Center) {
+                EmptyState(Icons.Rounded.ShoppingCart, "لا توجد أصناف بعد", "امسح باركود أو ابحث عن صنف")
+            }
+        } else {
+            LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                panelItems(state.lines.withIndex().toList(), key = { it.value.tempId }) { (index, line) ->
+                    InvoiceLineRow(
+                        line = line,
+                        onEdit = { editingIndex = index },
+                        onIncrement = { viewModel.updateDisplayQty(index, line.displayQty + 1) },
+                        onDecrement = { viewModel.updateDisplayQty(index, line.displayQty - 1) }
+                    )
+                }
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Where there is room, the products of the stock are always open beside the invoice.
+    val beside = maxWidth >= TwoPanes
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
@@ -185,17 +221,21 @@ fun InvoiceItemsContent(
                 if (barcodeScanner != null) {
                     IconButton(onClick = { showScanner = true }) { Icon(Icons.Rounded.QrCodeScanner, "مسح الباركود", tint = appColors.brand) }
                 }
-                IconButton(onClick = { showSearch = !showSearch }) {
+                if (!beside) IconButton(onClick = { showSearch = !showSearch }) {
                     Icon(Icons.Rounded.Search, "البحث عن صنف", tint = if (showSearch) appColors.brand else appColors.textPrimary)
                 }
+                if (short) PrimaryButton(confirmText(), confirm, Modifier.padding(horizontal = 8.dp), enabled = state.lines.isNotEmpty())
             }
         },
-        bottomBar = {
-            val lines = state.lines
-            val total = state.totalAmount
-            ConfirmBar(lines.size, total, state.hasOverStockWarnings, remember(lines, total, onConfirm) { { onConfirm(lines, total) } })
-        }
+        bottomBar = { if (!short) ConfirmBar(state.lines.size, confirmText(), state.hasOverStockWarnings, confirm) }
     ) { padding ->
+        if (beside) {
+            Row(Modifier.fillMaxSize().padding(padding)) {
+                ProductPicker(state.searchQuery, viewModel::setQuery, state.offered, viewModel::addProductWithUnit, Modifier.weight(1f))
+                lines(Modifier.weight(1.15f).fillMaxHeight())
+            }
+            return@Scaffold
+        }
         Column(Modifier.fillMaxSize().padding(padding)) {
             AnimatedVisibility(showSearch) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
@@ -215,29 +255,29 @@ fun InvoiceItemsContent(
                     }
                 }
             }
-            if (state.lines.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    EmptyState(Icons.Rounded.ShoppingCart, "لا توجد أصناف بعد", "امسح باركود أو ابحث عن صنف")
-                }
-            } else {
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                    panelItems(state.lines.withIndex().toList(), key = { it.value.tempId }) { (index, line) ->
-                        InvoiceLineRow(
-                            line = line,
-                            onEdit = { editingIndex = index },
-                            onIncrement = { viewModel.updateDisplayQty(index, line.displayQty + 1) },
-                            onDecrement = { viewModel.updateDisplayQty(index, line.displayQty - 1) }
-                        )
-                    }
-                }
-            }
+            lines(Modifier.weight(1f))
+        }
+    }
+    }
+}
+
+/** The products of the stock; a touch adds one to the invoice, and the search is ready for the next. */
+@Composable
+private fun ProductPicker(
+    query: String, onQuery: (String) -> Unit, products: List<ProductWithUnits>, onAdd: (ProductWithUnits, ProductUnit) -> Unit, modifier: Modifier
+) {
+    Column(modifier.fillMaxHeight().padding(start = 16.dp)) {
+        ModernSearchBar(query, onQuery, Modifier.padding(bottom = 10.dp), "ابحث عن صنف...")
+        if (products.isEmpty() && query.isNotEmpty()) EmptyState(Icons.Rounded.Search, "لا توجد نتائج", "جرّب اسمًا أو باركودًا آخر")
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+            panelItems(products, key = { it.product.id }) { product -> Column { SearchResult(product) { onAdd(product, it) } } }
         }
     }
 }
 
 /** The warning stays beside the button that it is about. */
 @Composable
-private fun ConfirmBar(count: Int, total: Double, overStock: Boolean, onConfirm: () -> Unit) {
+private fun ConfirmBar(count: Int, text: String, overStock: Boolean, onConfirm: () -> Unit) {
     BottomActionBar {
         AnimatedVisibility(overStock) {
             Notice("بعض الأصناف تتجاوز الكمية المتاحة في المخزون", Icons.Rounded.Warning, Modifier.padding(bottom = 10.dp), warning = true)
@@ -246,14 +286,7 @@ private fun ConfirmBar(count: Int, total: Double, overStock: Boolean, onConfirm:
             if (count > 0) {
                 Text("$count صنف", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
             }
-            PrimaryButton(
-                when {
-                    count == 0 -> "أضف أصناف أولاً"
-                    overStock -> "تأكيد رغم تجاوز المخزون  ₪${total.formatAmount()}"
-                    else -> "تأكيد  ₪${total.formatAmount()}"
-                },
-                onConfirm, Modifier.weight(1f), enabled = count > 0
-            )
+            PrimaryButton(text, onConfirm, Modifier.weight(1f), enabled = count > 0)
         }
     }
 }
@@ -354,7 +387,7 @@ private fun EditLineDialog(
                 color = appColors.textPrimary)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
                 // ── اختيار وحدة المنتج (كيلو / كرتون / حبة) ──────
                 if (line.product.units.size > 1) {

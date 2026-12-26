@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.reports
 
+import com.trader.salesmanager.ui.components.TwoPanes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,7 +74,7 @@ fun ReportsContent(
         }
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            val sideBySide = maxWidth >= 640.dp
+            val sideBySide = maxWidth >= TwoPanes
             // As many columns as there is room for; one on an upright phone.
             LazyVerticalStaggeredGrid(
                 StaggeredGridCells.Adaptive(308.dp), Modifier.fillMaxSize(),

@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.settings.backup
 
+import com.trader.salesmanager.ui.components.PanelColumns
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.Panel
 import com.trader.salesmanager.ui.components.RowDivider
@@ -93,9 +94,8 @@ fun BackupContent(
             ScreenHeader(stringResource(Res.string.backup_title), subtitle = stringResource(Res.string.backup_subtitle), onNavigateUp = onNavigateUp)
         }
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        PanelColumns(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), most = 2
         ) {
             Panel {
                 Column(Modifier.padding(vertical = 16.dp)) {
@@ -143,7 +143,7 @@ fun ExportPasswordDialog(
             Text(stringResource(Res.string.backup_export_password_title), fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     stringResource(Res.string.backup_export_password_body),
                     style = MaterialTheme.typography.bodySmall,
@@ -219,7 +219,7 @@ fun ImportPasswordDialog(
             Text(stringResource(Res.string.backup_import_password_title), fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     stringResource(Res.string.backup_import_password_body),
                     style = MaterialTheme.typography.bodySmall,

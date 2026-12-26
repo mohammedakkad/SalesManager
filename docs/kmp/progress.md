@@ -289,6 +289,23 @@ Limits of this design: a factory reset (or reinstalling Windows) gives a new ide
   change were not found; the arrows of the calendar pointed the wrong way; credit sales were listed as payment method "other".
 - No amount is calculated differently (`ReportsCalculationsTest`).
 
+### Phone held sideways, tablets and narrow windows (owner request, 26 December 2026)
+
+Before, a phone held sideways (800 x 360) spent its height on the page title, the bottom bar and docked buttons.
+
+- **Navigation.** In a short window (under 480 dp high) and in windows of 600 to 900 dp, a narrow rail at the side takes the place of
+  the bottom bar (`SideRail`). From 900 dp on it is the wide navigation as before.
+- **Pages** (`Windows.kt`). `LocalShortWindow` says that there is width but little height: the title line is 52 dp and holds the
+  search field or the tabs, lists have two columns, save buttons move into the title line, and the title line goes while the
+  keyboard is open. `SummaryAndList`, `PageColumns` and `PanelColumns` put the parts of a page beside each other from 600 dp on, so
+  tablets and the desktop gain as well: products beside the invoice, the stock of a unit beside its product, a customer beside
+  their sales.
+- **Turning the phone keeps what was typed.** The sale, product and invoice pages asked for their data again when they were built
+  again, which put the saved values back over the changes. Open dialogs and the chosen tab stay too. This was wrong before.
+- **Evidence.** Pictures of every page at 800 x 360, 640 x 360, 915 x 412, 800 x 1280 and 1200 x 800, checked by eye;
+  `SellerNavHostTest`, `SellerAppTest.aPhoneHeldSideways...`, `WindowsTest`, and one test per form for turning.
+- **Not verified:** a real phone: the open keyboard, a camera cut-out, system buttons at the side.
+
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  
   - commit: _pending_ · evidence: _pending_

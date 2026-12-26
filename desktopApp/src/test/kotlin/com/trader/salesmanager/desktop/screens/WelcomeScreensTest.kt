@@ -63,6 +63,16 @@ class WelcomeScreensTest : ScreenTest() {
         assertEquals(1, done)
     }
 
+    @Test fun aPhoneHeldSidewaysShowsThePictureBesideTheText() {
+        ui.mainClock.autoAdvance = false
+        open { Box(Modifier.requiredSize(640.dp, 336.dp)) { WelcomeScreen { } } }
+        ui.mainClock.advanceTimeBy(4_000)
+        ui.onNodeWithText("سجّل البيع كما يحدث").assertIsDisplayed()
+        ui.onNodeWithText("التالي").assertIsDisplayed()
+        ui.onNodeWithText("تخطّي").assertIsDisplayed()
+        picture("welcome-sideways")
+    }
+
     @Test fun theWelcomePagesCanBeSkippedAtOnce() {
         var done by mutableStateOf(0)
         open { WelcomeScreen { done++ } }

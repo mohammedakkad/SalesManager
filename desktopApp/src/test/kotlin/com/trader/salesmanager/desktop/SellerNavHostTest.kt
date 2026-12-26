@@ -1,5 +1,7 @@
 package com.trader.salesmanager.desktop
 
+import com.trader.salesmanager.ui.components.LocalShortWindow
+import com.trader.salesmanager.ui.components.LocalWideLayout
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasClickAction
@@ -69,7 +71,8 @@ class SellerNavHostTest {
 
     private var welcome: WelcomeSettings? = null
     private var introPlayedBySystem = false
-    private var width by mutableStateOf(800.dp)
+    private var width by mutableStateOf(500.dp)
+    private var height by mutableStateOf(700.dp)
     private val written = MutableStateFlow(FreeUsage(day = 0, week = 0, month = 0))
     private val quota = object : FreeQuota {
         override fun observe() = written
@@ -78,7 +81,7 @@ class SellerNavHostTest {
 
     private fun open() {
         ui.setContent {
-            Box(Modifier.requiredSize(width, 700.dp)) {
+            Box(Modifier.requiredSize(width, height)) {
                 SellerNavHost(screens, startup, events, {}, { deactivated++ }, pending, { pending = null }, welcome, introPlayedBySystem,
                     quota, { if (freeStart == FreeStart.READY) startup = StartupState.ProceedFree }, freeStart)
             }
@@ -197,6 +200,41 @@ class SellerNavHostTest {
         ui.waitForIdle()
         assertEquals("home", screens.current)
         ui.onNodeWithText("الرئيسية").assertIsSelected()
+    }
+
+    @Test fun aPhoneHeldSidewaysHasItsPagesAtTheSideAndKeepsThePageWhenItIsTurned() {
+        open()
+        ui.runOnIdle { screens.customer(42) }
+        ui.waitForIdle()
+        assertEquals(false to false, screens.window)
+        width = 800.dp
+        height = 336.dp // what the status bar leaves of a phone that is 360 wide
+        ui.waitForIdle()
+        assertEquals("customer:42", screens.current)
+        assertEquals(true to true, screens.window)
+        for (tab in listOf("الرئيسية", "الزبائن", "المخزن", "الديون", "التقارير", "الإعدادات")) ui.onNodeWithText(tab).assertIsDisplayed()
+        ui.onNodeWithText("الزبائن").assertIsSelected()
+        ui.onNodeWithText("الإعدادات").performClick().assertIsSelected()
+        assertEquals("settings", screens.current)
+        ui.onNodeWithContentDescription("عملية جديدة").performClick()
+        ui.waitForIdle()
+        assertEquals("sale:null:null", screens.current)
+        ui.onNodeWithText("الديون").performClick() // the sale is not saved yet
+        ui.onNodeWithText("البقاء").performClick()
+        ui.waitForIdle()
+        assertEquals("sale:null:null", screens.current)
+    }
+
+    @Test fun aTabletHeldUprightHasTheNarrowNavigationAndRoomyPages() {
+        width = 700.dp
+        open()
+        assertEquals(true to false, screens.window)
+        ui.onNodeWithText("الدعم").performClick().assertIsSelected()
+        assertEquals("chat", screens.current)
+        width = 1000.dp
+        ui.waitForIdle()
+        assertEquals(true to false, screens.window)
+        ui.onNodeWithText("مدير المبيعات").assertExists() // the words of the wide navigation
     }
 
     @Test fun leavingAnUnsavedSaleFromTheSideAsksFirst() {
@@ -396,9 +434,13 @@ private class RecordingScreens : SellerScreens {
         override fun onCleared() { cleared = true }
     }
 
+    /** Whether the page has the navigation beside it, and whether it is told that there is little height. */
+    var window = false to false
+
     @Composable private fun show(name: String, onUp: () -> Unit = {}, record: () -> Unit = {}) {
         Text(name)
-        SideEffect { current = name; seen += name; up = onUp; record() }
+        val shape = LocalWideLayout.current to LocalShortWindow.current
+        SideEffect { window = shape; current = name; seen += name; up = onUp; record() }
     }
 
     @Composable override fun Activation(onActivated: () -> Unit, onFreeUse: () -> Unit) = show("activation") { freeUse = onFreeUse }

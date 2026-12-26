@@ -1,5 +1,9 @@
 package com.trader.salesmanager.ui.components
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -23,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.trader.salesmanager.ui.theme.appColors
 
 /** What a list leaves free below its last row, so that the floating button never covers it. */
-val FabRoom = 88.dp
+val FabRoom: Dp @Composable get() = if (LocalWideLayout.current) 16.dp else 88.dp
 
 /**
  * Adds something to a page that is read: a floating button on a phone, so the list keeps the whole height. Its words go
@@ -48,8 +52,12 @@ fun AddFab(text: String, onClick: () -> Unit, icon: ImageVector = Icons.Rounded.
     )
 }
 
-/** The same action beside the title of a page in a wide window, where a corner is far from everything. */
+/** The same action beside the title of a page in a wide window, where a corner is far from everything. Without its words when [tight]. */
 @Composable
-fun HeaderAdd(text: String, onClick: () -> Unit, icon: ImageVector = Icons.Rounded.Add, description: String = text) {
-    if (LocalWideLayout.current) PrimaryButton(text, onClick, Modifier.padding(horizontal = 8.dp), icon = icon, description = description)
+fun HeaderAdd(text: String, onClick: () -> Unit, icon: ImageVector = Icons.Rounded.Add, description: String = text, tight: Boolean = false) {
+    if (tight) FilledIconButton(
+        onClick, Modifier.padding(horizontal = 8.dp).size(48.dp), shape = MaterialTheme.shapes.small,
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = appColors.brandFill, contentColor = Color.White)
+    ) { Icon(icon, description) }
+    else if (LocalWideLayout.current) PrimaryButton(text, onClick, Modifier.padding(horizontal = 8.dp), icon = icon, description = description)
 }

@@ -1,5 +1,8 @@
 package com.trader.salesmanager.desktop.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -94,6 +97,43 @@ class ProductScreensTest : ScreenTest() {
         coVerify(exactly = 1) {
             products.saveProduct(match { it.name == "شاي" && it.barcode == "6223009999999" }, match { it.single().price == 7.25 }, any())
         }
+    }
+
+    /** The page is built again when a phone is turned, and then asks for the product once more. */
+    @Test fun turningThePhoneKeepsWhatWasTypedForAProduct() {
+        coEvery { products.getProductById("water") } returns water
+        val existing = AddEditProductViewModel(products)
+        val scanned = AddEditProductViewModel(products)
+        var shown by mutableStateOf(true)
+        var id by mutableStateOf<String?>("water")
+        open { if (shown) AddEditProductContent(id, "6223001111111".takeIf { id == null }, {}, if (id == null) scanned else existing, barcodeScanner = null) }
+        ui.runOnIdle { existing.setName("ماء كبير"); existing.updateUnitPrice(0, "5") }
+        shown = false
+        ui.waitForIdle()
+        shown = true
+        ui.waitForIdle()
+        assertEquals("ماء كبير" to "5", existing.uiState.value.let { it.name to it.units.single().price })
+        id = null
+        ui.waitForIdle()
+        ui.runOnIdle { scanned.setBarcode("6223002222222") }
+        shown = false
+        ui.waitForIdle()
+        shown = true
+        ui.waitForIdle()
+        assertEquals("6223002222222", scanned.uiState.value.barcode)
+    }
+
+    @Test fun theStockOfTheDefaultUnitIsOpenWhereThereIsRoom() {
+        val stock = mockk<StockRepository>(relaxed = true) { every { getMovementsForProduct(any(), any()) } returns MutableStateFlow(emptyList()) }
+        val carton = water.units.single().copy(id = "water-c", unitLabel = "كرتون", quantityInStock = 6.0, isDefault = false)
+        val both = MutableStateFlow(listOf(water.copy(units = water.units + carton)))
+        val shop = mockk<ProductRepository>(relaxed = true) { every { getAllProducts() } returns both }
+        open { ProductDetailScreen("water", {}, {}, ProductDetailViewModel(shop, stock, "water")) }
+        ui.onNodeWithText("مخزون حبة").assertExists()
+        ui.onNodeWithText("6 كرتون").performClick()
+        ui.onNodeWithText("مخزون كرتون").assertExists()
+        ui.onNodeWithText("إضافة").performClick()
+        ui.onNodeWithText("إضافة من كرتون").assertExists()
     }
 
     @Test fun thePageTakesStockOutAndAsksBeforeDeleting() {

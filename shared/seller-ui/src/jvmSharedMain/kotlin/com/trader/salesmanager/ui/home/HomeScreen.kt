@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.home
 
+import com.trader.salesmanager.ui.components.TwoPanes
+import com.trader.salesmanager.ui.components.LocalShortWindow
 import com.trader.salesmanager.ui.components.FabRoom
 import com.trader.salesmanager.ui.components.AddFab
 import androidx.compose.runtime.remember
@@ -73,6 +75,7 @@ fun HomeScreen(
     val unsyncedItems by syncViewModel.unsyncedItems.collectAsStateWithLifecycle()
     var showSyncSheet by rememberSaveable { mutableStateOf(false) }
     val besideNavigation = LocalWideLayout.current
+    val short = LocalShortWindow.current
     val plan = LocalPlan.current
 
     if (showSyncSheet) {
@@ -90,7 +93,7 @@ fun HomeScreen(
         topBar = {
             ScreenHeader(if (besideNavigation) "الرئيسية" else "مدير المبيعات", actions = {
                 if (plan.syncs) SyncStatusIconButton(syncState = syncState, onClick = { showSyncSheet = true })
-                if (!plan.isFree && !besideNavigation || hasUnread) SupportButton({ unread.value }, onNavigateToChat)
+                if (!plan.isFree && (!besideNavigation || short) || hasUnread) SupportButton({ unread.value }, onNavigateToChat)
                 if (!besideNavigation) {
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(Icons.Rounded.Settings, "الإعدادات", tint = appColors.textSecondary)
@@ -104,19 +107,24 @@ fun HomeScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
             BoxWithConstraints(Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
-                val twoColumns = maxWidth >= 720.dp
+                val twoColumns = maxWidth >= TwoPanes
                 val dashboard = uiState.dashboard
                 val recent = @Composable { RecentSales(uiState.recentTransactions, onNavigateToTransactions, onTransactionClick) }
                 Column(Modifier.padding(bottom = if (besideNavigation) 24.dp else FabRoom), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    FreeUseLine()
-                    Column {
-                        Text("إجمالي اليوم", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
-                        BigAmount(uiState.todayTotal)
-                        MoneySplitBar(uiState.todayPaid, uiState.todayUnpaid, Modifier.padding(top = 10.dp))
+                    val today = @Composable {
+                        Column {
+                            Text("إجمالي اليوم", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
+                            BigAmount(uiState.todayTotal)
+                            MoneySplitBar(uiState.todayPaid, uiState.todayUnpaid, Modifier.padding(top = 10.dp))
+                        }
                     }
+                    val todayBeside = short && twoColumns // the second column starts at the top of the page
+                    FreeUseLine()
+                    if (!todayBeside) today()
                     if (twoColumns) {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Column(Modifier.weight(1.5f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                if (todayBeside) today()
                                 recent()
                                 SalesChartCard(dashboard.lastSevenDaysSales)
                             }

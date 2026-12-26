@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.boxes
 
+import com.trader.salesmanager.ui.components.PageColumns
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import com.trader.salesmanager.ui.components.ScreenHeader
@@ -131,10 +132,21 @@ fun BoxesContent(
             ScreenHeader(stringResource(Res.string.boxes_title), subtitle = stringResource(Res.string.boxes_subtitle), onNavigateUp = onNavigateUp)
         }
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        val empty = !uiState.isLoading && uiState.boxes.isEmpty()
+        PageColumns(padding, second = {
+            if (!empty) Panel(title = stringResource(Res.string.boxes_movements_title)) {
+                if (uiState.movements.isEmpty()) {
+                    EmptyState(
+                        Icons.Rounded.Receipt, stringResource(Res.string.boxes_movements_empty_title),
+                        stringResource(Res.string.boxes_movements_empty_subtitle)
+                    )
+                }
+                uiState.movements.forEachIndexed { index, movement ->
+                    if (index > 0) RowDivider()
+                    MovementRow(movement, showBox = true)
+                }
+            }
+        }) {
             Column {
                 Text(stringResource(Res.string.boxes_total_balance), style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
                 BigAmount(uiState.totalBalance)
@@ -146,7 +158,7 @@ fun BoxesContent(
                     style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary
                 )
             }
-            if (!uiState.isLoading && uiState.boxes.isEmpty()) {
+            if (empty) {
                 EmptyState(Icons.Rounded.Inbox, stringResource(Res.string.boxes_empty_title), stringResource(Res.string.boxes_empty_subtitle))
             } else {
                 Panel(title = stringResource(Res.string.boxes_section_title)) {
@@ -158,18 +170,6 @@ fun BoxesContent(
                             onToggleExpand = { viewModel.toggleBoxExpanded(box.id) },
                             onSetInitialBalance = { initDialogBox = box }, onAdjustBalance = { adjustDialogBox = box }
                         )
-                    }
-                }
-                Panel(title = stringResource(Res.string.boxes_movements_title)) {
-                    if (uiState.movements.isEmpty()) {
-                        EmptyState(
-                            Icons.Rounded.Receipt, stringResource(Res.string.boxes_movements_empty_title),
-                            stringResource(Res.string.boxes_movements_empty_subtitle)
-                        )
-                    }
-                    uiState.movements.forEachIndexed { index, movement ->
-                        if (index > 0) RowDivider()
-                        MovementRow(movement, showBox = true)
                     }
                 }
             }

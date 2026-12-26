@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.settings
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.trader.salesmanager.ui.components.PanelColumns
 import androidx.compose.foundation.layout.size
 import com.trader.salesmanager.ui.free.leftText
 import androidx.compose.material.icons.rounded.HourglassBottom
@@ -103,7 +105,7 @@ fun SettingsContent(
     val lowStockSettings by lowStockSettingsRepository.settings
         .collectAsStateWithLifecycle(initialValue = LowStockAlertSettings())
 
-    var showStoreNameDialog by remember { mutableStateOf(false) }
+    var showStoreNameDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showStoreNameDialog) {
         StoreNameDialog(
@@ -120,9 +122,8 @@ fun SettingsContent(
         containerColor = appColors.screenBackground,
         topBar = { ScreenHeader("الإعدادات", onNavigateUp = onNavigateUp.takeIf { !LocalWideLayout.current }) }
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        PanelColumns(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
         ) {
             Panel(title = "المحل") {
                 SettingItem(Icons.Rounded.Store, "اسم المحل", storeName.ifEmpty { "غير محدد — اضغط لتحديده" }, onClick = { showStoreNameDialog = true })
@@ -206,7 +207,7 @@ private fun StoreNameDialog(
     onSave: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var input by remember { mutableStateOf(currentName) }
+    var input by rememberSaveable { mutableStateOf(currentName) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.Store, null, tint = appColors.brand) },

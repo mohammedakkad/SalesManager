@@ -23,8 +23,7 @@ class DetailUiFlowTest:OfflineSellerUiTest() {
         every { vm.uiState } returns state
         show { TransactionDetailsScreen(42,{}, {},{},viewModel=vm) }
         ui.onAllNodesWithText("عميل الفاتورة",substring=true).onFirst().assertExists()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("صنف التفاصيل"))
-        ui.onNodeWithText("صنف التفاصيل").assertExists()
+        ui.onNodeWithText("صنف التفاصيل").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("مشاركة PDF").assertIsDisplayed().assertIsEnabled()
         verify { vm.refreshReturnSummary() }
     }

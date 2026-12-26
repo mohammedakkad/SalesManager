@@ -1,5 +1,10 @@
 package com.trader.salesmanager.desktop.screens
 
+import com.trader.core.domain.model.Customer
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -84,6 +89,26 @@ class SaleScreensTest : ScreenTest() {
         ui.onNodeWithText("حفظ العملية").assertIsDisplayed().performClick()
         ui.waitUntil(5_000) { left == 1 }
         coVerify(exactly = 1) { actions.create(any(), "M-1", match { it.amount == 25.5 }, emptyList()) }
+    }
+
+    /** The page is built again when a phone is turned, and then asks for the sale once more. */
+    @Test fun turningThePhoneKeepsWhatWasChangedInASale() {
+        val payments = mockk<PaymentMethodRepository> { every { getAllPaymentMethods() } returns MutableStateFlow(emptyList()) }
+        coEvery { sales.getTransactionById(41) } returns sale.copy(hasItems = false)
+        coEvery { items.getItemsForTransactionOnce(41) } returns emptyList()
+        coEvery { customers.getCustomerById(any()) } answers { Customer(id = firstArg(), name = "أحمد علي") }
+        val viewModel = AddEditTransactionViewModel(sales, customers, mockk(relaxed = true), mockk(relaxed = true), items,
+            account, actions, SavedStateHandle())
+        var shown by mutableStateOf(true)
+        open { if (shown) AddEditTransactionContent(41, 7, {}, { _, _ -> }, viewModel, payments) }
+        ui.onNode(hasSetTextAction() and hasText("المبلغ الإجمالي ₪ *")).performTextReplacement("30")
+        ui.runOnIdle { viewModel.updateNote("بعد الخصم"); viewModel.selectCustomer(Customer(id = 8, name = "سارة")) }
+        shown = false
+        ui.waitForIdle()
+        shown = true
+        ui.waitForIdle()
+        val state = viewModel.uiState.value
+        assertEquals(Triple("30", "بعد الخصم", 8L), Triple(state.amount, state.note, state.selectedCustomer?.id))
     }
 
     @Test fun thePageHandsThePdfAndTheTextToThePlatform() {

@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.returns
 
+import com.trader.salesmanager.ui.components.LocalShortWindow
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.PrimaryButton
@@ -68,17 +69,21 @@ fun ReturnProcessScreen(
     }
 
     val isIdle = state.processingState == ReturnUiState.Idle
+    val short = LocalShortWindow.current
+    val confirm = "تأكيد الإرجاع · ₪${AppNumberFormat.number(state.totalRefund, "%.2f")}"
     Scaffold(
         containerColor = appColors.screenBackground,
-        topBar = { ScreenHeader("إرجاع بضاعة", subtitle = "اختر الأصناف والكميات المُرجَعة", onNavigateUp = onNavigateUp) },
+        topBar = {
+            ScreenHeader("إرجاع بضاعة", subtitle = "اختر الأصناف والكميات المُرجَعة", onNavigateUp = onNavigateUp) {
+                if (short && state.canConfirm) PrimaryButton(confirm, viewModel::showConfirmSheet, Modifier.padding(horizontal = 8.dp))
+            }
+        },
         bottomBar = {
-            AnimatedVisibility(state.canConfirm) {
+            AnimatedVisibility(state.canConfirm && !short) {
                 BottomActionBar {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text("${state.selectedLines.size} أصناف", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
-                        PrimaryButton(
-                            "تأكيد الإرجاع · ₪${AppNumberFormat.number(state.totalRefund, "%.2f")}", viewModel::showConfirmSheet, Modifier.weight(1f)
-                        )
+                        PrimaryButton(confirm, viewModel::showConfirmSheet, Modifier.weight(1f))
                     }
                 }
             }

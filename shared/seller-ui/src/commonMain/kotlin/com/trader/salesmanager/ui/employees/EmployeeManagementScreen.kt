@@ -1,5 +1,9 @@
 package com.trader.salesmanager.ui.employees
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.trader.salesmanager.ui.components.listColumns
 import com.trader.salesmanager.ui.components.HeaderAdd
 import com.trader.salesmanager.ui.components.FabRoom
 import com.trader.salesmanager.ui.components.AddFab
@@ -83,7 +87,8 @@ fun EmployeeManagementScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showSheet by remember { mutableStateOf(false) }
+    val columns = listColumns
+    var showSheet by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Employee?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -118,7 +123,7 @@ fun EmployeeManagementScreen(
             }
         } else {
             LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FabRoom)) {
-                panelItems(employees, key = { it.id }) { EmployeeRow(it) { pendingDelete = it } }
+                panelItems(employees, key = { it.id }, columns) { EmployeeRow(it) { pendingDelete = it } }
             }
         }
     }
@@ -209,9 +214,10 @@ private fun AddEmployeeSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 22.dp)
             .navigationBarsPadding()
             .imePadding()
+            .verticalScroll(rememberScrollState()) // a phone held sideways is lower than the form
+            .padding(horizontal = 22.dp)
             .padding(bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

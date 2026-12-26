@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.debts
 
+import com.trader.salesmanager.ui.components.SummaryAndList
+import com.trader.salesmanager.ui.components.LocalShortWindow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,11 +94,16 @@ fun DebtsScreen(
     var order by rememberSaveable { mutableStateOf(DebtOrder.LARGEST) }
     var age by rememberSaveable { mutableStateOf<DebtAge?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    val short = LocalShortWindow.current
+    val search = @Composable { modifier: Modifier -> ModernSearchBar(query, { query = it }, modifier, "بحث بالاسم أو رقم الهاتف...") }
 
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
-            ScreenHeader("الديون", subtitle = "${uiState.debts.size} زبون عليه دين", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !LocalWideLayout.current })
+            ScreenHeader(
+                "الديون", subtitle = "${uiState.debts.size} زبون عليه دين", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !LocalWideLayout.current },
+                field = search.takeIf { short && uiState.debts.size >= SEARCH_FROM }
+            )
         }
     ) { padding ->
         if (uiState.isLoading || uiState.debts.isEmpty()) {
@@ -116,22 +123,15 @@ fun DebtsScreen(
         val summary = @Composable { Summary(uiState, ages, narrowed, { age = if (narrowed == it) null else it }, onCustomerClick) }
         val controls = @Composable {
             Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (uiState.debts.size >= SEARCH_FROM) ModernSearchBar(query, { query = it }, placeholder = "بحث بالاسم أو رقم الهاتف...")
+                if (uiState.debts.size >= SEARCH_FROM && !short) search(Modifier)
                 if (uiState.debts.size > 1) SegmentedChoice(DebtOrder.entries.map { it to it.label }, order, { order = it })
                 if (narrowed != null) Narrowed(narrowed, rows.size) { age = null }
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            val beside = maxWidth >= 720.dp
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LazyColumn(Modifier.weight(1.4f).fillMaxHeight(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                    if (!beside) item { summary() }
-                    item { controls() }
-                    panelItems(rows, key = { it.customer.id }) { DebtRow(it, contact) { onCustomerClick(it.customer.id) } }
-                    if (rows.isEmpty()) item { EmptyState(Icons.Rounded.CheckCircle, "لا توجد نتائج", "لا يوجد زبون عليه دين بهذا الاسم أو الرقم") }
-                }
-                if (beside) Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { summary() }
-            }
+        SummaryAndList(summary, Modifier.padding(padding)) {
+            item { controls() }
+            panelItems(rows, key = { it.customer.id }) { DebtRow(it, contact) { onCustomerClick(it.customer.id) } }
+            if (rows.isEmpty()) item { EmptyState(Icons.Rounded.CheckCircle, "لا توجد نتائج", "لا يوجد زبون عليه دين بهذا الاسم أو الرقم") }
         }
     }
 }

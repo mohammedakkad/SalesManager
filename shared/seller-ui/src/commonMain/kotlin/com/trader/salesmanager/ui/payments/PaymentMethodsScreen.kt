@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.payments
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.trader.salesmanager.ui.components.listColumns
 import com.trader.salesmanager.ui.components.HeaderAdd
 import com.trader.salesmanager.ui.components.FabRoom
 import com.trader.salesmanager.ui.components.AddFab
@@ -42,8 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun PaymentMethodsScreen(onNavigateUp: () -> Unit, viewModel: PaymentMethodsViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showDialog by remember { mutableStateOf(false) }
-    var newName by remember { mutableStateOf("") }
+    val columns = listColumns
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    var newName by rememberSaveable { mutableStateOf("") }
 
     if (showDialog) {
         AlertDialog(
@@ -65,7 +68,7 @@ fun PaymentMethodsScreen(onNavigateUp: () -> Unit, viewModel: PaymentMethodsView
         floatingActionButton = { AddFab("إضافة طريقة دفع", { showDialog = true }, description = stringResource(Res.string.cd_add_payment_method)) }
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FabRoom)) {
-            panelItems(uiState.methods, key = { it.id }) { method ->
+            panelItems(uiState.methods, key = { it.id }, columns) { method ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(method.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     IconButton(onClick = { viewModel.deleteMethod(method) }) {

@@ -1,5 +1,10 @@
 package com.trader.salesmanager.ui.inventory.reports
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Box
+import com.trader.salesmanager.ui.components.listTop
+import com.trader.salesmanager.ui.components.listColumns
+import com.trader.salesmanager.ui.components.SummaryAndList
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.SegmentedChoice
 import com.trader.salesmanager.ui.components.Panel
@@ -48,30 +53,32 @@ fun StockReportsScreen(
     viewModel: StockReportsViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
         containerColor = appColors.screenBackground,
-        topBar = { ScreenHeader("تقارير المخزن والكاش", onNavigateUp = onNavigateUp) }
+        topBar = {
+            ScreenHeader("تقارير المخزن والكاش", onNavigateUp = onNavigateUp, field = {
+                SegmentedChoice(listOf(0 to "المخزن", 1 to "الكاش", 2 to "تنبيهات"), selectedTab, { selectedTab = it }, it)
+            })
+        }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            SegmentedChoice(
-                listOf(0 to "المخزن", 1 to "الكاش", 2 to "تنبيهات"), selectedTab, { selectedTab = it },
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-            )
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                when (selectedTab) {
-                    0 -> stockTab(state)
-                    1 -> cashTab(state)
-                    2 -> alertsTab(state)
+        Box(Modifier.padding(padding).padding(top = listTop)) {
+            when (selectedTab) {
+                0 -> StockTab(state)
+                1 -> CashTab(state.cashSummary)
+                2 -> {
+                    val columns = listColumns
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) { alerts(state, columns) }
                 }
             }
         }
     }
 }
 
-private fun LazyListScope.stockTab(state: StockReportsUiState) {
-    item {
+@Composable
+private fun StockTab(state: StockReportsUiState) = SummaryAndList({
+    Column {
         Figure("قيمة المخزن الإجمالية", state.totalProductsValue)
         Panel(Modifier.padding(bottom = 16.dp)) {
             FactRow("وحدة مخزنة", "${state.stockItems.size}")
@@ -81,16 +88,16 @@ private fun LazyListScope.stockTab(state: StockReportsUiState) {
             FactRow("نفد المخزون", "${state.outOfStockItems.size}", valueColor = if (state.outOfStockItems.isEmpty()) appColors.textPrimary else appColors.owed)
         }
     }
+}) {
     if (state.stockItems.isNotEmpty()) {
         item { ListTitle("تفاصيل المخزن") }
         panelItems(state.stockItems, key = { it.unitId }) { StockItemRow(it) }
     }
 }
 
-private fun LazyListScope.cashTab(state: StockReportsUiState) {
-    val cash = state.cashSummary
+@Composable
+private fun CashTab(cash: CashSummary) = SummaryAndList({ Figure("إجمالي الكاش المحصّل", cash.totalCash) }) {
     item {
-        Figure("إجمالي الكاش المحصّل", cash.totalCash)
         Panel(title = "تفصيل الكاش") {
             FactRow("اليوم", money(cash.todayCash))
             RowDivider()
@@ -103,19 +110,19 @@ private fun LazyListScope.cashTab(state: StockReportsUiState) {
     }
 }
 
-private fun LazyListScope.alertsTab(state: StockReportsUiState) {
+private fun LazyListScope.alerts(state: StockReportsUiState, columns: Int) {
     if (state.outOfStockItems.isEmpty() && state.lowStockItems.isEmpty()) {
         item { EmptyState(Icons.Rounded.CheckCircle, "كل الأصناف بكميات كافية ✅", "") }
         return
     }
     if (state.outOfStockItems.isNotEmpty()) {
         item { ListTitle("نفد من المخزون", "${state.outOfStockItems.size} صنف") }
-        panelItems(state.outOfStockItems, key = { "out_${it.product.id}" }) { AlertRow(it, appColors.owed) }
+        panelItems(state.outOfStockItems, key = { "out_${it.product.id}" }, columns) { AlertRow(it, appColors.owed) }
         item { Spacer(Modifier.height(16.dp)) }
     }
     if (state.lowStockItems.isNotEmpty()) {
         item { ListTitle("كمية منخفضة", "${state.lowStockItems.size} صنف") }
-        panelItems(state.lowStockItems, key = { "low_${it.product.id}" }) { AlertRow(it, appColors.warning) }
+        panelItems(state.lowStockItems, key = { "low_${it.product.id}" }, columns) { AlertRow(it, appColors.warning) }
     }
 }
 

@@ -63,10 +63,11 @@ internal fun DarkTop() {
 internal fun StartFrame(picture: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     DarkTop()
     BoxWithConstraints(Modifier.fillMaxSize().background(StartGreen)) {
-        if (maxWidth >= 720.dp) {
+        val low = maxHeight < 480.dp
+        if (maxWidth >= if (low) 520.dp else 720.dp) {
             Row(Modifier.fillMaxSize()) {
                 Paper(Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), content)
-                Box(Modifier.weight(1.1f).fillMaxHeight().safeDrawingPadding().padding(32.dp), contentAlignment = Alignment.Center) { picture() }
+                Box(Modifier.weight(1.1f).fillMaxHeight().safeDrawingPadding().padding(if (low) 16.dp else 32.dp), contentAlignment = Alignment.Center) { picture() }
             }
         } else {
             Column(Modifier.fillMaxSize()) {

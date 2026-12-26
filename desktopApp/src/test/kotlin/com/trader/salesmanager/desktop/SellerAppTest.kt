@@ -1,5 +1,7 @@
 package com.trader.salesmanager.desktop
 
+import androidx.compose.ui.test.getBoundsInRoot
+import kotlin.test.assertTrue
 import com.trader.salesmanager.sales.EarlierFreeUse
 import com.trader.salesmanager.sales.SaleCommands
 import com.trader.core.data.repository.WelcomeSettingsImpl
@@ -92,7 +94,7 @@ class SellerAppTest : ScreenTest() {
         override fun after() { graph?.close(); scope.cancel(); database.close(); root.deleteRecursively() }
     }
 
-    private fun start(width: Dp? = null, signedIn: Boolean = true) {
+    private fun start(width: Dp? = null, signedIn: Boolean = true, height: Dp = 740.dp) {
         DesktopFirebase.start(DesktopFirebaseConfig("demo", "1:1:android:1", "fake", "http://127.0.0.1:1?ns=demo"), File(root, "firebase"))
         val store = createDesktopDataStore(File(root, "settings.preferences_pb"), scope)
         val graph = sellerGraph(database, store, MerchantDataGate.SingleDatabase, offline, module {
@@ -105,7 +107,7 @@ class SellerAppTest : ScreenTest() {
         this.graph = graph
         if (!signedIn) runBlocking { WelcomeSettingsImpl(store).setShown() }
         open {
-            Box(if (width == null) Modifier else Modifier.requiredSize(width, 740.dp)) { SellerApp(graph, input, pending) { pending = null } }
+            Box(if (width == null) Modifier else Modifier.requiredSize(width, height)) { SellerApp(graph, input, pending) { pending = null } }
         }
         waitFor(if (signedIn) "الرئيسية" else "تفعيل التطبيق")
     }
@@ -118,13 +120,15 @@ class SellerAppTest : ScreenTest() {
         ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
-    @Test fun aSaleGoesFromTheFormToTheDatabaseAndTheQueue() {
-        runBlocking {
-            // The first synchronization makes a cash box for each payment method.
-            database.paymentMethodDao().getAllOnce().forEach {
-                database.cashBoxDao().upsert(CashBoxEntity(it.id.toString(), it.id, it.name, 0.0, 0.0, null, "M1"))
-            }
+    /** The first synchronization makes a cash box for each payment method. */
+    private fun makeBoxes() = runBlocking {
+        database.paymentMethodDao().getAllOnce().forEach {
+            database.cashBoxDao().upsert(CashBoxEntity(it.id.toString(), it.id, it.name, 0.0, 0.0, null, "M1"))
         }
+    }
+
+    @Test fun aSaleGoesFromTheFormToTheDatabaseAndTheQueue() {
+        makeBoxes()
         start()
         picture("app-home")
         ui.onNodeWithContentDescription("عملية جديدة").performClick()
@@ -242,6 +246,48 @@ class SellerAppTest : ScreenTest() {
         waitFor("سامر")
         input.press(Shortcut.NEW_SALE)
         waitFor("حفظ العملية")
+    }
+
+    /** 336 is what the status bar leaves of a phone that is 360 wide. */
+    @Test fun aPhoneHeldSidewaysPutsThingsBesideEachOther() {
+        val now = System.currentTimeMillis()
+        makeBoxes()
+        runBlocking {
+            for (id in 1L..8L) database.customerDao().insertCustomer(CustomerEntity(id, "زبون رقم $id", phone = "059912345$id"))
+            for (id in 1L..8L) database.transactionDao().insertTransaction(TransactionEntity(customerId = id, amount = 100.0 + id, isPaid = false, date = now))
+        }
+        start(800.dp, height = 336.dp)
+        ui.onNode(hasText("الزبائن") and hasClickAction()).performClick()
+        waitFor("زبون رقم 1")
+        val shown = (1..8).map { ui.onNodeWithText("زبون رقم $it").assertIsDisplayed().getBoundsInRoot() } // all of them without scrolling
+        val columns = shown.groupBy({ it.left }, { it.top }).values.toList()
+        assertEquals(listOf(4, 4), columns.map { it.size })
+        assertEquals(columns[0].toSet(), columns[1].toSet())
+        val search = ui.onNode(hasSetTextAction()).getBoundsInRoot()
+        assertTrue(search.top < 20.dp && search.bottom < 60.dp, "the search is not beside the title: $search")
+        picture("sideways-customers")
+
+        ui.onNode(hasText("الديون") and hasClickAction()).performClick()
+        waitFor("أعمار الديون")
+        ui.onNodeWithText("إجمالي الديون").assertIsDisplayed()
+        ui.onNodeWithText("زبون رقم 8").assertIsDisplayed() // the largest debt, beside the summary
+        picture("sideways-debts")
+
+        for (tab in listOf("المخزن", "التقارير", "الإعدادات", "الرئيسية")) {
+            ui.onNode(hasText(tab) and hasClickAction()).assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            picture("sideways-$tab")
+        }
+        ui.onNodeWithContentDescription("عملية جديدة").performClick()
+        waitFor("حفظ العملية")
+        val amount = ui.onNode(hasSetTextAction() and hasText("المبلغ الإجمالي ₪ *")).assertIsDisplayed()
+        assertRightOf(amount, ui.onNodeWithText("حفظ العملية").assertIsDisplayed())
+        for (field in listOf("الزبون *", "نوع الدفع", "حالة الدفع", "طريقة الدفع")) ui.onNodeWithText(field).assertIsDisplayed()
+        picture("sideways-sale")
+        amount.performTextInput("12")
+        ui.onNodeWithText("حفظ العملية").performClick()
+        waitFor("إجمالي اليوم")
+        assertEquals(1, runBlocking { database.transactionDao().getAllOnce().count { it.amount == 12.0 } })
     }
 
     @Test fun aNarrowWindowAddsACustomerInASheetOverTheList() {

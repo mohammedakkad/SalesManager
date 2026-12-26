@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.free
 
+import com.trader.salesmanager.ui.components.TwoPanes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +106,7 @@ fun FreeUseScreen(
                         Features("يفتح مع كود التفعيل", PaidFeature.entries.map { it.title }, Icons.Rounded.Lock)
                     }
                 }
-                if (maxWidth >= 720.dp) {
+                if (maxWidth >= TwoPanes) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Box(Modifier.weight(1f)) { limits() }
                         Box(Modifier.weight(1f)) { features() }

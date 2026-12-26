@@ -1,5 +1,15 @@
 package com.trader.salesmanager.ui.inventory.session
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import com.trader.salesmanager.ui.components.RowDivider
+import com.trader.salesmanager.ui.components.Panel
+import com.trader.salesmanager.ui.components.listColumns
+import com.trader.salesmanager.ui.components.LocalShortWindow
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.PrimaryButton
@@ -74,10 +84,10 @@ fun InventorySessionScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items by viewModel.sessionItems.collectAsStateWithLifecycle()
 
-    var showFinishDialog by remember {
+    var showFinishDialog by rememberSaveable {
         mutableStateOf(false)
     }
-    var showCancelDialog by remember {
+    var showCancelDialog by rememberSaveable {
         mutableStateOf(false)
     }
     var editingItem by remember {
@@ -96,7 +106,7 @@ fun InventorySessionScreen(
                 Text("إنهاء الجرد", fontWeight = FontWeight.Bold)
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("سيتم تطبيق التعديلات على المخزن:")
                     Surface(shape = RoundedCornerShape(12.dp), color = appColors.brand.copy(0.08f)) {
                         Row(Modifier
@@ -196,23 +206,37 @@ fun InventorySessionScreen(
     }
 
     val isCounting = state.activeSession != null
+    val short = LocalShortWindow.current
+    val action = @Composable { modifier: Modifier ->
+        if (isCounting) {
+            PrimaryButton(if (short) "إنهاء الجرد" else "إنهاء الجرد وتطبيق التعديلات", { showFinishDialog = true }, modifier, enabled = !state.isFinishing)
+        } else {
+            PrimaryButton("بدء جرد جديد", viewModel::startNewSession, modifier)
+        }
+    }
+    val find = @Composable { modifier: Modifier ->
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            ModernSearchBar(state.searchQuery, viewModel::setSearch, Modifier.weight(1f), "بحث بالاسم...")
+            IconButton(onClick = viewModel::togglePendingOnly) {
+                Icon(
+                    Icons.Rounded.FilterList, if (state.showOnlyPending) "عرض جميع الأصناف" else "عرض غير المعدود فقط",
+                    tint = if (state.showOnlyPending) appColors.brand else appColors.textSecondary
+                )
+            }
+        }
+    }
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
-            ScreenHeader("جرد المخزون", onNavigateUp = onNavigateUp) {
+            ScreenHeader("جرد المخزون", onNavigateUp = onNavigateUp, field = find.takeIf { isCounting && short }) {
+                if (short && !state.isLoading) action(Modifier.padding(horizontal = 8.dp))
                 if (isCounting) {
                     IconButton(onClick = { showCancelDialog = true }) { Icon(Icons.Rounded.Cancel, "إلغاء الجرد", tint = appColors.owed) }
                 }
             }
         },
         bottomBar = {
-            if (!state.isLoading) BottomActionBar {
-                if (isCounting) {
-                    PrimaryButton("إنهاء الجرد وتطبيق التعديلات", { showFinishDialog = true }, Modifier.fillMaxWidth(), enabled = !state.isFinishing)
-                } else {
-                    PrimaryButton("بدء جرد جديد", viewModel::startNewSession, Modifier.fillMaxWidth())
-                }
-            }
+            if (!state.isLoading && !short) BottomActionBar { action(Modifier.fillMaxWidth()) }
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -221,15 +245,7 @@ fun InventorySessionScreen(
                 !isCounting -> NoActiveSession(state.pastSessions)
                 else -> Column {
                     CountProgress(viewModel.countedItems, viewModel.totalItems, viewModel.progressPercent)
-                    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ModernSearchBar(state.searchQuery, viewModel::setSearch, Modifier.weight(1f), "بحث بالاسم...")
-                        IconButton(onClick = viewModel::togglePendingOnly) {
-                            Icon(
-                                Icons.Rounded.FilterList, if (state.showOnlyPending) "عرض جميع الأصناف" else "عرض غير المعدود فقط",
-                                tint = if (state.showOnlyPending) appColors.brand else appColors.textSecondary
-                            )
-                        }
-                    }
+                    if (!short) find(Modifier.padding(horizontal = 16.dp))
                     CountList(items, state.searchQuery, state.showOnlyPending) { editingItem = it }
                 }
             }
@@ -263,8 +279,26 @@ private fun CountList(items: List<InventorySessionItem>, query: String, onlyPend
         )
         return
     }
+    val products = shown.groupBy { it.productName }.toList()
+    val columns = listColumns
+    if (columns > 1) {
+        LazyVerticalStaggeredGrid(
+            StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            items(products, key = { it.first }) { (name, units) ->
+                Panel(title = name) {
+                    units.forEachIndexed { index, item ->
+                        if (index > 0) RowDivider()
+                        CountRow(item) { onEdit(item) }
+                    }
+                }
+            }
+        }
+        return
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-        shown.groupBy { it.productName }.forEach { (name, units) ->
+        products.forEach { (name, units) ->
             item(key = "header_$name") {
                 Text(name, Modifier.padding(top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = appColors.textSecondary)
             }
@@ -321,7 +355,7 @@ private fun CountInputDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     Modifier
                         .fillMaxWidth()

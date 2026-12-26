@@ -45,7 +45,7 @@ class ProductDetailJourneysUiTest:OfflineSellerUiTest() {
         every{vm.getMovementsForUnit("u")} returns flowOf(movements)
         show{ProductDetailScreen("p",{},{},vm)};open()
         for(label in listOf("بيع","إرجاع","إضافة يدوية","خصم يدوي","تعديل جرد","+ 2 حركة أخرى")){
-            ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label));ui.onAllNodesWithText(label).onFirst().assertExists()
+            ui.onAllNodesWithText(label).onFirst().performScrollTo().assertIsDisplayed()
         }
         ui.onNodeWithText("حركة 10").assertDoesNotExist();ui.onNodeWithText("حركة 11").assertDoesNotExist()
     }

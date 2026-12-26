@@ -1,5 +1,8 @@
 package com.trader.salesmanager.ui.transactions.list
 
+import com.trader.salesmanager.ui.components.LocalShortWindow
+import com.trader.salesmanager.ui.components.listTop
+import com.trader.salesmanager.ui.components.listColumns
 import com.trader.salesmanager.ui.free.LocalPlan
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.trader.salesmanager.ui.components.FabRoom
@@ -55,25 +58,28 @@ fun TransactionsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val list = rememberLazyListState()
+    val columns = listColumns
     Scaffold(
         containerColor = appColors.screenBackground,
-        topBar = { ScreenHeader("العمليات", subtitle = "${uiState.transactions.size} عملية", onNavigateUp = onNavigateUp) },
+        topBar = {
+            ScreenHeader("العمليات", subtitle = "${uiState.transactions.size} عملية", onNavigateUp = onNavigateUp, field = {
+                SegmentedChoice(
+                    listOf(null to "الكل", true to "مدفوع", false to "غير مدفوع"), uiState.filterPaid, viewModel::setFilter, it.widthIn(max = 480.dp)
+                )
+            })
+        },
         floatingActionButton = {
             AddFab("عملية جديدة", onAddTransaction, description = stringResource(Res.string.cd_new_transaction)) { !list.canScrollBackward || list.lastScrolledBackward }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            SegmentedChoice(
-                listOf(null to "الكل", true to "مدفوع", false to "غير مدفوع"), uiState.filterPaid, viewModel::setFilter,
-                Modifier.padding(horizontal = 16.dp).widthIn(max = 480.dp)
-            )
             if (uiState.transactions.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(Icons.Rounded.Receipt, "لا توجد عمليات", "ستظهر هنا كل عملية تسجّلها")
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = FabRoom)) {
-                    panelItems(uiState.transactions, key = { it.id }) { sale -> TransactionRow(sale) { onTransactionClick(sale.id) } }
+                LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, top = listTop, end = 16.dp, bottom = FabRoom)) {
+                    panelItems(uiState.transactions, key = { it.id }, columns) { sale -> TransactionRow(sale) { onTransactionClick(sale.id) } }
                 }
             }
         }
@@ -94,9 +100,9 @@ private fun TransactionRow(tx: Transaction, onClick: () -> Unit) {
                 tx.customerName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (fullReturn) appColors.textSubtle else appColors.textPrimary
             )
-            Text(tx.date.toDateString(), style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
-            if (tx.paymentMethodName.isNotEmpty()) {
-                Text(tx.paymentMethodName, style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val details = listOf(tx.date.toDateString(), tx.paymentMethodName).filter(String::isNotEmpty)
+            for (line in if (LocalShortWindow.current) listOf(details.joinToString("، ")) else details) {
+                Text(line, style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {

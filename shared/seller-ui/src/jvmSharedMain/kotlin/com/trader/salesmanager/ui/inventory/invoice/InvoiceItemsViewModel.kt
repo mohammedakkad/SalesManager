@@ -83,6 +83,9 @@ data class InvoiceItemsUiState(
         it.product.category.contains(searchQuery, ignoreCase = true)
     }.take(10)
 
+    /** What there is to choose from: everything until something is searched for. */
+    val offered: List<ProductWithUnits> get() = if (searchQuery.isEmpty()) allProducts else searchResults
+
     val totalAmount: Double get() = lines.sumOf {
         it.totalPrice
     }
@@ -101,6 +104,7 @@ class InvoiceItemsViewModel(
 
     private val _query = MutableStateFlow("")
     private val _lines = MutableStateFlow<List<InvoiceLineItem>>(emptyList())
+    private var loadedJson: String? = null
 
     val uiState: StateFlow<InvoiceItemsUiState> = combine(
         productRepo.getAllProducts(), _query, _lines
@@ -236,6 +240,8 @@ class InvoiceItemsViewModel(
     }
 
     fun loadExistingLines(json: String) {
+        if (json == loadedJson) return // shown again after a rotation: the lines have changed since
+        loadedJson = json
         viewModelScope.launch {
             try {
                 val rebuilt = mutableListOf<InvoiceLineItem>()

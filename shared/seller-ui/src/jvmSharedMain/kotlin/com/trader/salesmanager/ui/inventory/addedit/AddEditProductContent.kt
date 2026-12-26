@@ -1,5 +1,8 @@
 package com.trader.salesmanager.ui.inventory.addedit
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.trader.salesmanager.ui.components.PageColumns
+import com.trader.salesmanager.ui.components.LocalShortWindow
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.PrimaryButton
@@ -70,7 +73,7 @@ fun AddEditProductContent(
     barcodeScanner: BarcodeScanner?
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showScanner by remember {
+    var showScanner by rememberSaveable {
         mutableStateOf(false)
     }
 
@@ -100,23 +103,40 @@ fun AddEditProductContent(
         return
     }
 
-    Scaffold(
-        modifier = Modifier.submitOnEnter(LocalComputerInput.current, state.isValid && !state.isSaving, viewModel::save).imePadding(),
-        containerColor = appColors.screenBackground,
-        topBar = { ScreenHeader(if (state.isEditing) "تعديل صنف" else "إضافة صنف جديد", onNavigateUp = onNavigateUp) },
-        bottomBar = {
-            BottomActionBar {
-                PrimaryButton(
-                    if (state.isEditing) "حفظ التعديلات" else "إضافة الصنف", viewModel::save, Modifier.fillMaxWidth(),
-                    enabled = state.isValid, busy = state.isSaving
+    val short = LocalShortWindow.current
+    val save = @Composable { modifier: Modifier ->
+        PrimaryButton(
+            if (state.isEditing) "حفظ التعديلات" else "إضافة الصنف", viewModel::save, modifier, enabled = state.isValid, busy = state.isSaving
+        )
+    }
+    val units = @Composable {
+        state.units.forEachIndexed { index, unit ->
+            Panel {
+                UnitEditor(
+                    unit = unit, index = index, canDelete = state.units.size > 1,
+                    onUpdate = { viewModel.updateUnit(index, it) },
+                    onUpdatePrice = { viewModel.updateUnitPrice(index, it) },
+                    onUpdateCostPrice = { viewModel.updateUnitCostPrice(index, it) },
+                    onUpdateQty = { viewModel.updateUnitQty(index, it) },
+                    onUpdateLowStock = { viewModel.updateUnitLowStock(index, it) },
+                    onDelete = { viewModel.removeUnit(index) },
+                    onSetDefault = { viewModel.setDefaultUnit(index) }
                 )
             }
         }
+        SecondaryButton("إضافة وحدة أخرى", Icons.Rounded.Add, viewModel::addUnit, Modifier.fillMaxWidth())
+    }
+    Scaffold(
+        modifier = Modifier.submitOnEnter(LocalComputerInput.current, state.isValid && !state.isSaving, viewModel::save).imePadding(),
+        containerColor = appColors.screenBackground,
+        topBar = {
+            ScreenHeader(if (state.isEditing) "تعديل صنف" else "إضافة صنف جديد", onNavigateUp = onNavigateUp) {
+                if (short) save(Modifier.padding(horizontal = 8.dp))
+            }
+        },
+        bottomBar = { if (!short) BottomActionBar { save(Modifier.fillMaxWidth()) } }
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        PageColumns(padding, second = { units() }) {
             state.error?.let { Notice(it, Icons.Rounded.ErrorOutline, warning = true) }
             Panel(title = "معلومات الصنف") {
                 Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,21 +151,6 @@ fun AddEditProductContent(
                     BarcodeField(state, viewModel::setBarcode, scan = barcodeScanner?.let { { showScanner = true } })
                 }
             }
-            state.units.forEachIndexed { index, unit ->
-                Panel {
-                    UnitEditor(
-                        unit = unit, index = index, canDelete = state.units.size > 1,
-                        onUpdate = { viewModel.updateUnit(index, it) },
-                        onUpdatePrice = { viewModel.updateUnitPrice(index, it) },
-                        onUpdateCostPrice = { viewModel.updateUnitCostPrice(index, it) },
-                        onUpdateQty = { viewModel.updateUnitQty(index, it) },
-                        onUpdateLowStock = { viewModel.updateUnitLowStock(index, it) },
-                        onDelete = { viewModel.removeUnit(index) },
-                        onSetDefault = { viewModel.setDefaultUnit(index) }
-                    )
-                }
-            }
-            SecondaryButton("إضافة وحدة أخرى", Icons.Rounded.Add, viewModel::addUnit, Modifier.fillMaxWidth())
         }
     }
 }

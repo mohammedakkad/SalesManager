@@ -1,5 +1,8 @@
 package com.trader.salesmanager.ui.inventory.list
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.trader.salesmanager.ui.components.LocalShortWindow
+import com.trader.salesmanager.ui.components.listColumns
 import com.trader.salesmanager.ui.free.PaidFeature
 import com.trader.salesmanager.ui.free.LocalPlan
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -95,8 +98,8 @@ fun InventoryListContent(
     messages: @Composable () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showScanner by remember { mutableStateOf(false) }
-    var showNewProduct by remember { mutableStateOf<String?>(null) }
+    var showScanner by rememberSaveable { mutableStateOf(false) }
+    var showNewProduct by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(initialFilter) {
         initialFilter?.let {
@@ -161,11 +164,16 @@ fun InventoryListContent(
     }
 
     val list = rememberLazyListState()
+    val columns = listColumns
+    val short = LocalShortWindow.current
     val plan = LocalPlan.current
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
-            ScreenHeader("المخزن", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !LocalWideLayout.current }) {
+            ScreenHeader(
+                "المخزن", subtitle = if (short && plan.syncs) syncText(state.isOnline, state.pendingSyncCount) else null, onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !LocalWideLayout.current },
+                field = { ModernSearchBar(state.query, viewModel::setQuery, it, "بحث بالاسم أو الباركود...") }
+            ) {
                 if (barcodeScanner != null) HeaderAction(Icons.Rounded.QrCodeScanner, stringResource(Res.string.cd_scan_barcode)) { showScanner = true }
                 HeaderAction(Icons.Rounded.BarChart, "تقارير المخزن", onStockReports)
                 HeaderAction(Icons.Rounded.Inventory2, "جرد المخزون", onInventorySession)
@@ -174,15 +182,14 @@ fun InventoryListContent(
                 } else {
                     HeaderAction(Icons.Rounded.TableChart, "تصدير Excel") { plan.use(PaidFeature.EXPORT) { onExport(state.products) } }
                 }
-                HeaderAdd(ADD, { onAddProduct(null) })
+                HeaderAdd(ADD, { onAddProduct(null) }, tight = short)
             }
         },
         floatingActionButton = { AddFab(ADD, { onAddProduct(null) }) { !list.canScrollBackward || list.lastScrolledBackward } },
         snackbarHost = messages
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (plan.syncs) OfflineSyncBanner(state.isOnline, state.pendingSyncCount)
-            ModernSearchBar(state.query, viewModel::setQuery, Modifier.padding(horizontal = 16.dp), "بحث بالاسم أو الباركود...")
+            if (plan.syncs && !short) OfflineSyncBanner(state.isOnline, state.pendingSyncCount)
             StockFilters(state, viewModel::setFilter)
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = appColors.brand) }
@@ -191,7 +198,7 @@ fun InventoryListContent(
                     else EmptyState(Icons.Rounded.Inventory2, "المخزن فارغ", "أضف أصنافك الآن")
                 }
                 else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FabRoom)) {
-                    panelItems(state.filtered, key = { it.product.id }) { item -> ProductRow(item) { onProductClick(item.product.id) } }
+                    panelItems(state.filtered, key = { it.product.id }, columns) { item -> ProductRow(item) { onProductClick(item.product.id) } }
                 }
             }
         }
@@ -207,7 +214,7 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
 @Composable
 private fun StockFilters(state: InventoryListUiState, onSelect: (StockFilter) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = if (LocalShortWindow.current) 0.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StockFilter.entries.forEach { filter ->
@@ -228,13 +235,19 @@ private fun StockFilters(state: InventoryListUiState, onSelect: (StockFilter) ->
     }
 }
 
+private fun syncText(isOnline: Boolean, pending: Int): String? = when {
+    !isOnline -> "بدون إنترنت"
+    pending > 0 -> "جارٍ مزامنة $pending صنف..."
+    else -> null
+}
+
 @Composable
 private fun OfflineSyncBanner(isOnline: Boolean, pendingSyncCount: Int) {
     AnimatedVisibility(!isOnline || pendingSyncCount > 0) {
         Notice(
-            if (!isOnline) "بدون إنترنت — بياناتك محفوظة محلياً" else "جارٍ مزامنة $pendingSyncCount صنف...",
+            if (!isOnline) "بدون إنترنت — بياناتك محفوظة محلياً" else syncText(isOnline, pendingSyncCount).orEmpty(),
             if (!isOnline) Icons.Rounded.WifiOff else Icons.Rounded.Sync,
-            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), warning = true
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), warning = true
         )
     }
 }

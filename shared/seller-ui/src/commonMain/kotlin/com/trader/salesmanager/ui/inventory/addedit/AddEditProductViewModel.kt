@@ -81,10 +81,13 @@ class AddEditProductViewModel(
 
     /** Job لإلغاء التحقق السابق عند كل ضغطة جديدة (debounce يدوي) */
     private var barcodeCheckJob: Job? = null
+    private var initialBarcode: String? = null
     private var barcodeValidationRevision = 0L
     private var persistedUnitIds: Set<String> = emptySet()
 
     fun initWithBarcode(barcode: String) {
+        if (barcode == initialBarcode) return
+        initialBarcode = barcode
         _state.update {
             it.copy(barcode = barcode)
         }
@@ -92,6 +95,7 @@ class AddEditProductViewModel(
     }
 
     fun loadProduct(productId: String) {
+        if (_state.value.productId == productId) return // shown again after a rotation: what was typed stays
         viewModelScope.launch {
             val p = productRepo.getProductById(productId) ?: return@launch
             barcodeCheckJob?.cancel()

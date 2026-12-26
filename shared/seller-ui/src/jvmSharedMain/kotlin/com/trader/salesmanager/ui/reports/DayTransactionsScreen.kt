@@ -1,5 +1,9 @@
 package com.trader.salesmanager.ui.reports
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
+import com.trader.salesmanager.ui.components.listTop
+import com.trader.salesmanager.ui.components.SummaryAndList
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.ModernSearchBar
 import com.trader.salesmanager.ui.components.EmptyState
@@ -66,7 +70,7 @@ fun DayTransactionsScreen(
     val dateLabel = remember(dateMillis) {
         AppNumberFormat.formatDate("EEEE، d MMMM yyyy", Date(dateMillis))
     }
-    var showFilterSheet by remember { mutableStateOf(false) }
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     if (showFilterSheet) {
         FilterBottomSheet(
@@ -81,7 +85,10 @@ fun DayTransactionsScreen(
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
-            ScreenHeader("عمليات اليوم", subtitle = dateLabel, onNavigateUp = onNavigateUp) {
+            ScreenHeader(
+                "عمليات اليوم", subtitle = dateLabel, onNavigateUp = onNavigateUp,
+                field = { ModernSearchBar(state.query, viewModel::setQuery, it, "بحث بالاسم أو رقم الهاتف...") }
+            ) {
                 IconButton(onClick = { showFilterSheet = true }) {
                     BadgedBox(badge = { if (hasFilter) Badge(containerColor = appColors.brand) }) {
                         Icon(Icons.Rounded.Tune, stringResource(Res.string.cd_filter), tint = appColors.textPrimary)
@@ -90,21 +97,19 @@ fun DayTransactionsScreen(
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            ModernSearchBar(state.query, viewModel::setQuery, Modifier.padding(horizontal = 16.dp), "بحث بالاسم أو رقم الهاتف...")
+        Box(Modifier.fillMaxSize().padding(padding).padding(top = listTop)) {
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = appColors.brand) }
                 state.filtered.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                     EmptyState(Icons.Rounded.SearchOff, if (state.query.isNotEmpty()) "لا توجد نتائج للبحث" else "لا توجد عمليات في هذا اليوم", "")
                 }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-                    item {
-                        Column(Modifier.padding(bottom = 16.dp)) {
-                            Text("${state.filtered.size} عملية", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
-                            BigAmount(state.totalAmount)
-                            MoneySplitBar(state.paidAmount, state.unpaidAmount, Modifier.padding(top = 8.dp))
-                        }
+                else -> SummaryAndList({
+                    Column(Modifier.padding(bottom = 16.dp)) {
+                        Text("${state.filtered.size} عملية", style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary)
+                        BigAmount(state.totalAmount)
+                        MoneySplitBar(state.paidAmount, state.unpaidAmount, Modifier.padding(top = 8.dp))
                     }
+                }) {
                     panelItems(state.filtered, key = { it.id }) { sale ->
                         SaleRow(
                             sale.customerName, listOf(sale.paymentMethodName, sale.note).filter(String::isNotEmpty).joinToString(" — "),
@@ -133,6 +138,7 @@ private fun FilterBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)

@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.customers.list
 
+import com.trader.salesmanager.ui.components.listTop
+import com.trader.salesmanager.ui.components.listColumns
 import com.trader.salesmanager.ui.free.LocalPlan
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.trader.salesmanager.ui.components.HeaderAdd
@@ -139,10 +141,14 @@ fun CustomersScreen(
 
     val wide = LocalWideLayout.current
     val list = rememberLazyListState()
+    val columns = listColumns
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = {
-            ScreenHeader("الزبائن", subtitle = "${uiState.customers.size} زبون", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !wide }) {
+            ScreenHeader(
+                "الزبائن", subtitle = "${uiState.customers.size} زبون", onNavigateUp = onNavigateUp.takeIf { showNavigateUp && !wide },
+                field = { ModernSearchBar(uiState.searchQuery, viewModel::updateSearch, it, "بحث بالاسم...") }
+            ) {
                 if (LocalPlan.current.syncs) PendingTag { pending.value }
                 HeaderAdd(ADD, onAddCustomer, Icons.Rounded.PersonAdd)
             }
@@ -150,18 +156,14 @@ fun CustomersScreen(
         floatingActionButton = { AddFab(ADD, onAddCustomer, Icons.Rounded.PersonAdd) { !list.canScrollBackward || list.lastScrolledBackward } }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            ModernSearchBar(
-                query = uiState.searchQuery, onQueryChange = viewModel::updateSearch, placeholder = "بحث بالاسم...",
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
             val customers = uiState.customers
             when {
                 uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = appColors.brand) }
                 customers.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(icon = Icons.Rounded.People, title = "لا يوجد زبائن بعد", subtitle = "أضف أول زبون لتسجّل له العمليات والديون")
                 }
-                else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = FabRoom)) {
-                    panelItems(customers, key = { it.id }) { customer ->
+                else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 16.dp, top = listTop, end = 16.dp, bottom = FabRoom)) {
+                    panelItems(customers, key = { it.id }, columns) { customer ->
                         CustomerRow(customer, { onCustomerClick(customer.id) }, { viewModel.requestDelete(customer) })
                     }
                 }

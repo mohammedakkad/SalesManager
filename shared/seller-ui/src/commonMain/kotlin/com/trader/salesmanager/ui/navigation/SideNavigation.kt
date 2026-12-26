@@ -1,21 +1,24 @@
 package com.trader.salesmanager.ui.navigation
 
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import com.trader.salesmanager.ui.components.LocalShortWindow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -26,9 +29,12 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,8 +57,9 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SideNavigation(currentRoute: String?, onOpen: (String) -> Unit) {
     val section = sectionOf(currentRoute)
-    Column(Modifier.width(212.dp).fillMaxHeight().background(appColors.deep)
-        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical)).verticalScroll(rememberScrollState()).padding(12.dp)) {
+    Column(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars).background(appColors.deep) // the clock stays readable above it
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Bottom)).width(212.dp)
+        .verticalScroll(rememberScrollState()).padding(12.dp)) {
         Text(
             "مدير المبيعات", Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
             style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -72,6 +79,50 @@ internal fun SideNavigation(currentRoute: String?, onOpen: (String) -> Unit) {
         Spacer(Modifier.size(24.dp))
         SideItem("الدعم الفني", Icons.Rounded.Forum, section == Screen.Chat.route, locked = isFree) { onOpen(Screen.Chat.route) }
         SideItem("الإعدادات", Icons.Rounded.Settings, section == Screen.Settings.route) { onOpen(Screen.Settings.route) }
+    }
+}
+
+/** The same beside a page that is short or not that wide: the bottom bar, turned to the side. */
+@Composable
+internal fun SideRail(currentRoute: String?, onOpen: (String) -> Unit) {
+    val section = sectionOf(currentRoute)
+    val isFree = LocalPlan.current.isFree
+    Row(Modifier.fillMaxHeight().background(appColors.cardBackground)) {
+        Column(
+            // It scrolls under the line of the system at the bottom, which is far from this edge.
+            Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top))
+                .width(76.dp).verticalScroll(rememberScrollState()).padding(start = 6.dp, end = 6.dp, top = 2.dp)
+                .windowInsetsPadding(if (LocalShortWindow.current) WindowInsets(0) else WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            FilledIconButton(
+                { onOpen(Screen.AddTransaction.createRoute()) }, Modifier.size(48.dp), shape = MaterialTheme.shapes.medium,
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = appColors.brandFill, contentColor = Color.White)
+            ) { Icon(Icons.Rounded.Add, stringResource(Res.string.cd_new_transaction)) }
+            mainBottomNavItems.forEach {
+                RailItem(it.label, it.icon, section == it.route, locked = isFree && paidFeatureOf(it.route) != null) { onOpen(it.route) }
+            }
+            RailItem("الإعدادات", Icons.Rounded.Settings, section == Screen.Settings.route) { onOpen(Screen.Settings.route) }
+            // Where height is short it would be cut off; the home page and the settings lead there too.
+            if (!LocalShortWindow.current) RailItem("الدعم", Icons.Rounded.Forum, section == Screen.Chat.route, locked = isFree) { onOpen(Screen.Chat.route) }
+        }
+        VerticalDivider(color = appColors.divider)
+    }
+}
+
+@Composable
+private fun RailItem(label: String, icon: ImageVector, selected: Boolean, locked: Boolean = false, onClick: () -> Unit) {
+    val content = if (selected) appColors.brand else appColors.textSecondary
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(if (selected) appColors.brandSoft else Color.Transparent)
+            .selectable(selected, role = Role.Tab, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, null, Modifier.size(22.dp), tint = content)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = content, maxLines = 1, softWrap = false)
+            if (locked) Icon(Icons.Rounded.Lock, "يحتاج كود التفعيل", Modifier.size(10.dp), tint = content)
+        }
     }
 }
 

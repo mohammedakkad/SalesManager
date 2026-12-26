@@ -1,5 +1,14 @@
 package com.trader.salesmanager.ui.components
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.text.style.TextOverflow
 import com.trader.core.util.format.AppNumberFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -67,6 +76,7 @@ fun AnimatedCounter(
 }
 
 // ── Modern Search Bar ─────────────────────────────────────────────────
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModernSearchBar(
     query: String,
@@ -74,32 +84,43 @@ fun ModernSearchBar(
     modifier: Modifier = Modifier,
     placeholder: String = "بحث..."
 ) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },
-        leadingIcon = {
-            Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        trailingIcon = {
-            AnimatedVisibility(
-                visible = query.isNotEmpty(),
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut()
-            ) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.search_clear), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    val hint = @Composable { Text(placeholder, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    val leading = @Composable { Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    val trailing = @Composable {
+        AnimatedVisibility(
+            visible = query.isNotEmpty(),
+            enter = scaleIn() + fadeIn(),
+            exit = scaleOut() + fadeOut()
+        ) {
+            IconButton(onClick = { onQueryChange("") }) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.search_clear), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },
-        shape = RoundedCornerShape(8.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-        ),
-        singleLine = true,
-        modifier = modifier.fillMaxWidth()
+        }
+    }
+    val shape = RoundedCornerShape(8.dp)
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
     )
+    if (!LocalShortWindow.current) {
+        OutlinedTextField(
+            value = query, onValueChange = onQueryChange, placeholder = hint, leadingIcon = leading, trailingIcon = trailing,
+            shape = shape, colors = colors, singleLine = true, modifier = modifier.fillMaxWidth()
+        )
+        return
+    }
+    // The same field, as low as a button: the ready-made one keeps more room above and below its text.
+    val touch = remember { MutableInteractionSource() }
+    BasicTextField(
+        query, onQueryChange, modifier.fillMaxWidth().height(48.dp), singleLine = true, interactionSource = touch,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
+    ) { text ->
+        OutlinedTextFieldDefaults.DecorationBox(
+            query, text, enabled = true, singleLine = true, visualTransformation = VisualTransformation.None, interactionSource = touch,
+            placeholder = hint, leadingIcon = leading, trailingIcon = trailing, colors = colors, contentPadding = PaddingValues(vertical = 4.dp),
+            container = { OutlinedTextFieldDefaults.Container(true, false, touch, colors = colors, shape = shape) }
+        )
+    }
 }

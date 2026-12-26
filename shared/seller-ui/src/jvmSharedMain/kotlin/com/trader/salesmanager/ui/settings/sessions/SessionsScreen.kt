@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.settings.sessions
 
+import com.trader.salesmanager.ui.components.listColumns
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.Notice
 import com.trader.salesmanager.ui.components.panelItems
@@ -40,6 +41,7 @@ fun SessionsScreen(
 ) {
     val activeSessions by viewModel.activeSessions.collectAsStateWithLifecycle()
     val revoking by viewModel.revoking.collectAsStateWithLifecycle()
+    val columns = listColumns
     val revokeError by viewModel.revokeError.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -54,7 +56,7 @@ fun SessionsScreen(
                 }
             } else {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
-                    panelItems(activeSessions, key = { it.id }) { session ->
+                    panelItems(activeSessions, key = { it.id }, columns) { session ->
                         SessionRow(session, session.id in revoking) { viewModel.revokeSession(session.id) }
                     }
                 }

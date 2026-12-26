@@ -72,6 +72,7 @@ class AddEditTransactionViewModel(
     private var loadedSale: Transaction? = null
     private var loadedItems: List<InvoiceItem> = emptyList()
     private var editingId: Long? = null
+    private var preselectedId: Long? = null
     private var isSavingInProgress = false
     private var invoiceDraftRevision = 0L
     private var invoiceDraftJob: kotlinx.coroutines.Job? = null
@@ -112,7 +113,8 @@ class AddEditTransactionViewModel(
     }
 
     fun preselect(customerId: Long?) {
-        if (customerId == null) return
+        if (customerId == null || customerId == preselectedId) return // asked again after a rotation
+        preselectedId = customerId
         viewModelScope.launch {
             val customer = customerRepo.getCustomerById(customerId)
             _uiState.update {
@@ -122,11 +124,12 @@ class AddEditTransactionViewModel(
     }
 
     fun loadTransaction(transactionId: Long?) {
-        if (transactionId == null) return
+        // The page asks again after a rotation and after its products were chosen: what was changed since then stays.
+        if (transactionId == null || loadedSale?.id == transactionId) return
         editingId = transactionId
         viewModelScope.launch {
             val t = transactionRepo.getTransactionById(transactionId) ?: return@launch
-            if (loadedSale?.id != t.id) loadedSale = t
+            loadedSale = t
             val customer = if (t.customerId == WALK_IN_CUSTOMER.id) WALK_IN_CUSTOMER
             else customerRepo.getCustomerById(t.customerId)
 

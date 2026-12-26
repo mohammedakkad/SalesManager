@@ -50,7 +50,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,38 +75,46 @@ import com.trader.salesmanager.ui.theme.appColors
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
-/** True beside the side navigation of a wide window: it already shows the new-sale, support and settings buttons. */
-val LocalWideLayout = compositionLocalOf { false }
-
-/** The top of every page. Its height is the content's: no coloured band, so that colour stays free for money. */
+/**
+ * The top of every page. Its height is the content's: no coloured band, so that colour stays free for money.
+ * What narrows the page down ([field]), such as a search, stands below the title, or beside it where height is short.
+ */
 @Composable
 fun ScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onNavigateUp: (() -> Unit)? = null,
+    field: (@Composable (Modifier) -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .heightIn(min = 64.dp)
-            .padding(start = if (onNavigateUp == null) 16.dp else 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (onNavigateUp != null) {
-            IconButton(onClick = onNavigateUp) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = appColors.textPrimary)
+    val short = LocalShortWindow.current
+    Column(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
+        if (field == null && typesInShortWindow()) return@Column
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = if (short) 52.dp else 64.dp)
+                .padding(start = if (onNavigateUp == null) 16.dp else 4.dp, end = 8.dp, top = if (short) 2.dp else 8.dp, bottom = if (short) 6.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onNavigateUp != null) {
+                IconButton(onClick = onNavigateUp) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.cd_navigate_back), tint = appColors.textPrimary)
+                }
             }
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = appColors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val beside = field.takeIf { short }
+            Column(if (beside == null) Modifier.weight(1f).padding(horizontal = 4.dp) else Modifier.widthIn(max = 160.dp).padding(horizontal = 4.dp)) {
+                Text(
+                    title, style = if (short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                    color = appColors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
+            beside?.invoke(Modifier.weight(1f).padding(horizontal = 12.dp))
+            actions()
         }
-        actions()
+        if (field != null && !short) field(Modifier.padding(horizontal = 16.dp))
     }
 }
 
@@ -211,7 +218,7 @@ fun BottomActionBar(modifier: Modifier = Modifier, content: @Composable ColumnSc
         Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))) {
             RowDivider()
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), content = content)
+                Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = if (LocalShortWindow.current) 6.dp else 10.dp), content = content)
             }
         }
     }
@@ -299,16 +306,21 @@ fun <T> SegmentedChoice(options: List<Pair<T, String>>, selected: T, onSelect: (
 }
 
 /** A long list as one panel: the rows are drawn when they are visible, and one that is removed closes up. */
-fun <T> LazyListScope.panelItems(items: List<T>, key: (T) -> Any, row: @Composable (T) -> Unit) {
-    itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
+fun <T> LazyListScope.panelItems(items: List<T>, key: (T) -> Any, columns: Int = 1, row: @Composable (T) -> Unit) {
+    val lines = items.chunked(columns)
+    itemsIndexed(lines, key = { _, line -> key(line.first()) }) { index, line ->
         val top = if (index == 0) 12.dp else 0.dp
-        val bottom = if (index == items.lastIndex) 12.dp else 0.dp
+        val bottom = if (index == lines.lastIndex) 12.dp else 0.dp
         Column(
             Modifier.animateItem(fadeInSpec = null).clip(RoundedCornerShape(top, top, bottom, bottom))
                 .background(appColors.cardBackground).padding(horizontal = 16.dp)
         ) {
             if (index > 0) RowDivider()
-            row(item)
+            if (columns == 1) row(line.first())
+            else Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                line.forEach { item -> Box(Modifier.weight(1f)) { row(item) } }
+                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }

@@ -1,5 +1,12 @@
 package com.trader.salesmanager.ui.inventory.detail
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.trader.salesmanager.ui.components.TwoPanes
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.components.Panel
 import com.trader.salesmanager.ui.components.RowDivider
@@ -72,8 +79,8 @@ fun ProductDetailScreen(
     viewModel: ProductDetailViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showDelete by remember { mutableStateOf(false) }
-    var expandedUnit by remember { mutableStateOf<String?>(null) }
+    var showDelete by rememberSaveable { mutableStateOf(false) }
+    var expandedUnit by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Dialog حذف
     if (showDelete) {
@@ -112,7 +119,7 @@ fun ProductDetailScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = adj.quantity,
                         onValueChange = viewModel::setAdjustQty,
@@ -163,24 +170,29 @@ fun ProductDetailScreen(
             }
         }
     ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            p.product.barcode?.let { barcode -> item { Panel { FactRow("الباركود", barcode) } } }
-            item {
-                Panel(title = "الوحدات والمخزون") {
-                    p.units.forEachIndexed { index, unit ->
-                        if (index > 0) RowDivider()
-                        UnitRow(
-                            unit = unit,
-                            isExpanded = expandedUnit == unit.id,
-                            onToggle = { expandedUnit = if (expandedUnit == unit.id) null else unit.id },
-                            onAddStock = { viewModel.showAdjust(unit, true) },
-                            onDeductStock = { viewModel.showAdjust(unit, false) },
-                            movementsFlow = viewModel.getMovementsForUnit(unit.id)
-                        )
+        val stock = @Composable { unit: ProductUnit ->
+            UnitStock({ viewModel.showAdjust(unit, true) }, { viewModel.showAdjust(unit, false) }, viewModel.getMovementsForUnit(unit.id))
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            // Beside the units the stock of one of them is always open; on a phone it opens below its row.
+            val beside = maxWidth >= TwoPanes
+            val open = p.units.find { it.id == expandedUnit } ?: if (beside) p.defaultUnit else null
+            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    p.product.barcode?.let { Panel { FactRow("الباركود", it) } }
+                    Panel(title = "الوحدات والمخزون") {
+                        p.units.forEachIndexed { index, unit ->
+                            if (index > 0) RowDivider()
+                            val isOpen = unit.id == open?.id
+                            UnitRow(unit, isOpen, beside) { expandedUnit = if (isOpen && !beside) null else unit.id }
+                            if (!beside) AnimatedVisibility(isOpen) { stock(unit) }
+                        }
                     }
+                }
+                if (beside && open != null) Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+                    Panel(title = "مخزون ${open.unitLabel}") { Box(Modifier.padding(top = 12.dp)) { key(open.id) { stock(open) } } }
                 }
             }
         }
@@ -188,21 +200,13 @@ fun ProductDetailScreen(
 }
 
 @Composable
-private fun UnitRow(
-    unit: ProductUnit,
-    isExpanded: Boolean,
-    onToggle: () -> Unit,
-    onAddStock: () -> Unit,
-    onDeductStock: () -> Unit,
-    movementsFlow: Flow<List<StockMovement>>
-) {
-    val movements by movementsFlow.collectAsStateWithLifecycle(emptyList())
+private fun UnitRow(unit: ProductUnit, isOpen: Boolean, opensBeside: Boolean, onClick: () -> Unit) {
     val isWeight = unit.unitType == UnitType.WEIGHT
     val quantity = if (isWeight) "${AppNumberFormat.number(unit.quantityInStock, "%.3f")} كجم" else "${unit.quantityInStock.toInt()} ${unit.unitLabel}"
     val threshold = if (isWeight) AppNumberFormat.number(unit.lowStockThreshold, "%.1f") else unit.lowStockThreshold.toInt().toString()
 
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onToggle).heightIn(min = 68.dp).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f)) {
@@ -224,27 +228,38 @@ private fun UnitRow(
             Text(quantity, style = MaterialTheme.typography.titleMedium)
             Text("₪${AppNumberFormat.number(unit.price, "%.2f")}", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
         }
-        Icon(if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = appColors.textSubtle)
+        Icon(
+            when {
+                opensBeside -> Icons.AutoMirrored.Rounded.KeyboardArrowRight
+                isOpen -> Icons.Rounded.ExpandLess
+                else -> Icons.Rounded.ExpandMore
+            },
+            null, tint = if (opensBeside && isOpen) appColors.brand else appColors.textSubtle
+        )
     }
-    AnimatedVisibility(isExpanded) {
-        Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("إضافة", Icons.Rounded.Add, onAddStock, Modifier.weight(1f))
-                SecondaryButton("خصم", Icons.Rounded.Remove, onDeductStock, Modifier.weight(1f))
-            }
-            if (movements.isNotEmpty()) {
-                Column(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(appColors.surfaceVariant)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text("سجل الحركات", style = MaterialTheme.typography.labelLarge, color = appColors.textSecondary)
-                    movements.take(10).forEachIndexed { index, movement ->
-                        if (index > 0) RowDivider()
-                        MovementRow(movement)
-                    }
-                    if (movements.size > 10) {
-                        Text("+ ${movements.size - 10} حركة أخرى", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
-                    }
+}
+
+/** What changes the stock of a unit, and what has changed it so far. */
+@Composable
+private fun UnitStock(onAdd: () -> Unit, onDeduct: () -> Unit, movementsFlow: Flow<List<StockMovement>>) {
+    val movements by movementsFlow.collectAsStateWithLifecycle(emptyList())
+    Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton("إضافة", Icons.Rounded.Add, onAdd, Modifier.weight(1f))
+            SecondaryButton("خصم", Icons.Rounded.Remove, onDeduct, Modifier.weight(1f))
+        }
+        if (movements.isNotEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(appColors.surfaceVariant)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text("سجل الحركات", style = MaterialTheme.typography.labelLarge, color = appColors.textSecondary)
+                movements.take(10).forEachIndexed { index, movement ->
+                    if (index > 0) RowDivider()
+                    MovementRow(movement)
+                }
+                if (movements.size > 10) {
+                    Text("+ ${movements.size - 10} حركة أخرى", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
                 }
             }
         }

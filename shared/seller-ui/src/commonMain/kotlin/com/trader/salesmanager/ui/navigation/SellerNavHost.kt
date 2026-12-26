@@ -33,6 +33,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.WindowInsets
+import com.trader.salesmanager.ui.components.LocalShortWindow
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -275,8 +280,10 @@ private fun SellerContent(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Before the account is open there are no other pages to go to.
-        val wide = maxWidth >= 900.dp && start == Screen.Home.route && currentRoute != Screen.Activation.route
-        CompositionLocalProvider(LocalWideLayout provides wide, LocalPlan provides plan) {
+        val short = maxHeight < 480.dp && maxWidth >= 520.dp // a phone held sideways
+        val wide = (short || maxWidth >= 600.dp) && start == Screen.Home.route && currentRoute != Screen.Activation.route
+        val rail = short || maxWidth < 900.dp
+        CompositionLocalProvider(LocalWideLayout provides wide, LocalShortWindow provides short, LocalPlan provides plan) {
         // An account that is opened early can still be closed by the server's answer, with its forms.
         customerForm?.takeIf { start == Screen.Home.route }?.let { id ->
             CompositionLocalProvider(LocalViewModelStoreOwner provides forms) {
@@ -285,13 +292,20 @@ private fun SellerContent(
         }
         Row(Modifier.fillMaxSize()) {
         if (wide) {
-            SideNavigation(currentRoute) { target ->
+            val open = { target: String ->
                 val locked = isFree && currentRoute?.let(::paidFeatureOf) != null
                 if (holdsUnsavedWork(currentRoute) && !locked) leaveFor = target else navController.openSection(target, currentRoute)
             }
+            if (rail) SideRail(currentRoute, open) else SideNavigation(currentRoute, open)
         }
         Scaffold(
-            modifier = Modifier.weight(1f),
+            // A camera or the buttons of the system can be at the sides. The start page is painted behind them.
+            modifier = Modifier.weight(1f).then(
+                if (currentRoute == Screen.Activation.route) Modifier
+                else if (wide) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) // the navigation keeps clear of these
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            ),
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {

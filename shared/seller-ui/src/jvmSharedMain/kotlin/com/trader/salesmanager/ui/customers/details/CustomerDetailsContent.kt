@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.customers.details
 
+import com.trader.salesmanager.ui.components.SummaryAndList
 import androidx.compose.material.icons.rounded.Lock
 import com.trader.salesmanager.ui.free.PaidFeature
 import com.trader.salesmanager.ui.free.LocalPlan
@@ -95,9 +96,9 @@ val rawPhone = phone.filter {
         },
         snackbarHost = messages
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FabRoom)) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SummaryAndList(
+            summary = {
+                Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (uiState.totalDebt > 0) {
                         OwedPanel("إجمالي الديون", uiState.totalDebt, if (unpaid > 0) "من العمليات غير المدفوعة: ${AppNumberFormat.number(unpaid, "%d")}" else "")
                     } else {
@@ -120,10 +121,13 @@ val rawPhone = phone.filter {
                     } else {
                         uiState.customer?.let { StatementButton(isExporting, Modifier.fillMaxWidth()) { exportStatement(it) } }
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("العمليات", style = MaterialTheme.typography.titleMedium)
-                        Text("${uiState.transactions.size} عملية", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
-                    }
+                }
+            }, Modifier.padding(padding), list, FabRoom, share = 1f
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("العمليات", style = MaterialTheme.typography.titleMedium)
+                    Text("${uiState.transactions.size} عملية", style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary)
                 }
             }
             panelItems(uiState.transactions, key = { it.id }) { tx ->

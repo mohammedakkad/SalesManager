@@ -1,5 +1,9 @@
 package com.trader.salesmanager.ui.transactions.details
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.trader.core.domain.model.Transaction
+import com.trader.salesmanager.ui.components.PageColumns
+import com.trader.salesmanager.ui.components.LocalShortWindow
 import androidx.compose.material.icons.rounded.Lock
 import com.trader.salesmanager.ui.free.PaidFeature
 import com.trader.salesmanager.ui.free.LocalPlan
@@ -101,7 +105,7 @@ fun TransactionDetailsContent(
     messages: @Composable () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showDeleteDialog by remember {
+    var showDeleteDialog by rememberSaveable {
         mutableStateOf(false)
     }
     // الانتقال للخلف فور اكتمال الحذف
@@ -186,6 +190,13 @@ fun TransactionDetailsContent(
             val ready = !isExporting && uiState.isItemsLoaded
             val plan = LocalPlan.current
             val export = { action: InvoiceExportAction -> plan.use(PaidFeature.EXPORT) { onExportPdf(action, uiState) } }
+            val share = @Composable { modifier: Modifier ->
+                PrimaryButton(
+                    "مشاركة PDF", { export(InvoiceExportAction.SHARE) }, modifier, ready,
+                    if (plan.isFree) Icons.Rounded.Lock else Icons.Rounded.Share
+                )
+            }
+            val short = LocalShortWindow.current
             BottomActionBar {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondaryButton(
@@ -193,20 +204,20 @@ fun TransactionDetailsContent(
                         isExporting && exportAction == InvoiceExportAction.PRINT
                     )
                     SecondaryButton("مشاركة نصية سريعة", Icons.AutoMirrored.Rounded.Chat, { onShareText(uiState) }, Modifier.weight(1.5f), ready)
+                    if (short) share(Modifier.weight(1.5f))
                 }
-                Spacer(Modifier.height(10.dp))
-                PrimaryButton(
-                    "مشاركة PDF", { export(InvoiceExportAction.SHARE) }, Modifier.fillMaxWidth(), ready,
-                    if (plan.isFree) Icons.Rounded.Lock else Icons.Rounded.Share
-                )
+                if (!short) {
+                    Spacer(Modifier.height(10.dp))
+                    share(Modifier.fillMaxWidth())
+                }
             }
         }
     ) { padding ->
-    LazyColumn(
-        Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
+    val withItems = t.hasItems || uiState.invoiceItems.isNotEmpty()
+    PageColumns(padding, second = {
+        if (!withItems) SaleFacts(t)
+        if (uiState.invoiceItems.isNotEmpty()) InvoiceItemsPanel(uiState, t)
+    }) {
             Column(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
                     .then(if (t.isPaid) Modifier.background(appColors.cardBackground) else Modifier.hatched()).padding(16.dp),
@@ -229,118 +240,117 @@ fun TransactionDetailsContent(
                     if (hasReturn) Tag(if (t.isFullyReturned) "↩ مرتجع كامل" else "↩ مرتجع جزئي", appColors.textSecondary, appColors.surfaceVariant)
                 }
             }
+            if (withItems) SaleFacts(t)
+    }
+    }
+}
+
+@Composable
+private fun SaleFacts(t: Transaction) {
+    Panel {
+        val type = when (t.paymentType) {
+            PaymentType.CASH -> "كاش"
+            PaymentType.DEBT -> "دين"
+            PaymentType.BANK -> "بنك"
+            PaymentType.WALLET -> "محفظة"
+            PaymentType.OTHER -> "أخرى"
         }
-
-        item {
-            Panel {
-                val type = when (t.paymentType) {
-                    PaymentType.CASH -> "كاش"
-                    PaymentType.DEBT -> "دين"
-                    PaymentType.BANK -> "بنك"
-                    PaymentType.WALLET -> "محفظة"
-                    PaymentType.OTHER -> "أخرى"
-                }
-                val facts = listOf(
-                    "الزبون" to t.customerName.ifBlank { "—" }, "طريقة الدفع" to t.paymentMethodName.ifEmpty { "غير محدد" },
-                    "التاريخ" to t.date.toDateTimeString(), "نوع الدفع" to type
-                ) + if (t.note.isNotEmpty()) listOf("ملاحظة" to t.note) else emptyList()
-                facts.forEachIndexed { index, (label, value) ->
-                    if (index > 0) RowDivider()
-                    FactRow(label, value)
-                }
-            }
-        }
-
-        // ── أصناف الفاتورة ────────────────────────────────────────
-        if (uiState.invoiceItems.isNotEmpty()) {
-            item {
-                Panel(title = "أصناف الفاتورة") {
-                    Column(Modifier.fillMaxWidth()) {
-                        uiState.invoiceItems.forEachIndexed {
-                            index, item ->
-                            InvoiceItemRow(
-                                item = item,
-                                returnSummary = uiState.returnSummary
-                            )
-                            if (index < uiState.invoiceItems.lastIndex)
-                                HorizontalDivider(color = appColors.divider)
-                        }
-                        HorizontalDivider(color = appColors.border, thickness = 1.dp)
-                        Column(
-                            Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            val itemsTotal = uiState.invoiceItems.sumOf {
-                                it.totalPrice
-                            }
-                            val baseAmount = (t.originalAmount - itemsTotal).coerceAtLeast(0.0)
-                            val hasReturn = uiState.returnSummary.totalRefunded > 0
-
-                            // مبلغ إضافي (عملية بدون أصناف أُضيفت لاحقاً)
-                            if (baseAmount > 0.001) {
-                                TotalsRow("مجموع الأصناف",
-                                    "₪${itemsTotal.formatAmount()}", appColors.textSubtle)
-                                TotalsRow("مبلغ إضافي",
-                                    "₪${baseAmount.formatAmount()}", appColors.textSubtle)
-                                HorizontalDivider(color = appColors.divider,
-                                    modifier = Modifier.padding(vertical = 2.dp))
-                            }
-
-                            // ✅ قسم الإرجاع — مُفصَّل وواضح
-                            if (hasReturn) {
-                                // إجمالي قبل الإرجاع
-                                TotalsRow(
-                                    label = "إجمالي الأصناف",
-                                    value = "₪${itemsTotal.formatAmount()}",
-                                    valueColor = appColors.textSubtle,
-                                    strikethrough = true
-                                )
-                                // المبلغ المرتجع — الكمية والمبلغ منفصلان
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Rounded.Undo, null,
-                                            tint = appColors.owed, modifier = Modifier.size(14.dp))
-                                        Text("مرتجع",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = appColors.owed)
-                                    }
-                                    Text(
-                                        // ✅ فصل الكمية عن العملة
-                                        "- ₪${uiState.returnSummary.totalRefunded.formatAmount()}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = appColors.owed,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                                HorizontalDivider(color = appColors.divider,
-                                    modifier = Modifier.padding(vertical = 2.dp))
-                            }
-
-                            // ✅ الإجمالي النهائي دائماً من t.amount
-                            Row(Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("الإجمالي",
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    "₪${t.amount.formatAmount()}",
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        val facts = listOf(
+            "الزبون" to t.customerName.ifBlank { "—" }, "طريقة الدفع" to t.paymentMethodName.ifEmpty { "غير محدد" },
+            "التاريخ" to t.date.toDateTimeString(), "نوع الدفع" to type
+        ) + if (t.note.isNotEmpty()) listOf("ملاحظة" to t.note) else emptyList()
+        facts.forEachIndexed { index, (label, value) ->
+            if (index > 0) RowDivider()
+            FactRow(label, value)
         }
     }
+}
+
+@Composable
+private fun InvoiceItemsPanel(uiState: TransactionDetailsUiState, t: Transaction) {
+    Panel(title = "أصناف الفاتورة") {
+        Column(Modifier.fillMaxWidth()) {
+            uiState.invoiceItems.forEachIndexed {
+                index, item ->
+                InvoiceItemRow(
+                    item = item,
+                    returnSummary = uiState.returnSummary
+                )
+                if (index < uiState.invoiceItems.lastIndex)
+                    HorizontalDivider(color = appColors.divider)
+            }
+            HorizontalDivider(color = appColors.border, thickness = 1.dp)
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val itemsTotal = uiState.invoiceItems.sumOf {
+                    it.totalPrice
+                }
+                val baseAmount = (t.originalAmount - itemsTotal).coerceAtLeast(0.0)
+                val hasReturn = uiState.returnSummary.totalRefunded > 0
+
+                // مبلغ إضافي (عملية بدون أصناف أُضيفت لاحقاً)
+                if (baseAmount > 0.001) {
+                    TotalsRow("مجموع الأصناف",
+                        "₪${itemsTotal.formatAmount()}", appColors.textSubtle)
+                    TotalsRow("مبلغ إضافي",
+                        "₪${baseAmount.formatAmount()}", appColors.textSubtle)
+                    HorizontalDivider(color = appColors.divider,
+                        modifier = Modifier.padding(vertical = 2.dp))
+                }
+
+                // ✅ قسم الإرجاع — مُفصَّل وواضح
+                if (hasReturn) {
+                    // إجمالي قبل الإرجاع
+                    TotalsRow(
+                        label = "إجمالي الأصناف",
+                        value = "₪${itemsTotal.formatAmount()}",
+                        valueColor = appColors.textSubtle,
+                        strikethrough = true
+                    )
+                    // المبلغ المرتجع — الكمية والمبلغ منفصلان
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Undo, null,
+                                tint = appColors.owed, modifier = Modifier.size(14.dp))
+                            Text("مرتجع",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = appColors.owed)
+                        }
+                        Text(
+                            // ✅ فصل الكمية عن العملة
+                            "- ₪${uiState.returnSummary.totalRefunded.formatAmount()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.owed,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    HorizontalDivider(color = appColors.divider,
+                        modifier = Modifier.padding(vertical = 2.dp))
+                }
+
+                // ✅ الإجمالي النهائي دائماً من t.amount
+                Row(Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("الإجمالي",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "₪${t.amount.formatAmount()}",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+            }
+        }
     }
 }
 
