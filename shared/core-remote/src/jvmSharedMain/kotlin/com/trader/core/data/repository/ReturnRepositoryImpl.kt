@@ -121,10 +121,12 @@ class ReturnRepositoryImpl(
                 require(sold.isNotEmpty() && requested.all { item -> sold.any { it.productId == item.productId } }) {
                     "Returned unit is not part of the original invoice"
                 }
-                val remaining = sold.sumOf { it.quantity } - dao.totalReturnedForUnit(originalTx.id, unitId)
+                val total = sold.sumOf { it.quantity }
+                val remaining = total - dao.totalReturnedForUnit(originalTx.id, unitId)
                 val quantity = requested.sumOf { it.returnedQuantity }
-                // Permit only arithmetic representation error, not a business quantity tolerance.
-                val roundingError = 4 * Math.ulp(maxOf(kotlin.math.abs(quantity), kotlin.math.abs(remaining)))
+                // Permit only arithmetic representation error, not a business quantity tolerance. The error of a small
+                // rest is that of the whole quantity: of 10 kg with 9.9 returned, 0.1 is 0.0999999999999996.
+                val roundingError = 4 * Math.ulp(maxOf(kotlin.math.abs(quantity), kotlin.math.abs(total)))
                 require(quantity <= remaining || quantity - remaining <= roundingError) { "Returned quantity exceeds remaining sold stock" }
             }
             require(returnInvoice.totalRefund <= originalTx.amount + 0.000001) { "Refund exceeds remaining sale amount" }
