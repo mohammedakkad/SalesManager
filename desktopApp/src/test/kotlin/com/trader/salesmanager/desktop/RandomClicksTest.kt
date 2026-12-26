@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.trader.core.data.local.createDesktopDataStore
 import com.trader.core.data.local.db.DESKTOP_DB_FILE
@@ -90,6 +91,7 @@ class RandomClicksTest : ScreenTest() {
     private val input = ComputerInput()
     private var graph: Koin? = null
     private var start by mutableStateOf(0)
+    private var window by mutableStateOf(DpSize.Zero)
     private var page = ""
     private var sameFor = 0
     private val last = ArrayDeque<String>()
@@ -113,7 +115,7 @@ class RandomClicksTest : ScreenTest() {
         showFolder = { }, print = { _, _ -> random.nextBoolean() }, browse = { }, openFile = { },
     )
 
-    private val tabs = setOf("مدير المبيعات", "الرئيسية", "الزبائن", "الديون", "المخزن", "التقارير", "الإعدادات")
+    private val tabs = setOf("مدير المبيعات", "الرئيسية", "الزبائن", "الديون", "المخزن", "التقارير", "الإعدادات", "الدعم الفني")
     private val texts = listOf("", " ", "0", "1", "3.5", "25", "-5", "٣٫٥", "1e999", "NaN", ".", "1.2.3", "99999999999999999999", "0599123456", "أحمد", "شاي", "😀😀",
         "'; DROP TABLE transactions; --", "%_%", "\u202Eabc", "سطر\nسطر", "ا".repeat(3_000))
 
@@ -135,7 +137,8 @@ class RandomClicksTest : ScreenTest() {
             database.paymentMethodDao().getAllOnce().forEach { database.cashBoxDao().upsert(CashBoxEntity(it.id.toString(), it.id, it.name, merchantId = SHOP)) }
             RandomShop(graph, SHOP, seed).run(150)
         }
-        open { key(start) { Box(Modifier.requiredSize(width, height)) { SellerApp(graph, input) } } }
+        window = DpSize(width, height)
+        open { key(start) { Box(Modifier.requiredSize(window)) { SellerApp(graph, input) } } }
         try {
             repeat(clicks) { step ->
                 act()
@@ -173,8 +176,20 @@ class RandomClicksTest : ScreenTest() {
             in 83..88 -> on(hasScrollAction(), "scroll") { node -> node.performTouchInput { if (random.nextBoolean()) swipeUp() else swipeDown() } }
             in 89..93 -> { val shortcut = Shortcut.entries.random(random); did("press $shortcut"); input.press(shortcut) }
             in 94..95 -> { did("scan"); input.scanned(listOf("6251234567890", "", "شاي", "0".repeat(500)).random(random)) }
+            in 96..97 -> squeeze()
             else -> on(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss), "dismiss") { }
         }
+    }
+
+    /** A window has almost no size for a moment while a phone is turned or a window is pulled. */
+    private fun squeeze() {
+        val whole = window
+        val small = DpSize(random.nextInt(0, 60).dp, random.nextInt(0, 60).dp)
+        window = if (random.nextBoolean()) small else if (random.nextBoolean()) whole.copy(width = small.width) else whole.copy(height = small.height)
+        did("window of $window")
+        passTime(random.nextLong(20, 300))
+        window = whole
+        passTime(20)
     }
 
     private fun on(what: SemanticsMatcher, name: String, action: (androidx.compose.ui.test.SemanticsNodeInteraction) -> Unit) {

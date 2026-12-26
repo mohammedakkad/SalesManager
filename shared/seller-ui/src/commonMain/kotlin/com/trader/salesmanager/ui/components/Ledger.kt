@@ -182,7 +182,8 @@ fun MoneySplitBar(paid: Double, unpaid: Double, modifier: Modifier = Modifier) {
         },
         modifier = modifier.fillMaxWidth()
     ) { parts, constraints ->
-        val gap = 3.dp.roundToPx()
+        // A window has almost no width for a moment while a phone is turned.
+        val gap = minOf(3.dp.roundToPx(), constraints.maxWidth)
         val width = constraints.maxWidth - gap
         val least = minOf(116.dp.roundToPx(), width / 2)
         val first = (width * share.value).roundToInt().coerceIn(least, width - least)

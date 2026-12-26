@@ -328,6 +328,8 @@ time by the test (desktop, Android device, Firebase emulators with a connection 
   1.2.5 does not print yet). Found by the random taps on Android 7: the tests of the pages had replaced the printer by a pretended one.
 - On Android 7 to 9 no exported file could be saved to the downloads: the permission was in the manifest, but nobody asked the user for
   it (1.2.5 too). It is asked now with the first file.
+- The bar of paid and unpaid money stopped the application when its window had almost no width for a moment, as while a phone is turned or
+  a window is pulled. Found by the random taps on Android 7; the random clicks on the computer now squeeze the window too.
 - `MinifiedSmokeTest` still never runs (`baseline.md`): R8 removes thousands of names from the application that the test library needs.
   The lane now says so, and `device-print-and-save.py` and `device-random-taps.sh` drive the same APK from outside.
 - Backups: with 256 MB of memory (a common limit on phones, measured on the JVM) a shop with more than about 3,000 operations of the
