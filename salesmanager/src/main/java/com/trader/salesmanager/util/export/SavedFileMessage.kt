@@ -22,20 +22,26 @@ import kotlinx.coroutines.launch
 @Stable
 class SavedFileMessage internal constructor(private val scope: CoroutineScope, private val context: Context) {
     private val host = SnackbarHostState()
+    internal var access: (write: () -> Unit) -> Unit = { it() }
 
     /** The place for the page's Scaffold: above its buttons. */
     val content: @Composable () -> Unit = { SnackbarHost(host) }
 
-    /** Saves [export] to the downloads and tells about it. False if that failed; the reason was shown. */
-    fun save(export: ExportState.Success): Boolean {
+    /** Saves [export] to the downloads, tells about it and calls [onSaved]. If it fails the reason is shown instead. */
+    fun save(export: ExportState.Success, onSaved: () -> Unit) = access {
         val file = File(export.filePath)
-        if (!saveExportToDownloads(context, file, export.fileName)) return false
+        if (saveExportToDownloads(context, file, export.fileName)) {
+            tell(export, file)
+            onSaved()
+        }
+    }
+
+    private fun tell(export: ExportState.Success, file: File) {
         scope.launch {
             host.currentSnackbarData?.dismiss()
             val answer = host.showSnackbar("تم حفظ الملف في التنزيلات", "فتح الملف", duration = SnackbarDuration.Long)
             if (answer == SnackbarResult.ActionPerformed) openExport(context, file, export.type.mimeType)
         }
-        return true
     }
 }
 
@@ -43,7 +49,8 @@ class SavedFileMessage internal constructor(private val scope: CoroutineScope, p
 fun rememberSavedFileMessage(): SavedFileMessage {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    return remember(scope, context) { SavedFileMessage(scope, context) }
+    val access = rememberDownloadsAccess()
+    return remember(scope, context) { SavedFileMessage(scope, context) }.also { it.access = access }
 }
 
 /** The generated file itself: the copy in the downloads has the same content, but no address that every Android version can hand out. */

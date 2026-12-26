@@ -57,7 +57,7 @@ fun CustomerDetailsScreen(
                 ExportManager.shareToWhatsApp(context, file, success.type.mimeType); showExportSheet = false
             },
             onDownload = {
-                if (saved.save(success)) {
+                saved.save(success) {
                     showExportSheet = false; exportVm.reset()
                 }
             },

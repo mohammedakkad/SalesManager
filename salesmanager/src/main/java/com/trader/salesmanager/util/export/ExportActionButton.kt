@@ -85,6 +85,8 @@ fun ExportActionButton(
         mutableStateOf(false)
     }
 
+    val access = rememberDownloadsAccess()
+
     LaunchedEffect(state) {
         if (state is ExportState.Success) showSheet = true
     }
@@ -135,8 +137,8 @@ fun ExportActionButton(
                 ExportManager.shareToWhatsApp(context, file, state.type.mimeType); showSheet = false
             },
             onDownload = {
-                if (saveExportToDownloads(context, file, state.fileName)) {
-                    showSheet = false
+                access {
+                    if (saveExportToDownloads(context, file, state.fileName)) showSheet = false
                 }
             },
             onPrint = if (state.type == ExportType.PDF) {

@@ -86,7 +86,7 @@ fun ReportsScreen(
                 exportVm.reset()
             },
             onDownload = {
-                if (saved.save(success)) {
+                saved.save(success) {
                     showExportSheet = false
                     pendingExportAction = null
                     exportVm.reset()
