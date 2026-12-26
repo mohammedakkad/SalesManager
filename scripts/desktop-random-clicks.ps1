@@ -30,6 +30,18 @@ function Save-Screen([string]$Name) {
     $bitmap.Save((Join-Path $Reports "$Name.png"))
 }
 
+# What the window shows, coarse enough that a blinking cursor is no difference.
+function Get-Look($Rect) {
+    $width = [Math]::Max(1, $Rect.Right - $Rect.Left); $height = [Math]::Max(1, $Rect.Bottom - $Rect.Top)
+    $bitmap = [System.Drawing.Bitmap]::new($width, $height)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.CopyFromScreen($Rect.Left, $Rect.Top, 0, 0, $bitmap.Size)
+    $small = [System.Drawing.Bitmap]::new($bitmap, [System.Drawing.Size]::new(32, 24))
+    $look = foreach ($y in 0..23) { foreach ($x in 0..31) { $small.GetPixel($x, $y).G -shr 5 } }
+    $graphics.Dispose(); $bitmap.Dispose(); $small.Dispose()
+    return -join $look
+}
+
 function Invoke-Click([int]$X, [int]$Y) {
     [void][Native.User]::SetCursorPos($X, $Y)
     [Native.User]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Native.User]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
@@ -95,6 +107,7 @@ try {
         Save-Screen "round-$round-start"
 
         $done = 0
+        $looks = [System.Collections.Generic.HashSet[string]]::new()
         while ($done -lt $Actions -and -not $process.HasExited) {
             $front = Get-Front $process
             $rect = [Native.User+Rect]::new()
@@ -112,6 +125,7 @@ try {
             else { [System.Windows.Forms.SendKeys]::SendWait($keys[$random.Next($keys.Count)]) }
             Start-Sleep -Milliseconds $random.Next(30, 110)
             $done++
+            if ($done % 10 -eq 0) { [void]$looks.Add((Get-Look $rect)) }
             if ($done % 50 -eq 0) {
                 $waited = 0
                 while (-not $process.HasExited -and -not $process.Responding) {
@@ -132,7 +146,9 @@ try {
         $log = Get-ChildItem (Join-Path $Data 'logs') -Filter *.log | ForEach-Object { Get-Content $_.FullName }
         $log | Set-Content (Join-Path $Reports "round-$round.log")
         if ($log -match 'Uncaught exception|Stopped by an error') { $log; throw "Round ${round}: an error in the log" }
-        Write-Host "OK: round $round, $done actions"
+        # Clicks that never arrive would break nothing either.
+        if ($looks.Count -lt 8) { throw "Round ${round}: $done actions, and the window showed only $($looks.Count) different pictures" }
+        Write-Host "OK: round $round, $done actions, $($looks.Count) different pictures"
         python $tool check (Join-Path $Data 'salesmanager.db')
         if ($LASTEXITCODE -ne 0) { throw "Round ${round}: the books do not add up" }
     }
