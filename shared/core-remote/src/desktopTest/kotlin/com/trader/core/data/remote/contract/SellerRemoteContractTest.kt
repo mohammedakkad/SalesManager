@@ -46,6 +46,8 @@ class SellerRemoteContractTest {
 
     @Test fun activationStatusIsReadFromTheServer() = contract {
         assertEquals(ValidationResult.Active, sync.validateCodeDetailed("CODE-A"))
+        Emulator.rtdbPut("activation_codes/CODE-MANUAL", "true")
+        assertEquals(ValidationResult.Active, sync.validateCodeDetailed("CODE-MANUAL"), "made by hand in the admin application")
         assertEquals("DISABLED", sync.getCodeStatus("CODE-B"))
     }
 

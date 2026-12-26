@@ -102,7 +102,7 @@ class AddMerchantViewModel(private val repo: MerchantAdminRepository) : ViewMode
                 )
 
                 // 2. أضف رمز التفعيل في Realtime Database
-                rtdb.child("activation_codes").child(code).setValue(true).await()
+                rtdb.child("activation_codes").child(code).setValue(mapOf("status" to MerchantStatus.ACTIVE.name)).await()
 
                 _state.update {
                     it.copy(isLoading = false, isSaved = true, generatedCode = code)

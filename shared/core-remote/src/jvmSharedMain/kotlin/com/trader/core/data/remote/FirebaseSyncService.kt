@@ -80,6 +80,10 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         return snapshot
     }
 
+    /** A code that the admin application made by hand was only "true" until it was changed for the first time. */
+    private fun DataSnapshot.codeStatus(): String? =
+        child(KEY_STATUS).getValue(String::class.java)?.uppercase() ?: "ACTIVE".takeIf { value == true }
+
     override suspend fun validateCodeDetailed(code: String): ValidationResult {
         if (FreeUse.isFree(code)) return ValidationResult.NotFound
         return try {
@@ -89,8 +93,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
 
             if (!snap.exists()) return ValidationResult.NotFound
 
-            val status = snap.child(KEY_STATUS).getValue(String::class.java)?.uppercase()
-                ?: return ValidationResult.NotFound
+            val status = snap.codeStatus() ?: return ValidationResult.NotFound
 
             when (status) {
                 "ACTIVE" -> ValidationResult.Active
@@ -172,8 +175,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
 
             if (!snap.exists()) return "DELETED"
 
-            val status = snap.child(KEY_STATUS).getValue(String::class.java)?.uppercase()
-                ?: return "DELETED"
+            val status = snap.codeStatus() ?: return "DELETED"
 
             when (status) {
                 "ACTIVE" -> "ACTIVE"
