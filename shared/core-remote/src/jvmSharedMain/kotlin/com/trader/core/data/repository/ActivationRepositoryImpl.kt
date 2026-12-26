@@ -12,6 +12,7 @@ import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import com.trader.core.data.local.dao.*
 import com.trader.core.data.local.entity.*
+import com.trader.core.data.remote.codeStatus
 import com.trader.core.data.remote.ProductFirestoreService
 import com.trader.core.data.remote.FirebaseSyncService
 import com.trader.core.data.remote.MerchantData
@@ -108,12 +109,7 @@ class ActivationRepositoryImpl(
                                     trySend(null)
                                     return
                                 }
-                                val statusStr = snapshot.child(FIELD_STATUS).getValue(String::class.java)
-                                if (statusStr == null) {
-                                    trySend(null)
-                                    return
-                                }
-                                val status = when (statusStr.uppercase()) {
+                                val status = when (snapshot.codeStatus()) {
                                     STATUS_ACTIVE -> MerchantStatus.ACTIVE
                                     STATUS_DISABLED -> MerchantStatus.DISABLED
                                     STATUS_EXPIRED -> MerchantStatus.EXPIRED
@@ -309,7 +305,6 @@ class ActivationRepositoryImpl(
     companion object {
         private const val VISITOR = -1L
         private const val PATH_ACTIVATION_CODES = "activation_codes"
-        private const val FIELD_STATUS = "status"
         private const val STATUS_ACTIVE = "ACTIVE"
         private const val STATUS_DISABLED = "DISABLED"
         private const val STATUS_EXPIRED = "EXPIRED"

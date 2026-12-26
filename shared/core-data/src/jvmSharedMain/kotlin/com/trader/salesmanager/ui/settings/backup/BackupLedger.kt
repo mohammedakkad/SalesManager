@@ -46,9 +46,15 @@ class BackupLedger(
         if (!hasData) {
             throw BackupException.EmptyBackup
         }
-        // One infinite amount would make every total of the shop unreadable, and nobody could take it out again.
-        if (!payload.amounts().all { it == null || it.isFinite() }) throw BackupException.Corrupted
+        // One infinite amount or total would make the figures of the shop unreadable, and nobody could take it out again.
+        if (!payload.amounts().all { it == null || kotlin.math.abs(it) < 1e100 }) throw BackupException.Corrupted
+        // The next id is one more than the highest: after the last possible number nothing could be sold any more.
+        if (!payload.ids().all { it in -HIGHEST_ID..HIGHEST_ID }) throw BackupException.Corrupted
     }
+
+    private fun BackupPayload.ids(): Sequence<Long> = customers.orEmpty().asSequence().map { it.id } +
+        paymentMethods.orEmpty().asSequence().map { it.id } + transactions.orEmpty().asSequence().map { it.id } +
+        saleOperations.orEmpty().asSequence().map { it.transactionId } + saleOutbox.orEmpty().asSequence().map { it.aggregateId }
 
     private fun BackupPayload.amounts(): Sequence<Double?> = sequence {
         transactions.orEmpty().forEach { yield(it.amount); yield(it.originalAmount) }
@@ -183,4 +189,6 @@ class BackupLedger(
             transactionDao.recalculateHasItems()
         }
     }
+
+    private companion object { const val HIGHEST_ID = 1L shl 53 }
 }

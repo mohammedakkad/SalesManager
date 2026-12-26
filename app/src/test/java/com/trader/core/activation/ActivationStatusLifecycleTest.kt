@@ -48,8 +48,8 @@ class ActivationStatusLifecycleTest {
     }
     @After fun cleanup(){unmockkStatic(FirebaseDatabase::class);unmockkStatic("com.trader.core.data.local.DataStoreProviderKt")}
     private fun session(code:String,activated:Boolean=true){prefs.value=preferencesOf(merchant to code,active to activated)}
-    private fun emit(path:String,value:String?,exists:Boolean=true){
-        val snap=mockk<DataSnapshot>();every{snap.exists()} returns exists;every{snap.child("status")} returns snap;every{snap.getValue(String::class.java)} returns value
+    private fun emit(path:String,value:String?,exists:Boolean=true,whole:Any?=null){
+        val snap=mockk<DataSnapshot>();every{snap.exists()} returns exists;every{snap.child("status")} returns snap;every{snap.getValue(String::class.java)} returns value;every{snap.value} returns whole
         listeners.getValue(path).onDataChange(snap)
     }
     @Test fun blankSessionEmitsNoStatusAndDoesNotSubscribeToAnActivationPath()=runTest {
@@ -61,6 +61,11 @@ class ActivationStatusLifecycleTest {
         for(value in listOf("active","DISABLED","expired","future",null)){emit("activation_codes/a",value);runCurrent()}
         emit("activation_codes/a",null,false);runCurrent()
         assertEquals(listOf(MerchantStatus.ACTIVE,MerchantStatus.DISABLED,MerchantStatus.EXPIRED,null,null,null),got)
+    }
+    @Test fun codeThatTheAdminMadeByHandStaysSignedIn()=runTest {
+        session("a");val got=mutableListOf<MerchantStatus?>();repo.observeMerchantStatus().onEach{got+=it}.launchIn(backgroundScope);runCurrent()
+        for(whole in listOf(true,false)){emit("activation_codes/a",null,whole=whole);runCurrent()}
+        assertEquals(listOf(MerchantStatus.ACTIVE,null),got)
     }
     @Test fun switchingMerchantDetachesOldListenerAndLogoutDetachesTheCurrentOne()=runTest {
         session("a");val got=mutableListOf<MerchantStatus?>();val task=repo.observeMerchantStatus().onEach{got+=it}.launchIn(backgroundScope);runCurrent()

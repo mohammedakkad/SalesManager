@@ -44,6 +44,8 @@ class SubscriptionRequestsTest {
     @Test fun onlyReceiptsThatTheApplicationUploadedAreOpened() {
         assertTrue(CloudinaryUploader.isReceipt("https://res.cloudinary.com/degdkjohf/image/upload/v1/receipts/a.jpg"))
         listOf("", "http://res.cloudinary.com/degdkjohf/image/upload/a.jpg", "https://res.cloudinary.com/other/image/upload/a.jpg", "https://example.com/a.jpg",
-            "https://res.cloudinary.com@example.com/degdkjohf/image/upload/a.jpg", "file:///data/data/x", "content://x").forEach { assertFalse(it, CloudinaryUploader.isReceipt(it)) }
+            "https://res.cloudinary.com@example.com/degdkjohf/image/upload/a.jpg", "file:///data/data/x", "content://x",
+            "https://res.cloudinary.com/degdkjohf/image/upload/../../../other/image/upload/a.jpg", "https://res.cloudinary.com/degdkjohf/image/upload/%2e%2e/fetch/a.jpg",
+            "https://res.cloudinary.com/degdkjohf/image/upload/l_fetch:aHR0cHM6Ly9leGFtcGxlLmNvbQ/a.jpg", "https://res.cloudinary.com/degdkjohf/image/upload/a.jpg?x=1").forEach { assertFalse(it, CloudinaryUploader.isReceipt(it)) }
     }
 }

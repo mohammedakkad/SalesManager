@@ -38,11 +38,39 @@ class HostileBackupTest {
         assertEquals(shop.customers, BackupArchive.open(zip(Gson().toJson(shop)), null).customers)
     }
 
+    @Test fun whatIsNextToTheBackupInTheFileCountsAsWell() {
+        BackupArchive.mostBytes = 1_000_000
+        fun file(size: Int, name: String) = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip ->
+                zip.putNextEntry(ZipEntry("picture.png")); zip.write(ByteArray(size)); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("other.json")); zip.write("{}".toByteArray()); zip.closeEntry()
+                zip.putNextEntry(ZipEntry(name)); zip.write(Gson().toJson(shop).toByteArray()); zip.closeEntry()
+            }
+        }.toByteArray()
+        assertEquals(shop.customers, BackupArchive.open(file(1_000, BACKUP_JSON_ENTRY), null).customers)
+        assertEquals(shop.customers, BackupArchive.open(file(1_000, "folder/$BACKUP_JSON_ENTRY"), null).customers)
+        assertFailsWith<BackupException.TooLarge> { BackupArchive.open(file(5_000_000, BACKUP_JSON_ENTRY), null) }
+    }
+
+    @Test fun aSaleWithTheLastPossibleNumberIsRefusedBecauseNoOtherCouldFollow() = runBlocking {
+        val db = openDesktopDatabase(File(root, "numbers.db"))
+        try {
+            val sale = shop.transactions!!.single()
+            listOf(Long.MAX_VALUE, Long.MIN_VALUE, 1L shl 60).forEach { id ->
+                assertFailsWith<BackupException.Corrupted>("sale $id") { BackupLedger(db, "fixture").restore(shop.copy(transactions = listOf(sale.copy(id = id)))) }
+                assertFailsWith<BackupException.Corrupted>("customer $id") { BackupLedger(db, "fixture").restore(shop.copy(customers = shop.customers!! + CustomerEntity(id = id, name = "", createdAt = 0))) }
+            }
+            // Even numbers as large as the time in milliseconds stay possible.
+            BackupLedger(db, "fixture").restore(shop.copy(transactions = listOf(sale.copy(id = 1_770_000_000_000))))
+            assertEquals(1_770_000_000_001, db.transactionDao().insertTransaction(sale.copy(id = 0)))
+        } finally { db.close() }
+    }
+
     @Test fun anInfiniteAmountIsRefusedAndTheShopStaysAsItIs() = runBlocking {
         val db = openDesktopDatabase(File(root, "shop.db"))
         try {
             BackupLedger(db, "fixture").restore(shop)
-            listOf("1e999", "-1e999", "NaN").forEach { amount ->
+            listOf("1e999", "-1e999", "NaN", "1e308", "-1e308").forEach { amount ->
                 val file = zip(Gson().toJson(shop).replace("\"amount\":5.0", "\"amount\":$amount"))
                 assertFailsWith<BackupException.Corrupted>(amount) { BackupLedger(db, "fixture").restore(BackupArchive.open(file, null)) }
             }
