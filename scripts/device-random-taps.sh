@@ -2,6 +2,7 @@
 # device-random-taps.sh APK PACKAGE [rounds] [events]
 # A careless user of the finished application: Android's own monkey taps, swipes and types at random in the random shop
 # (docs/kmp/random-shop.md). The application may not stop, and afterwards the money and the stock have to add up.
+# Before that, one sale is printed and saved on purpose (device-print-and-save.py).
 # Needs a device that allows `adb root`: the data of an application that is not debuggable is written from outside.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,12 +39,22 @@ for round in $(seq "$rounds"); do
   adb shell "chown -R \$(stat -c %u:%g $home) $home/databases $home/files && restorecon -R $home"
 
   adb shell am start -W -n "$package/com.trader.salesmanager.MainActivity"
-  sleep 8
+  # Only the home page of an opened shop has this text.
+  opened=
+  for try in 1 2 3 4 5; do
+    sleep 6
+    adb shell 'rm -f /sdcard/window.xml; uiautomator dump /sdcard/window.xml' > /dev/null || true
+    adb shell cat /sdcard/window.xml > "$reports/round-$round.xml" || true
+    if grep -q 'إجمالي اليوم' "$reports/round-$round.xml"; then opened=yes; break; fi
+    echo "Round $round, look $try: $(grep -o 'text="[^"]\+"\|package="[^"]*"' "$reports/round-$round.xml" | sort -u | head -n 30 | tr '\n' ' ')"
+  done
   adb exec-out screencap -p > "$reports/round-$round.png" || true
-  adb shell uiautomator dump /sdcard/window.xml > /dev/null
-  adb shell cat /sdcard/window.xml > "$reports/round-$round.xml"
-  # The page of the code has neither: the application did open the shop.
-  grep -q 'إجمالي اليوم' "$reports/round-$round.xml" || { echo "::error title=Random taps::the shop did not open"; exit 1; }
+  [[ -n "$opened" ]] || { adb shell dumpsys window | grep mCurrentFocus || true; echo "::error title=Random taps::the shop did not open"; exit 1; }
+
+  if [[ $round -eq 1 ]]; then
+    scripts/device-print-and-save.py "$package" "$reports/data/shop.db" "$reports"
+    adb shell am start -W -n "$package/com.trader.salesmanager.MainActivity" > /dev/null
+  fi
 
   if ! adb shell monkey -p "$package" -s "$round" --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --kill-process-after-error -v "$events" \
       > "$reports/monkey-$round.log" 2>&1 || ! grep -q 'Monkey finished' "$reports/monkey-$round.log"; then

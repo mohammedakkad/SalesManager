@@ -1,5 +1,6 @@
 """Named runtime requirements; shared by XML validation and public evidence summaries."""
 INSTRUMENTATION = {
+    ('com.trader.salesmanager.qa.DownloadsDeviceTest', 'anExportedFileReachesTheDownloads'),
     ('com.trader.salesmanager.qa.RandomShopDeviceTest', 'aThousandRandomStepsKeepTheBooksRightOnTheDevice'),
     ('com.trader.salesmanager.qa.LongCustomerStatementTest', 'generateSixtyRowCustomerStatementForActualHostHistoryVerification'),
     ('com.trader.salesmanager.qa.FinancialPdfBoundaryTest', 'generatePaidManualBankInvoiceWithoutItemsForActualHostVerification'),

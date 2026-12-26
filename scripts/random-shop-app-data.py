@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The data of an application that is signed in to the random shop (docs/kmp/random-shop.md), and the check of it afterwards.
 
-make DIRECTORY    writes shop.db and settings.preferences_pb there; the account counts as confirmed by the server just now
+make DIRECTORY    writes shop.db and settings.preferences_pb there; the account counts as confirmed by the server an hour ago
 check DATABASE    fails unless the money, the stock and the statuses in the file add up
 """
 import gzip
@@ -45,9 +45,11 @@ def make(directory):
     packed = Path(__file__).parent.parent / 'testing/random-shop/shop.db.gz'
     with gzip.open(packed) as source, open(directory / 'shop.db', 'wb') as target:
         shutil.copyfileobj(source, target)
+    # Not just now: the clock of a device can be behind this one, and a confirmation from the future does not count.
+    confirmed = int(time.time() - 3600) * 1000
     (directory / 'settings.preferences_pb').write_bytes(settings({
         'is_activated': True, 'merchant_code': SHOP, 'welcome_shown': True,
-        'confirmed_merchant_code': SHOP, 'confirmed_merchant_at': int(time.time() * 1000),
+        'confirmed_merchant_code': SHOP, 'confirmed_merchant_at': confirmed,
     }))
 
 

@@ -13,6 +13,9 @@ public struct Rect { public int Left, Top, Right, Bottom; }
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
 [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
+[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr window, int how);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder name, int size);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr window, System.Text.StringBuilder text, int size);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr window, out Rect rect);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
 '@
@@ -27,20 +30,33 @@ function Save-Screen([string]$Name) {
     $bitmap.Save((Join-Path $Reports "$Name.png"))
 }
 
-# The window in front, when it belongs to the program: also one of its file dialogs.
+$others = @{}
+
+# The window in front, when it belongs to the program: also one of its file dialogs. Other programs come to the front too,
+# as the folder of a file that was just saved: they are put aside, as a person would do.
 function Get-Front($Process) {
-    foreach ($try in 1..10) {
+    $seen = ''
+    foreach ($try in 1..25) {
         $front = [Native.User]::GetForegroundWindow()
         $owner = [uint32]0
         [void][Native.User]::GetWindowThreadProcessId($front, [ref]$owner)
         if ($owner -eq $Process.Id) { return $front }
+        if ($front -ne [IntPtr]::Zero) {
+            $class = [System.Text.StringBuilder]::new(200); [void][Native.User]::GetClassName($front, $class, 200)
+            $title = [System.Text.StringBuilder]::new(200); [void][Native.User]::GetWindowText($front, $title, 200)
+            $seen = "$((Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName) [$class]"
+            if (-not $others[$seen]) { $others[$seen] = $true; Write-Host "Another program in front: $seen $title" }
+            # Not the desktop and the taskbar.
+            if ("$class" -notin 'Progman', 'WorkerW', 'Shell_TrayWnd') { [void][Native.User]::ShowWindow($front, 6) }
+        }
         # Windows lets only a program that was just used take the front: Alt counts as use.
         [Native.User]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [Native.User]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
         $Process.Refresh()
         [void][Native.User]::SetForegroundWindow($Process.MainWindowHandle)
         Start-Sleep -Milliseconds 200
     }
-    throw 'The program does not come to the front'
+    Save-Screen 'behind'
+    throw "The program does not come to the front. There is: $seen. The program: window $($Process.MainWindowHandle), ended $($Process.HasExited), answers $($Process.Responding)"
 }
 
 New-NetFirewallRule -DisplayName 'Random clicks' -Direction Outbound -Program $Program -Action Block | Out-Null
