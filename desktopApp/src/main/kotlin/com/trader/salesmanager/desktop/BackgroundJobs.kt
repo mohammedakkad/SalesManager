@@ -10,6 +10,7 @@ import com.trader.core.data.background.DesktopStatusJob
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.remote.FirebaseSyncService
 import com.trader.core.data.repository.ActivationState
+import com.trader.core.domain.free.FreeRegistration
 import com.trader.core.domain.repository.ChatRepository
 import com.trader.core.sync.GlobalSyncState
 import com.trader.core.sync.SyncCoordinator
@@ -50,6 +51,7 @@ suspend fun runBackgroundJobs(
         launch { DesktopOutboxJob(graph.get<OutboxDispatcher>(), activation.observeCode(), database.saleOutboxDao().observeLatestSequence()).run() }
         launch { notifyAboutChat(activation.observeCode(), graph.get<ChatRepository>(), notifier) }
         launch { graph.get<DesktopUpdates>().run(store, notifier) }
+        launch { graph.get<FreeRegistration>().run() }
         launch { notifyAboutFailedSync(graph.get<SyncStatusSource>().globalSyncState, notifier) }
     }
 }

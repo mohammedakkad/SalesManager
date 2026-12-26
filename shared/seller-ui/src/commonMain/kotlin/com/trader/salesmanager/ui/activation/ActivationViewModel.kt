@@ -3,12 +3,18 @@ package com.trader.salesmanager.ui.activation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trader.core.data.remote.ValidationResult
+import com.trader.core.domain.free.FreeDataMove
+import com.trader.core.domain.free.FreeMove
+import com.trader.core.domain.free.FreeRegistration
 import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.MerchantStatus
 import com.trader.core.domain.model.StartupStatus
 import com.trader.core.domain.repository.ActivationRepository
 import com.trader.core.domain.repository.ConfirmedAccount
 import com.trader.core.domain.repository.MerchantDataGate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +35,8 @@ class ActivationViewModel(
     private val repo: ActivationRepository,
     private val dataGate: MerchantDataGate = MerchantDataGate.SingleDatabase,
     private val confirmed: ConfirmedAccount = ConfirmedAccount.Never,
+    private val freeData: FreeDataMove = FreeDataMove.None,
+    private val registration: FreeRegistration = FreeRegistration.None,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ActivationUiState())
@@ -82,15 +90,21 @@ class ActivationViewModel(
         if (FreeUse.isFree(code)) startFree() else { updateCode(code); activate() }
     }
 
-    /** Works without an account and without a connection, on a database of its own. */
+    /** Works without an account, on a database of its own; and without a connection, once the server knows the device. */
     fun startFree() {
+        if (_uiState.value.freeStart == FreeStart.WORKING) return
+        _uiState.update { it.copy(freeStart = FreeStart.WORKING) }
         viewModelScope.launch {
             if (dataGate.select(FreeUse.MERCHANT)) {
                 dataGate.restartToContinue(FreeUse.MERCHANT)
                 return@launch
             }
+            if (!registration.register()) {
+                _uiState.update { it.copy(freeStart = FreeStart.NEEDS_CONNECTION) }
+                return@launch
+            }
             repo.registerFree()
-            _uiState.update { it.copy(isSuccess = true) }
+            _uiState.update { it.copy(isSuccess = true, freeStart = FreeStart.READY) }
             checkStartup()
         }
     }
@@ -110,16 +124,12 @@ class ActivationViewModel(
             when (repo.validateCodeDetailed(code)) {
                 ValidationResult.Active -> {
                     if (dataGate.select(code)) {
-                        // Free use ends here. Its data waits in its own database.
+                        // Free use ends here. Its data waits in its own database for [open].
                         if (repo.isSelfRegistered()) repo.deactivate()
                         dataGate.restartToContinue(code)
                         return@launch
                     }
-                    repo.saveActivationStatus(activated = true, code = code)
-                    confirmed.confirm(code)
-                    _uiState.update {
-                        it.copy(isLoading = false, isSuccess = true)
-                    }
+                    open(code)
                 }
 
                 ValidationResult.Disabled -> {
@@ -158,8 +168,37 @@ class ActivationViewModel(
         }
     }
 
+    /** The data of free use goes first: once the account is open it could no longer be told whether it was empty. */
+    private suspend fun open(code: String) {
+        _uiState.update { it.copy(isOpening = true) }
+        val move = try {
+            freeData.moveInto(code)
+        } catch (cancelled: CancellationException) {
+            // A timeout is a cancellation too, but not of this job.
+            currentCoroutineContext().ensureActive()
+            null
+        } catch (_: Exception) {
+            null
+        }
+        if (move == null) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false, isOpening = false,
+                    error = "لم يكتمل نقل بيانات الاستخدام المجاني إلى حسابك. بياناتك محفوظة هنا، فتأكد من الاتصال وحاول مرة أخرى."
+                )
+            }
+            return
+        }
+        repo.saveActivationStatus(activated = true, code = code)
+        confirmed.confirm(code)
+        _uiState.update { it.copy(isLoading = false, isOpening = false, move = move.takeIf { it != FreeMove.Nothing }, isSuccess = move == FreeMove.Nothing) }
+    }
+
+    /** Goes on to the account after [ActivationUiState.move] was read. */
+    fun onMoveRead() = _uiState.update { it.copy(isSuccess = true) }
+
     fun onSnackbarShown() = _uiState.update {
-        it.copy(error = null, showNoInternetSnackbar = false)
+        it.copy(error = null, showNoInternetSnackbar = false, freeStart = FreeStart.READY)
     }
 
     fun deactivate() {

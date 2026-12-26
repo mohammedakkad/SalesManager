@@ -1,5 +1,8 @@
 package com.trader.salesmanager.ui.activation
 
+import com.trader.core.domain.free.FreeDataMove
+import com.trader.core.domain.free.FreeMove
+import com.trader.core.domain.free.FreeRegistration
 import com.trader.core.domain.free.FreeUse
 import com.trader.core.data.remote.ValidationResult
 import com.trader.core.domain.model.StartupStatus
@@ -8,6 +11,9 @@ import com.trader.core.domain.repository.MerchantDataGate
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.*
 import org.junit.*
@@ -59,6 +65,25 @@ class ActivationMerchantSwitchTest {
         verify(exactly = 0) { gate.restartToContinue(any()) }
     }
 
+    @Test fun freeUseStartsOnlyOnceTheServerKnowsTheDevice() = runTest(dispatcher) {
+        every { gate.select(FreeUse.MERCHANT) } returns false
+        val answers = Channel<Boolean>()
+        val model = ActivationViewModel(repo, gate, registration = FreeRegistration { answers.receive() }); advanceUntilIdle()
+        repeat(2) { model.startFree() }; advanceUntilIdle()
+        assertEquals(FreeStart.WORKING, model.uiState.value.freeStart)
+        answers.send(false); advanceUntilIdle()
+        assertEquals(FreeStart.NEEDS_CONNECTION, model.uiState.value.freeStart)
+        assertFalse(model.uiState.value.isSuccess)
+        coVerify(exactly = 0) { repo.registerFree() }
+
+        model.startFree(); advanceUntilIdle()
+        assertEquals("the second tap asked nothing", FreeStart.WORKING, model.uiState.value.freeStart)
+        answers.send(true); advanceUntilIdle()
+        assertTrue(model.uiState.value.isSuccess)
+        assertEquals(FreeStart.READY, model.uiState.value.freeStart)
+        coVerify(exactly = 1) { repo.registerFree() }
+    }
+
     @Test fun freeUseContinuesAfterTheRestartThatClosesAnAccount() = runTest(dispatcher) {
         every { gate.select(FreeUse.MERCHANT) } returns true
         ActivationViewModel(repo, gate).startFree(); advanceUntilIdle()
@@ -85,5 +110,47 @@ class ActivationMerchantSwitchTest {
         coEvery { repo.validateCodeDetailed("C") } returns ValidationResult.Active
         model.activate(); advanceUntilIdle()
         coVerifyOrder { gate.select("C"); repo.deactivate(); gate.restartToContinue("C") }
+    }
+
+    private val freeData = mockk<FreeDataMove>()
+
+    private fun TestScope.enterCode(): ActivationViewModel {
+        every { gate.select("C") } returns false
+        val model = ActivationViewModel(repo, gate, freeData = freeData)
+        model.updateCode("C"); model.activate(); advanceUntilIdle()
+        return model
+    }
+
+    @Test fun theDataOfFreeUseMovesBeforeTheAccountOpensAndIsShown() = runTest(dispatcher) {
+        coEvery { freeData.moveInto("C") } returns FreeMove.Moved(sales = 12, customers = 5, products = 8)
+        val model = enterCode()
+        coVerifyOrder { freeData.moveInto("C"); repo.saveActivationStatus(true, "C") }
+        assertEquals(FreeMove.Moved(12, 5, 8), model.uiState.value.move)
+        assertFalse("the numbers are read first", model.uiState.value.isSuccess)
+        model.onMoveRead()
+        assertTrue(model.uiState.value.isSuccess)
+    }
+
+    @Test fun nothingToMoveOpensTheAccountAtOnce() = runTest(dispatcher) {
+        coEvery { freeData.moveInto("C") } returns FreeMove.Nothing
+        val model = enterCode()
+        assertTrue(model.uiState.value.isSuccess)
+        assertNull(model.uiState.value.move)
+    }
+
+    @Test fun aFailedMoveSignsNothingInAndCanBeRepeated() = runTest(dispatcher) {
+        coEvery { freeData.moveInto("C") } throws IllegalStateException("offline")
+        val model = enterCode()
+        assertNotNull(model.uiState.value.error)
+        assertFalse(model.uiState.value.isLoading)
+        coVerify(exactly = 0) { repo.saveActivationStatus(any(), any()) }
+        // The server took too long: this ends the attempt, not the page.
+        coEvery { freeData.moveInto("C") } coAnswers { withTimeout(10) { awaitCancellation() } }
+        model.activate(); advanceUntilIdle()
+        assertNotNull(model.uiState.value.error)
+        coEvery { freeData.moveInto("C") } returns FreeMove.Kept
+        model.activate(); advanceUntilIdle()
+        assertEquals(FreeMove.Kept, model.uiState.value.move)
+        coVerify(exactly = 1) { repo.saveActivationStatus(true, "C") }
     }
 }

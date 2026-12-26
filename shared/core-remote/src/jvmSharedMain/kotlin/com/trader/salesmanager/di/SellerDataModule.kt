@@ -4,6 +4,7 @@ import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.manager.EmployeeSessionManager
 import com.trader.core.data.remote.ChatService
 import com.trader.core.data.remote.FirebaseSyncService
+import com.trader.core.data.remote.FreeUserService
 import com.trader.core.data.remote.ProductFirestoreService
 import com.trader.core.data.repository.ActivationRepositoryImpl
 import com.trader.core.data.repository.CashBoxRepositoryImpl
@@ -11,6 +12,8 @@ import com.trader.core.data.repository.ChatRepositoryImpl
 import com.trader.core.data.repository.CustomerRepositoryImpl
 import com.trader.core.data.repository.DashboardAnalyticsRepositoryImpl
 import com.trader.core.data.repository.EmployeeRepositoryImpl
+import com.trader.core.data.repository.FreeDataMoveImpl
+import com.trader.core.data.repository.FreeRegistrationImpl
 import com.trader.core.data.repository.InventoryRepositoryImpl
 import com.trader.core.data.repository.InvoiceItemRepositoryImpl
 import com.trader.core.data.repository.LowStockAlertRepositoryImpl
@@ -22,9 +25,13 @@ import com.trader.core.data.repository.ReportsRepositoryImpl
 import com.trader.core.data.repository.ReturnRepositoryImpl
 import com.trader.core.data.repository.StockRepositoryImpl
 import com.trader.core.data.repository.TransactionRepositoryImpl
+import com.trader.core.domain.free.DeviceIdentity
+import com.trader.core.domain.free.FreeDataMove
 import com.trader.core.domain.free.FreeQuota
+import com.trader.core.domain.free.FreeRegistration
 import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.repository.ActivationRepository
+import com.trader.salesmanager.sales.EarlierFreeUse
 import com.trader.salesmanager.sales.FreeQuotaImpl
 import com.trader.core.domain.repository.CashBoxRepository
 import com.trader.core.domain.repository.ChatRepository
@@ -60,7 +67,7 @@ private const val NO_PINNED_MERCHANT = ""
 
 /**
  * The seller's data layer, the same on every platform. The platform module provides the AppDatabase, the settings
- * DataStore, the ConnectivityStatus and the MerchantDataGate.
+ * DataStore, the ConnectivityStatus, the MerchantDataGate, the DeviceIdentity and, where there is free use, the FreeDatabase.
  */
 val sellerDataModule = module {
     single {
@@ -127,6 +134,8 @@ val sellerDataModule = module {
         )
     }
 
+    single<FreeDataMove> { FreeDataMoveImpl(get(), getOrNull(), get(), get(), get()) }
+
     // ── Active merchant ───────────────────────────────────────────
     // Always read the merchant that is active *now*: merchant A can be deactivated and
     // merchant B activated in the same process. Never capture the code once in DI.
@@ -134,7 +143,10 @@ val sellerDataModule = module {
         com.trader.core.data.repository.ActivationMerchantContext(get())
     }
 
-    single<FreeQuota> { FreeQuotaImpl(get<AppDatabase>().saleOutboxDao()) }
+    single { EarlierFreeUse(get()) }
+    single<FreeQuota> { FreeQuotaImpl(get<AppDatabase>().saleOutboxDao(), get<EarlierFreeUse>().days) }
+    single { FreeUserService() }
+    single<FreeRegistration> { FreeRegistrationImpl(get(), get<AppDatabase>().saleOutboxDao(), get(), { get<DeviceIdentity>() }, get()) }
     single { val activation = get<ActivationRepository>(); val quota = get<FreeQuota>()
         com.trader.salesmanager.sales.SaleCommands(get(), authorizedMerchant = { activation.getMerchantCode() },
             allowNewSale = { merchant -> if (FreeUse.isFree(merchant)) quota.requireRoom() }) }

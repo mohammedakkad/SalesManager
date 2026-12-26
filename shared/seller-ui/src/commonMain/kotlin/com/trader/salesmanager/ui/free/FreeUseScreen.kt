@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.trader.core.domain.free.FreePeriod
 import com.trader.core.domain.free.FreeUsage
+import com.trader.salesmanager.ui.activation.FreeStart
 import com.trader.salesmanager.ui.components.BottomActionBar
 import com.trader.salesmanager.ui.components.Notice
 import com.trader.salesmanager.ui.components.Panel
@@ -45,6 +47,8 @@ import com.trader.salesmanager.ui.components.PrimaryButton
 import com.trader.salesmanager.ui.components.RowDivider
 import com.trader.salesmanager.ui.components.ScreenHeader
 import com.trader.salesmanager.ui.theme.appColors
+
+internal const val FREE_START_NEEDS_CONNECTION = "اتصل بالإنترنت لتبدأ. بعد أول مرة يعمل الاستخدام المجاني بلا اتصال."
 
 private val Included = listOf(
     "تسجيل المبيعات والديون والمرتجعات",
@@ -59,13 +63,18 @@ private val Included = listOf(
  * it ([onStart]); while it runs [usage] fills the limits and the page offers what comes after it.
  */
 @Composable
-fun FreeUseScreen(usage: FreeUsage?, onStart: (() -> Unit)?, onEnterCode: () -> Unit, onNavigateUp: () -> Unit) {
+fun FreeUseScreen(
+    usage: FreeUsage?, onStart: (() -> Unit)?, onEnterCode: () -> Unit, onNavigateUp: () -> Unit, start: FreeStart = FreeStart.READY
+) {
     Scaffold(
         containerColor = appColors.screenBackground,
         topBar = { ScreenHeader("الاستخدام المجاني", onNavigateUp = onNavigateUp) },
         bottomBar = {
             BottomActionBar {
-                if (onStart != null) PrimaryButton("ابدأ الاستخدام المجاني", onStart, Modifier.fillMaxWidth())
+                if (start == FreeStart.NEEDS_CONNECTION) {
+                    Notice(FREE_START_NEEDS_CONNECTION, Icons.Rounded.CloudOff, Modifier.padding(bottom = 10.dp), warning = true)
+                }
+                if (onStart != null) PrimaryButton("ابدأ الاستخدام المجاني", onStart, Modifier.fillMaxWidth(), busy = start == FreeStart.WORKING)
                 else PrimaryButton("إدخال كود التفعيل", onEnterCode, Modifier.fillMaxWidth())
             }
         }
@@ -75,14 +84,18 @@ fun FreeUseScreen(usage: FreeUsage?, onStart: (() -> Unit)?, onEnterCode: () -> 
                 val limits = @Composable {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(
-                            "استخدم التطبيق بلا كود وبلا إنترنت. الحد على عدد العمليات الجديدة فقط.",
+                            "استخدم التطبيق بلا كود. الإنترنت مطلوب عند البدء فقط، والحد على عدد العمليات الجديدة وحدها.",
                             style = MaterialTheme.typography.bodyLarge, color = appColors.textSecondary
                         )
                         Limits(usage)
                         Notice(
-                            "بياناتك تبقى على هذا الجهاز ولا تُرسل إلى الخادم. عند إدخال الكود يفتح حسابك ببياناته، " +
-                                "وتبقى بيانات الاستخدام المجاني هنا منفصلة عنه.",
+                            "مبيعاتك وزبائنك وأصنافك تبقى على هذا الجهاز ولا تُرسل إلى الخادم. عند إدخال الكود ننقلها إلى حسابك " +
+                                "إن كان فارغًا، وإلا تبقى هنا منفصلة عنه.",
                             Icons.Rounded.PhoneAndroid
+                        )
+                        Text(
+                            "لحساب الحد نسجّل على الخادم اسم المحل ونوع الجهاز وعدد عملياتك في اليوم، ولا شيء غير ذلك.",
+                            style = MaterialTheme.typography.bodySmall, color = appColors.textSecondary
                         )
                     }
                 }

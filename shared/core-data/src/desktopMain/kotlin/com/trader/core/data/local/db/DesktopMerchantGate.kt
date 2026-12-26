@@ -1,5 +1,6 @@
 package com.trader.core.data.local.db
 
+import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.repository.MerchantDataGate
 import java.io.File
 import java.nio.file.Files
@@ -14,14 +15,22 @@ import java.util.Properties
 class DesktopMerchantGate(
     private val directory: File = desktopDataDirectory(),
     private val restart: () -> Unit,
-) : MerchantDataGate {
+) : MerchantDataGate, FreeDatabase {
     private val file = File(directory, "merchant.properties")
     private val firstStart = !File(directory, DESKTOP_DB_FILE).exists()
     private val values = Properties().apply { if (file.exists()) file.inputStream().use(::load) }
     private val opened = merchantDatabaseName(values.getProperty(SELECTED), values.getProperty(OWNER))
 
     /** The database this process works on. */
-    val databaseFile: File get() = File(directory, if (opened == AppDatabase.DB_NAME) DESKTOP_DB_FILE else opened)
+    val databaseFile: File get() = fileOf(opened)
+
+    private fun fileOf(name: String) = File(directory, if (name == AppDatabase.DB_NAME) DESKTOP_DB_FILE else name)
+
+    @Synchronized
+    override fun open(): AppDatabase? {
+        val name = merchantDatabaseName(FreeUse.MERCHANT, values.getProperty(OWNER))
+        return fileOf(name).takeIf { name != opened && it.exists() }?.let(::openDesktopDatabase)
+    }
 
     @Synchronized
     override fun isOpenFor(code: String) = merchantDatabaseName(code, values.getProperty(OWNER)) == opened

@@ -63,6 +63,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.savedstate.read
 import com.trader.salesmanager.ui.activation.MerchantEvent
+import com.trader.salesmanager.ui.activation.FreeStart
 import com.trader.salesmanager.ui.activation.StartupState
 import com.trader.core.domain.free.FreePeriod
 import com.trader.core.domain.free.FreeQuota
@@ -84,7 +85,7 @@ import kotlinx.coroutines.flow.flowOf
  * The seller's navigation, shared by Android and desktop: start-up gate, account alerts, bottom bar and every route.
  * [pendingNavigation] is one of [PendingNavigation]; it waits until the account may enter. [introPlayedBySystem]: the
  * system's launch screen shows the moving mark already, so it is not repeated here. [freeQuota] counts free use, which
- * [onStartFree] begins; its limits and locked pages are applied here, whichever way leads to a page.
+ * [onStartFree] begins ([freeStart] says how that goes); its limits and locked pages are applied here, whichever way leads to a page.
  */
 @Composable
 fun SellerNavHost(
@@ -98,7 +99,8 @@ fun SellerNavHost(
     welcome: WelcomeSettings? = null,
     introPlayedBySystem: Boolean = false,
     freeQuota: FreeQuota? = null,
-    onStartFree: () -> Unit = {}
+    onStartFree: () -> Unit = {},
+    freeStart: FreeStart = FreeStart.READY
 ) {
     // The account is often known in the middle of the splash's movement; the movement is short and is let finish once.
     var introPlayed by rememberSaveable { mutableStateOf(introPlayedBySystem || startupState !is StartupState.Checking) }
@@ -106,7 +108,7 @@ fun SellerNavHost(
     Box(Modifier.fillMaxSize()) {
         SellerContent(
             splash, screens, startupState, merchantEvents, onCheckStartup, onDeactivate, pendingNavigation, onNavigationHandled, welcome,
-            freeQuota, onStartFree
+            freeQuota, onStartFree, freeStart
         )
         AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(250))) {
             SplashCheckScreen(introPlayed, checking = startupState is StartupState.Checking, onIntroEnd = { introPlayed = true })
@@ -126,7 +128,8 @@ private fun SellerContent(
     onNavigationHandled: () -> Unit,
     welcome: WelcomeSettings?,
     freeQuota: FreeQuota?,
-    onStartFree: () -> Unit
+    onStartFree: () -> Unit,
+    freeStart: FreeStart
 ) {
     val navController = rememberNavController()
     var customerForm by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -365,7 +368,7 @@ private fun SellerContent(
             )
         }
         page(Screen.FreeUse.route, wide = true) {
-            FreeUseScreen(plan.usage, onStartFree.takeUnless { isFree }, plan.enterCode, onNavigateUp = { navController.navigateUp() })
+            FreeUseScreen(plan.usage, onStartFree.takeUnless { isFree }, plan.enterCode, onNavigateUp = { navController.navigateUp() }, freeStart)
         }
         page(Screen.Locked.route, listOf(navArgument("feature") { type = NavType.StringType })) { back ->
             LockedScreen(PaidFeature.valueOf(back.stringArgument("feature")), canGoBack = true)

@@ -7,8 +7,10 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 // ===================== BUILD DATABASE =====================
-fun AppDatabase.Companion.build(context: Context): AppDatabase =
-Room.databaseBuilder(context, AppDatabase::class.java, MerchantDatabaseSelector.openedName(context))
+fun AppDatabase.Companion.build(context: Context): AppDatabase = build(context, MerchantDatabaseSelector.openedName(context))
+
+internal fun AppDatabase.Companion.build(context: Context, name: String): AppDatabase =
+Room.databaseBuilder(context, AppDatabase::class.java, name)
     .addMigrations(
     MIGRATION_1_2,
     MIGRATION_2_3,

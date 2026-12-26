@@ -23,6 +23,7 @@ fun AppNavigation(
     val watcherVm: MerchantWatcherViewModel = koinViewModel()
     val context = LocalContext.current
     val startupState by activationVm.startupState.collectAsStateWithLifecycle()
+    val activation by activationVm.uiState.collectAsStateWithLifecycle()
 
     SellerNavHost(
         screens = AndroidSellerScreens,
@@ -35,6 +36,7 @@ fun AppNavigation(
         welcome = remember(context) { WelcomeSettingsImpl(context.appDataStore) },
         introPlayedBySystem = systemPlaysLaunchMark,
         freeQuota = koinInject(),
-        onStartFree = activationVm::startFree
+        onStartFree = activationVm::startFree,
+        freeStart = activation.freeStart
     )
 }

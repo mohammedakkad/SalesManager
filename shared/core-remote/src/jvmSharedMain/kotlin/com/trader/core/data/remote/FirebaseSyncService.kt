@@ -1,9 +1,9 @@
 package com.trader.core.data.remote
 
 import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.Query
 import com.google.firebase.database.ValueEventListener
 import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.Customer
@@ -31,6 +31,7 @@ import com.trader.core.domain.model.CashBox
 import com.trader.core.domain.model.CashBoxMovement
 import com.trader.core.domain.model.CashBoxMovementType
 import com.trader.core.domain.model.SyncStatus
+import com.trader.salesmanager.ui.settings.backup.BackupPayload
 import java.util.UUID
 
 class FirebaseSyncService : ActivationRemote, SyncRemote {
@@ -72,7 +73,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     /** Cached Tasks can complete without suspension, so check both sides of the read. */
-    private suspend fun DatabaseReference.snapshotWhileActive(): DataSnapshot {
+    private suspend fun Query.snapshotWhileActive(): DataSnapshot {
         currentCoroutineContext().ensureActive()
         val snapshot = get().await()
         currentCoroutineContext().ensureActive()
@@ -453,17 +454,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("cash_boxes")
             .child(box.id)
-            .setValue(
-                mapOf(
-                    "id" to box.id,
-                    "paymentMethodId" to box.paymentMethodId,
-                    "paymentMethodName" to box.paymentMethodName,
-                    "currentBalance" to box.currentBalance,
-                    "initialBalance" to box.initialBalance,
-                    "initialBalanceSetAt" to box.initialBalanceSetAt,
-                    "updatedAt" to box.updatedAt
-                )
-            ).await()
+            .setValue(box.toRemote()).await()
     }
 
     override suspend fun deleteCashBox(merchantCode: String, boxId: String) {
@@ -500,19 +491,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("cash_box_movements")
             .child(movement.id)
-            .setValue(
-                mapOf(
-                    "id" to movement.id,
-                    "cashBoxId" to movement.cashBoxId,
-                    "paymentMethodName" to movement.paymentMethodName,
-                    "type" to movement.type.name,
-                    "amountDelta" to movement.amountDelta,
-                    "balanceAfter" to movement.balanceAfter,
-                    "note" to movement.note,
-                    "relatedTransactionId" to movement.relatedTransactionId,
-                    "createdAt" to movement.createdAt
-                )
-            ).await()
+            .setValue(movement.toRemote()).await()
     }
 
     override suspend fun deleteCashBoxMovements(merchantCode: String, cashBoxId: String) {
@@ -758,7 +737,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("customers")
             .child(c.id.toString())
-            .setValue(mapOf("id" to c.id, "name" to c.name, "phone" to c.phone, "createdAt" to c.createdAt)).await()
+            .setValue(c.toRemote()).await()
     }
 
     override suspend fun deleteCustomer(merchantCode: String, id: Long) {
@@ -770,47 +749,14 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("transactions")
             .child(t.id.toString())
-            .setValue(
-                mapOf(
-                    "id" to t.id, "customerId" to t.customerId, "amount" to t.amount,
-                    "originalAmount" to t.originalAmount, "returnStatus" to t.returnStatus.name,
-                    "isPaid" to t.isPaid, "paymentType" to t.paymentType.name, "paymentMethodId" to t.paymentMethodId,
-                    "note" to t.note, "date" to t.date, "paidAt" to t.paidAt,
-                    "hasItems" to t.hasItems,
-                    "dueDate" to t.dueDate,
-                    "reminderEnabled" to t.reminderEnabled
-                )
-            ).await()
+            .setValue(t.toRemote()).await()
     }
 
     override suspend fun pushReturnInvoice(merchantCode: String, returnInvoice: ReturnInvoice, items: List<ReturnItem>) {
         if (FreeUse.isFree(merchantCode)) return
         withTimeout(8_000) {
             val ref = db.reference.child("merchants").child(merchantCode).child("return_invoices").child(returnInvoice.id)
-            ref.setValue(mapOf(
-                "id" to returnInvoice.id,
-                "originalTransactionId" to returnInvoice.originalTransactionId,
-                "returnType" to returnInvoice.returnType.name,
-                "totalRefund" to returnInvoice.totalRefund,
-                "note" to returnInvoice.note,
-                "createdAt" to returnInvoice.createdAt,
-                "merchantId" to merchantCode,
-                "items" to items.associate {
-                    it.id to mapOf(
-                        "id" to it.id,
-                        "productId" to it.productId,
-                        "productName" to it.productName,
-                        "unitId" to it.unitId,
-                        "unitLabel" to it.unitLabel,
-                        "originalQuantity" to it.originalQuantity,
-                        "returnedQty" to it.returnedQuantity,
-                        "pricePerUnit" to it.pricePerUnit,
-                        "costPricePerUnit" to it.costPricePerUnit,
-                        "totalRefund" to it.totalRefund,
-                        "lostProfit" to it.lostProfit
-                    )
-                }
-            )).await()
+            ref.setValue(returnInvoice.toRemote(merchantCode, items)).await()
         }
     }
 
@@ -822,7 +768,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     override suspend fun pushPaymentMethod(merchantCode: String, m: PaymentMethod) {
         if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("payment_methods")
-            .child(m.id.toString()).setValue(mapOf("id" to m.id, "name" to m.name, "type" to m.type.name)).await()
+            .child(m.id.toString()).setValue(m.toRemote()).await()
     }
 
     override suspend fun deletePaymentMethod(merchantCode: String, id: Long) {
@@ -834,19 +780,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         if (FreeUse.isFree(merchantCode)) return
         val ref = db.reference.child("merchants").child(merchantCode).child("invoice_items")
         items.forEach { item ->
-            ref.child(item.id).setValue(
-                mapOf(
-                    "id" to item.id,
-                    "transactionId" to item.transactionId,
-                    "productId" to item.productId,
-                    "productName" to item.productName,
-                    "unitId" to item.unitId,
-                    "unitLabel" to item.unitLabel,
-                    "quantity" to item.quantity,
-                    "pricePerUnit" to item.pricePerUnit,
-                    "totalPrice" to item.totalPrice
-                )
-            ).await()
+            ref.child(item.id).setValue(item.toRemote()).await()
         }
     }
 
@@ -903,15 +837,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         runCatching {
             db.reference.child("merchants").child(merchantCode).child("employees")
                 .child(e.id)
-                .setValue(
-                    mapOf(
-                        "id" to e.id,
-                        "name" to e.name,
-                        "pinCode" to e.pinCode,
-                        "role" to e.role.name,
-                        "createdAt" to e.createdAt
-                    )
-                ).await()
+                .setValue(e.toRemote()).await()
         }
     }
 
@@ -923,7 +849,47 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         }
     }
 
+    /**
+     * True if nobody worked in this account yet. What every account starts with does not count: the visitor, the first
+     * manager, the first payment methods and their unused boxes. Throws when the server does not answer.
+     */
+    suspend fun isEmptyAccount(merchantCode: String): Boolean {
+        val root = db.reference.child("merchants").child(merchantCode)
+        if (WORK_FAMILIES.any { root.child(it).limitToFirst(1).snapshotWhileActive().exists() }) return false
+        return root.child("customers").limitToFirst(2).snapshotWhileActive().children.none { it.key != "-1" } &&
+            root.child("employees").limitToFirst(2).snapshotWhileActive().children.none { it.key != "admin_$merchantCode" } &&
+            root.child("payment_methods").snapshotWhileActive().children.none { it.child("name").value !in FIRST_PAYMENT_METHODS } &&
+            root.child("cash_boxes").snapshotWhileActive().children.none {
+                it.child("currentBalance").value.asDouble() != 0.0 || it.child("initialBalanceSetAt").value != null
+            }
+    }
+
+    /** True if every sale of the account is one of [payload], as after an [uploadLedger] whose answer was lost. */
+    suspend fun holdsOnly(merchantCode: String, payload: BackupPayload): Boolean {
+        val ours = payload.transactions.associate { it.id to it.date }
+        return db.reference.child("merchants").child(merchantCode).child("transactions").snapshotWhileActive().children
+            .all { ours[it.key?.toLongOrNull()] == it.child("date").value.asLong() }
+    }
+
+    /** Writes everything but the catalogue in one step: the account gets all of it or nothing. */
+    suspend fun uploadLedger(merchantCode: String, payload: BackupPayload) {
+        val returned = payload.returnItems.map { it.toDomain() }.groupBy { it.returnInvoiceId }
+        val rows = buildMap<String, Any> {
+            payload.customers.filter { it.id != -1L }.forEach { put("customers/${it.id}", it.toDomain().toRemote()) }
+            payload.paymentMethods.forEach { put("payment_methods/${it.id}", it.toDomain().toRemote()) }
+            payload.transactions.forEach { put("transactions/${it.id}", it.toDomain().toRemote()) }
+            payload.invoiceItems.forEach { put("invoice_items/${it.id}", it.toDomain().toRemote()) }
+            payload.returnInvoices.forEach { put("return_invoices/${it.id}", it.toDomain().toRemote(merchantCode, returned[it.id].orEmpty())) }
+            payload.cashBoxes.forEach { put("cash_boxes/${it.id}", it.toDomain().toRemote()) }
+            payload.cashBoxMovements.forEach { put("cash_box_movements/${it.id}", it.toDomain().toRemote()) }
+            payload.employees.forEach { put("employees/${it.id}", it.toDomain().toRemote()) }
+        }
+        db.reference.child("merchants").child(merchantCode).updateChildren(rows).await()
+    }
+
     companion object {
+        private val WORK_FAMILIES = listOf("transactions", "invoice_items", "return_invoices", "cash_box_movements")
+        private val FIRST_PAYMENT_METHODS = setOf<Any?>("كاش", "بنك", "محفظة")
         private val TRANSACTION_FINANCIAL_FIELDS = setOf("amount", "originalAmount")
         private val INVOICE_FINANCIAL_FIELDS = setOf("quantity", "pricePerUnit", "totalPrice")
         private val RETURN_FINANCIAL_FIELDS = setOf("totalRefund")

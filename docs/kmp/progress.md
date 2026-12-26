@@ -249,16 +249,32 @@ what is included; free use starts from there, without a code and without a conne
 - **Needs a code** (`PaidFeature`): reports, PDF/Excel/printing, cash boxes, stocktaking, synchronization between devices, backup,
   support. `SellerNavHost` puts the locked page in the place of these pages whichever way leads to them; exports are stopped by
   `Plan.use`. The entries stay visible with a lock.
-- **No server.** The identity is `FreeUse.MERCHANT`, never a code. Each remote class answers for it on the device.
+- **No account.** The identity is `FreeUse.MERCHANT`, never a code. Each remote class answers for it on the device.
   `FreeUseRemoteTest` calls every function of the remote interfaces with mocks that fail when Firebase is asked for anything, so a
-  function that is added later is covered too. No change to the Firebase data shape and no change to the Room schema.
-- **Own database**, through the same gate that separates merchants. Free use never takes over rows whose owner is not known. A
-  code opens the database of its account; the free data stays in its own file, and "free use" on the page of the code opens it again.
+  function that is added later is covered too. No change to the Room schema.
+- **Own database**, through the same gate that separates merchants. Free use never takes over rows whose owner is not known.
 - **Cash boxes** that were made before anyone signed in are given to free use (`CashBoxDao.claimUnused`): for an account the server
   sends them, here nothing would.
 
-Limits of this design: the limits live on the device, so clearing the app's data starts them again; the admin app does not see
-free users; the free data does not move into the account of a later code (it needs the owner's decision, ids could collide).
+Owner request, 26 December 2026:
+
+- **The data moves into the account of the code** (`FreeDataMoveImpl`), if that account is still empty, on the device and on the
+  server. The server gets everything first (`uploadCatalog`, then the sales, customers and money in one write), then the database
+  of the account gets the same rows, marked as synced. A move that was interrupted is recognised by its own rows and finished. If
+  the server cannot be asked, nobody is signed in and the code can be entered again. An account that has data is left as it is;
+  the free data then stays in its own file. Contract tests against the emulator: `FreeDataMoveContractTest` (4), one of them signs
+  a second device in and compares.
+- **Free users are registered** (`FreeRegistrationImpl`, `FreeUserService`): `free_users/{device}` in the Realtime Database, with
+  the name of the shop, the kind of device, the version and the number of sales of each of the last 35 days. Nothing else is sent,
+  and the page of free use says so. The key is a SHA-256 of an identifier that survives clearing the application's data
+  (`DeviceIdentity`: ANDROID_ID, or the machine id of Windows). The first start asks the server once, so that a device that used up
+  its sales gets no new ones; after that free use works without a connection. The admin app shows them ("free users"), those that
+  reached a limit first. Contract tests: `FreeUserContractTest` (4).
+- **Rules.** `free_users` needs a rule of its own on the live project (emulator version: `shared/core-remote/emulator/
+  database.rules.json`). Until it is published the server refuses the path and free use goes on with the limits of the device
+  only (`aClosedRegisterStopsNobody`).
+
+Limits of this design: a factory reset (or reinstalling Windows) gives a new identifier; the counts are what the device reports.
 
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  

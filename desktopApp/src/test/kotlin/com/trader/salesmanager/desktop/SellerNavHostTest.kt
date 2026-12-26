@@ -24,12 +24,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.trader.salesmanager.ui.activation.MerchantEvent
+import com.trader.salesmanager.ui.activation.FreeStart
 import com.trader.salesmanager.ui.activation.StartupState
 import com.trader.salesmanager.ui.inventory.list.StockFilter
 import com.trader.salesmanager.ui.navigation.PendingNavigation
@@ -63,6 +65,7 @@ class SellerNavHostTest {
     private var startup by mutableStateOf<StartupState>(StartupState.Proceed)
     private var pending by mutableStateOf<String?>(null)
     private var deactivated = 0
+    private var freeStart by mutableStateOf(FreeStart.READY)
 
     private var welcome: WelcomeSettings? = null
     private var introPlayedBySystem = false
@@ -77,7 +80,7 @@ class SellerNavHostTest {
         ui.setContent {
             Box(Modifier.requiredSize(width, 700.dp)) {
                 SellerNavHost(screens, startup, events, {}, { deactivated++ }, pending, { pending = null }, welcome, introPlayedBySystem,
-                    quota, { startup = StartupState.ProceedFree })
+                    quota, { if (freeStart == FreeStart.READY) startup = StartupState.ProceedFree }, freeStart)
             }
         }
         ui.waitForIdle()
@@ -244,6 +247,18 @@ class SellerNavHostTest {
         startup = StartupState.NeedActivation
         ui.waitForIdle()
         ui.onNodeWithText("تخطّي").assertDoesNotExist()
+    }
+
+    @Test fun theFirstStartOfFreeUseSaysThatItNeedsAConnection() {
+        startup = StartupState.NeedActivation
+        freeStart = FreeStart.WORKING
+        open()
+        ui.runOnIdle { screens.freeUse() }
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").assertDoesNotExist() // the button shows that it is at work
+        ui.runOnIdle { freeStart = FreeStart.NEEDS_CONNECTION }
+        ui.onNodeWithText("اتصل بالإنترنت لتبدأ", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").assertIsDisplayed()
+        ui.onNodeWithText("نسجّل على الخادم اسم المحل", substring = true).assertExists()
     }
 
     @Test fun freeUseStartsFromThePageOfTheCodeAfterItsLimitsAreShown() {

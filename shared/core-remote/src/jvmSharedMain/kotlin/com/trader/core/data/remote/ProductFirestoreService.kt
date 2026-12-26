@@ -1,8 +1,10 @@
 package com.trader.core.data.remote
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.trader.core.domain.free.FreeUse
 import com.trader.core.domain.model.*
+import com.trader.salesmanager.ui.settings.backup.BackupPayload
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.tasks.await
@@ -71,6 +73,23 @@ class ProductFirestoreService : ProductRemote {
             )
         }
         batch.commit().await()
+    }
+
+    /** Throws when the server does not answer; what this device remembers is no answer. */
+    suspend fun isEmptyCatalog(merchantId: String): Boolean = listOf("products", "stock_movements", "invoice_items").all {
+        merchantRef(merchantId).collection(it).limit(1).get(Source.SERVER).await().isEmpty
+    }
+
+    /** Safe to repeat: every row keeps its id. */
+    suspend fun uploadCatalog(merchantId: String, payload: BackupPayload) {
+        val merchant = merchantRef(merchantId)
+        val rows = payload.products.map { merchant.collection("products").document(it.id) to it.toDomain().toMap() } +
+            payload.productUnits.map { unitsRef(merchantId, it.productId).document(it.id) to it.toDomain().toMap() } +
+            payload.stockMovements.map { merchant.collection("stock_movements").document(it.id) to it.toDomain().toMap() } +
+            payload.invoiceItems.map { merchant.collection("invoice_items").document(it.id) to it.toDomain().toMap() }
+        rows.chunked(MAX_BATCH).forEach { part ->
+            db.batch().apply { part.forEach { (document, row) -> set(document, row) } }.commit().await()
+        }
     }
 
     // ── سحب كامل عند إعادة التثبيت / التفعيل ────────────────────
@@ -219,4 +238,8 @@ class ProductFirestoreService : ProductRemote {
         "quantity" to quantity, "pricePerUnit" to pricePerUnit,
         "totalPrice" to totalPrice, "merchantId" to merchantId
     )
+
+    private companion object {
+        const val MAX_BATCH = 400
+    }
 }

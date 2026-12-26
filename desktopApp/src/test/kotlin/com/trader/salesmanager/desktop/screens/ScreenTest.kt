@@ -18,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.jetbrains.skia.Image
 import org.junit.After
@@ -35,12 +34,12 @@ abstract class ScreenTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val main = UnconfinedTestDispatcher()
 
-    // The outermost rule: what a test opened is closed first. An event that arrived while the main thread was exchanged failed
-    // the next test.
+    // The outermost rule: what a test opened is closed first. The next test brings its own main thread, and until then this one
+    // stays: the window's own takes a while to be created, and an event of Firebase that arrived meanwhile stopped its database
+    // for all tests after it.
     @OptIn(ExperimentalCoroutinesApi::class)
     @get:Rule(order = -10) val mainThread = object : ExternalResource() {
         override fun before() = Dispatchers.setMain(main)
-        override fun after() = Dispatchers.resetMain()
     }
 
     @Before fun prepareScreen() {

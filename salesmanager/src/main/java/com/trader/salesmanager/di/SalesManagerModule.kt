@@ -60,14 +60,15 @@ val salesManagerModule = module {
     single<androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>> {
         androidContext().appDataStore
     }
-    single<com.trader.core.domain.repository.MerchantDataGate> {
-        com.trader.core.data.local.db.MerchantDatabaseSelector(androidContext())
-    }
+    single { com.trader.core.data.local.db.MerchantDatabaseSelector(androidContext()) }
+    single { com.trader.core.data.device.androidDeviceIdentity(androidContext()) }
+    single<com.trader.core.domain.repository.MerchantDataGate> { get<com.trader.core.data.local.db.MerchantDatabaseSelector>() }
+    single<com.trader.core.data.local.db.FreeDatabase> { get<com.trader.core.data.local.db.MerchantDatabaseSelector>() }
     single { com.trader.salesmanager.sales.outbox.SaleOutboxLifecycle(androidContext(), get(), get()) }
 
     // ── ViewModels ───────────────────────────────────────────────
     viewModel {
-        ActivationViewModel(get(), get(), com.trader.core.data.repository.ConfirmedAccountImpl(get(), System::currentTimeMillis))
+        ActivationViewModel(get(), get(), com.trader.core.data.repository.ConfirmedAccountImpl(get(), System::currentTimeMillis), get(), get())
     }
     viewModel {
         ExportViewModel()

@@ -2,7 +2,9 @@ package com.trader.salesmanager.desktop
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.trader.core.data.device.desktopDeviceIdentity
 import com.trader.core.data.local.db.AppDatabase
+import com.trader.core.data.local.db.FreeDatabase
 import com.trader.core.domain.repository.MerchantDataGate
 import com.trader.core.util.ConnectivityStatus
 import com.trader.salesmanager.di.sellerDataModule
@@ -24,7 +26,9 @@ fun sellerGraph(
         single { database }
         single { store }
         single { gate }
+        (gate as? FreeDatabase)?.let { free -> single { free } }
         single { connectivity }
+        single { desktopDeviceIdentity() }
         single { DesktopUpdates() }
     }, overrides)
 }.koin

@@ -64,6 +64,9 @@ interface SaleOutboxDao {
     /** Sales written since [since], including those that were deleted afterwards. */
     @Query("SELECT COUNT(*) FROM sale_outbox WHERE merchantId = :merchant AND eventType = 'CREATE' AND createdAt >= :since")
     suspend fun createdSince(merchant: String, since: Long): Int
+    /** The time of every sale that [createdSince] counts. */
+    @Query("SELECT createdAt FROM sale_outbox WHERE merchantId = :merchant AND eventType = 'CREATE' AND createdAt >= :since")
+    suspend fun creationTimes(merchant: String, since: Long): List<Long>
     @Query("DELETE FROM sale_outbox")
     suspend fun deleteAll()
 }

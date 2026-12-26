@@ -1,5 +1,6 @@
 package com.trader.salesmanager.desktop
 
+import com.trader.salesmanager.sales.EarlierFreeUse
 import com.trader.salesmanager.sales.SaleCommands
 import com.trader.core.data.repository.WelcomeSettingsImpl
 import com.trader.core.domain.model.Transaction
@@ -109,7 +110,10 @@ class SellerAppTest : ScreenTest() {
         waitFor(if (signedIn) "الرئيسية" else "تفعيل التطبيق")
     }
 
-    private fun waitFor(text: String) = ui.waitUntil(10_000) {
+    /** What the register of free use answers about a computer that is new to it. */
+    private fun answerOfTheRegister() = runBlocking { graph!!.get<EarlierFreeUse>().remember(emptyMap()) }
+
+    private fun waitFor(text: String) = ui.waitUntil(20_000) {
         passTime(400) // the lists wait a moment for the end of a search text
         ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
@@ -136,12 +140,16 @@ class SellerAppTest : ScreenTest() {
         }
     }
 
-    /** With the real account, chat and server classes: free use has to work where no server answers. */
+    /** With the real account, chat and server classes: the first start asks the server; after it free use has to work where none answers. */
     @Test fun freeUseGoesFromThePageOfTheCodeToItsLastSaleOfTheDay() {
         start(signedIn = false)
         ui.onNodeWithText("الاستخدام المجاني").performScrollTo().performClick()
         waitFor("ابدأ الاستخدام المجاني")
         picture("app-free-use")
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").performClick()
+        waitFor("اتصل بالإنترنت لتبدأ. بعد أول مرة يعمل الاستخدام المجاني بلا اتصال.")
+        picture("app-free-use-offline")
+        answerOfTheRegister()
         ui.onNodeWithText("ابدأ الاستخدام المجاني").performClick()
         waitFor("بقي لك 10 عمليات اليوم")
         ui.onNodeWithContentDescription("الدعم الفني").assertDoesNotExist()
@@ -173,6 +181,7 @@ class SellerAppTest : ScreenTest() {
         ui.onNodeWithText("الاستخدام المجاني").performScrollTo().performClick()
         waitFor("ابدأ الاستخدام المجاني")
         picture("phone-free-use")
+        answerOfTheRegister()
         ui.onNodeWithText("ابدأ الاستخدام المجاني").performClick()
         waitFor("بقي لك 10 عمليات اليوم")
         picture("phone-free-home")

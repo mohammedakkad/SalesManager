@@ -17,8 +17,14 @@ import kotlinx.coroutines.runBlocking
 class MerchantDatabaseSelector(
     context: Context,
     private val restart: (Context) -> Unit = ::restartApplication,
-) : MerchantDataGate {
+) : MerchantDataGate, FreeDatabase {
     private val context = context.applicationContext
+
+    override fun open(): AppDatabase? {
+        val name = merchantDatabaseName(FreeUse.MERCHANT, preferences(context).getString(OWNER, null))
+        if (name == openedName(context) || !context.getDatabasePath(name).exists()) return null
+        return AppDatabase.build(context, name)
+    }
 
     override fun isOpenFor(code: String): Boolean =
         merchantDatabaseName(code, preferences(context).getString(OWNER, null)) == openedName(context)

@@ -44,9 +44,10 @@ fun SellerApp(koin: Koin, input: ComputerInput = ComputerInput(), pendingNavigat
     val screens = remember(koin) { DesktopSellerScreens(koin) { messages.trySend(it) } }
     CompositionLocalProvider(LocalComputerInput provides input) {
     AppFrame(theme, messages) {
-        val activation = koin.screenModel { ActivationViewModel(get(), get(), ConfirmedAccountImpl(get(), System::currentTimeMillis)) }
+        val activation = koin.screenModel { ActivationViewModel(get(), get(), ConfirmedAccountImpl(get(), System::currentTimeMillis), get(), get()) }
         val watcher = koin.screenModel { MerchantWatcherViewModel(get()) }
         val startup by activation.startupState.collectAsStateWithLifecycle()
+        val state by activation.uiState.collectAsStateWithLifecycle()
         SellerNavHost(
             screens = screens,
             startupState = startup,
@@ -57,7 +58,8 @@ fun SellerApp(koin: Koin, input: ComputerInput = ComputerInput(), pendingNavigat
             onNavigationHandled = onNavigationHandled,
             welcome = remember(koin) { WelcomeSettingsImpl(koin.get()) },
             freeQuota = remember(koin) { koin.get<FreeQuota>() },
-            onStartFree = activation::startFree
+            onStartFree = activation::startFree,
+            freeStart = state.freeStart
         )
     }
     }

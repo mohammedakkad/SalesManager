@@ -18,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 
 /** The limits of free use on the real journal of sales. */
@@ -84,6 +85,17 @@ class FreeQuotaTest {
         assertEquals(FreePeriod.MONTH, assertFailsWith<FreeLimitReached> { quota.requireRoom() }.period)
         today = calendar(2030, Calendar.FEBRUARY, 1)
         quota.requireRoom()
+    }
+
+    @Test fun whatTheServerRemembersCountsBesideTheJournal() = runBlocking {
+        val earlier = mapOf("2030-01-16" to 7, "2030-01-15" to 10, "2030-01-13" to 4, "2029-12-31" to 50)
+        val cleared = FreeQuotaImpl(journal, flowOf(earlier)) { today.clone() as Calendar }
+        soldOn(today, 2)
+        assertEquals(FreeUsage(day = 9, week = 19, month = 23), cleared.observe().first())
+        soldOn(today, 1)
+        assertEquals(FreePeriod.DAY, assertFailsWith<FreeLimitReached> { cleared.requireRoom() }.period)
+        today = calendar(2030, Calendar.FEBRUARY, 1)
+        assertEquals(FreeUsage(0, 0, 0), cleared.observe().first())
     }
 
     @Test fun theClockCannotBeUsedToGetMore() = runBlocking {

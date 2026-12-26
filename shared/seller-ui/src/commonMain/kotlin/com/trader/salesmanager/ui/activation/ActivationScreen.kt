@@ -9,6 +9,9 @@ import com.trader.salesmanager.ui.start.StartGreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +41,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trader.core.domain.free.FreeMove
+import com.trader.salesmanager.ui.components.PrimaryButton
+import com.trader.salesmanager.ui.free.FREE_START_NEEDS_CONNECTION
 import com.trader.salesmanager.ui.free.LocalPlan
+import com.trader.salesmanager.ui.free.digits
 import com.trader.salesmanager.ui.theme.appColors
 
 @Composable
@@ -56,9 +63,10 @@ fun ActivationScreen(
         if (uiState.isSuccess) onActivated()
     }
 
-    LaunchedEffect(uiState.error, uiState.showNoInternetSnackbar) {
+    LaunchedEffect(uiState.error, uiState.showNoInternetSnackbar, uiState.freeStart) {
         val message = when {
             uiState.showNoInternetSnackbar -> "لا يوجد اتصال بالإنترنت."
+            uiState.freeStart == FreeStart.NEEDS_CONNECTION -> FREE_START_NEEDS_CONNECTION
             else -> uiState.error ?: return@LaunchedEffect
         }
         snackbarHostState.showSnackbar(message)
@@ -75,6 +83,10 @@ fun ActivationScreen(
                 Text("إدارة مبيعاتك بذكاء وسهولة", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(0.8f))
             }
         }) {
+            uiState.move?.let { move ->
+                MoveOutcome(move, viewModel::onMoveRead)
+                return@StartFrame
+            }
             Text("أدخل كود التفعيل", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(4.dp))
             Text(
@@ -106,7 +118,13 @@ fun ActivationScreen(
                     CircularProgressIndicator(Modifier.size(18.dp), color = appColors.textSecondary, strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
                 }
-                Text(if (uiState.isLoading) "جاري التحقق..." else "تفعيل التطبيق", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        uiState.isOpening -> "جاري فتح حسابك..."
+                        uiState.isLoading -> "جاري التحقق..."
+                        else -> "تفعيل التطبيق"
+                    }, style = MaterialTheme.typography.titleMedium
+                )
             }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
@@ -124,4 +142,31 @@ fun ActivationScreen(
         // At the top: on a phone the button to try again is at the bottom.
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
     }
+}
+
+/** The account is open; this says where the data of free use is now. */
+@Composable
+private fun ColumnScope.MoveOutcome(move: FreeMove, onRead: () -> Unit) {
+    val moved = move as? FreeMove.Moved
+    Text(
+        if (moved != null) "انتقلت بياناتك إلى حسابك" else "في حسابك بيانات سابقة",
+        style = MaterialTheme.typography.headlineMedium
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        if (moved != null) "كل ما كتبته في الاستخدام المجاني محفوظ الآن في حسابك على الخادم."
+        else "لذلك لم نخلط بها بيانات الاستخدام المجاني. بقيت كما هي على هذا الجهاز، وتجدها إن سجّلت الخروج وعدت إلى الاستخدام المجاني.",
+        style = MaterialTheme.typography.bodyMedium, color = appColors.textSecondary
+    )
+    Spacer(Modifier.height(20.dp))
+    if (moved != null) {
+        listOf("العمليات" to moved.sales, "الزبائن" to moved.customers, "الأصناف" to moved.products).forEach { (name, count) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(digits(count), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+    PrimaryButton("متابعة إلى حسابي", onRead, Modifier.fillMaxWidth())
 }

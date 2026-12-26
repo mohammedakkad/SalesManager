@@ -68,11 +68,17 @@ class ActivationRepositoryImpl(
     override suspend fun saveActivationStatus(activated: Boolean, code: String) {
         // Signing in while another merchant's database is open would write this merchant's data into it.
         if (activated && code.isNotEmpty()) check(dataGate.isOpenFor(code)) { "Restart before signing in" }
+        var alreadyHere = false
         store.edit {
             it[IS_ACTIVATED] = activated
             it[MERCHANT_CODE] = code
+            if (activated && code.isNotEmpty()) {
+                alreadyHere = it[FreeDataMoveImpl.JUST_MOVED] == true
+                it.remove(FreeDataMoveImpl.JUST_MOVED)
+                it[FreeDataMoveImpl.FREE_USE_ENDED] = true
+            }
         }
-        if (activated && code.isNotEmpty()) {
+        if (activated && code.isNotEmpty() && !alreadyHere) {
             fetchAndStoreAllData(code)
         }
     }
@@ -290,6 +296,7 @@ class ActivationRepositoryImpl(
         store.edit {
             it[IS_ACTIVATED] = true
             it[MERCHANT_CODE] = FreeUse.MERCHANT
+            it.remove(FreeDataMoveImpl.FREE_USE_ENDED)
         }
     }
 
