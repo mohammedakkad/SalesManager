@@ -107,11 +107,11 @@ fun SalesTrendChart(
     }
 }
 
-/** Whole steps of 1, 2 or 5 times a power of ten that include zero and every value: about four up to the largest one. */
-internal fun chartAxis(values: List<Double>): List<Double> {
+/** Whole steps of 1, 2 or 5 times a power of ten that include zero and every value: about [steps] up to the largest one. */
+internal fun chartAxis(values: List<Double>, steps: Int = 4): List<Double> {
     val max = maxOf(0.0, values.maxOrNull() ?: 0.0)
     val min = minOf(0.0, values.minOrNull() ?: 0.0)
-    val rough = ((max - min) / 4).coerceAtLeast(1.0)
+    val rough = ((max - min) / steps).coerceAtLeast(1.0)
     val power = 10.0.pow(floor(log10(rough)))
     val step = (listOf(1.0, 2.0, 5.0).firstOrNull { it * power >= rough } ?: 10.0) * power
     val last = ceil(max / step).toInt().coerceAtLeast(1)

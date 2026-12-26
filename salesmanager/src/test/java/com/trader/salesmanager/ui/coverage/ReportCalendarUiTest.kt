@@ -28,8 +28,7 @@ class ReportCalendarUiTest:OfflineSellerUiTest() {
         val vm=mockk<ReportsViewModel>(relaxed=true);every{vm.uiState} returns MutableStateFlow(ReportsUiState(isLoading=false,calendarMonth=0,calendarYear=2026,dayTotals=mapOf(2 to 50.0)))
         show{ReportsScreen({},viewModel=vm)}
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("يناير"))
-        val arrows=ui.onNodeWithText("يناير").onParent().onChildren().filter(hasClickAction())
-        arrows[0].performClick();arrows[1].performClick();verify{vm.prevMonth();vm.nextMonth()}
+        ui.onNodeWithContentDescription("الشهر السابق").performClick();ui.onNodeWithContentDescription("الشهر التالي").performClick();verify{vm.prevMonth();vm.nextMonth()}
         ui.onNode(hasText("2") and hasClickAction()).performClick();verify{vm.selectDay(2)}
     }
 }

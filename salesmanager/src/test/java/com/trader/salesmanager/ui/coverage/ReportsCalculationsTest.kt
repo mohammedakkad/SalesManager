@@ -57,6 +57,26 @@ class ReportsCalculationsTest {
         vm.nextMonth();advanceUntilIdle();val report=vm.buildMonthlyReportData("متجر")
         assertEquals("متجر",report.storeName);assertEquals(300.0,report.totalSales,0.0);assertEquals(75.0,report.netProfit,0.0)
     }
+    @Test fun goingBackMovesTheFiguresTheChartAndTheMonthOfTheFileTogether()=runTest(dispatcher) {
+        fun daysAgo(days:Int)=time(12)-days*86400000L
+        rows.value=rows.value+listOf(Transaction(8,1,"نقد",40.0,isPaid=true,date=daysAgo(1)),Transaction(9,1,"نقد",7.0,isPaid=false,date=daysAgo(2)))
+        advanceUntilIdle();vm.setPeriod(ReportPeriod.TODAY);advanceUntilIdle()
+        val today=vm.uiState.value
+        assertEquals(300.0,today.totalAmount,0.0);assertEquals(0,today.periodsBack);assertEquals(300.0,today.bars.sumOf{it.total},0.0)
+        vm.laterPeriod();advanceUntilIdle();assertEquals("there is nothing after the running period",0,vm.uiState.value.periodsBack)
+        vm.earlierPeriod();advanceUntilIdle()
+        val yesterday=vm.uiState.value
+        assertEquals(40.0,yesterday.totalAmount,0.0);assertEquals(10.0,yesterday.netProfit,0.0);assertEquals(40.0,yesterday.paidAmount,0.0)
+        assertEquals(EarlierPeriod(7.0,1.75),yesterday.earlier);assertEquals(listOf(com.trader.core.util.format.AppNumberFormat.number(12,"%d")),yesterday.bars.filter{it.count>0}.map{it.label})
+        assertEquals("the debts are those of now",57.0,yesterday.topDebtors.sumOf{it.amount},0.0)
+        vm.setPeriod(ReportPeriod.MONTH);vm.selectDay(1);vm.earlierPeriod();advanceUntilIdle()
+        val expected=Calendar.getInstance().apply{set(Calendar.DAY_OF_MONTH,1);add(Calendar.MONTH,-1)}
+        val before=vm.uiState.value
+        assertEquals(expected.get(Calendar.MONTH) to expected.get(Calendar.YEAR),before.calendarMonth to before.calendarYear)
+        assertNull(before.selectedDay);assertTrue(before.isMonthlyReportReady)
+        assertEquals(expected.getActualMaximum(Calendar.DAY_OF_MONTH),before.bars.size)
+        assertEquals("the file and the page have the same sum",before.totalAmount,before.monthlyReportTotals.totalSales,0.0)
+    }
     @Test fun periodChangesAndLiveRowsRecomputeTotalsWithoutLosingAnalytics()=runTest(dispatcher) {
         advanceUntilIdle()
         for(period in ReportPeriod.values()) { vm.setPeriod(period);advanceUntilIdle();assertEquals(period,vm.uiState.value.period) }

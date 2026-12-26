@@ -99,7 +99,7 @@ class ScreenRecompositionAuditTest : RecompositionAuditFixture() {
     @Test fun reports() {
         val (vm, _) = fake<ReportsViewModel>(mapOf("uiState" to ReportsUiState(isLoading = false, totalAmount = 5400.0, paidAmount = 4100.0,
             unpaidAmount = 1300.0, txCount = 48, netProfit = 980.75,
-            dailySales = listOf(DaySalesEntry("01/01", 300.0, 200.0), DaySalesEntry("02/01", 120.0, 120.0)),
+            bars = listOf(SalesBar("1", "1 يناير", 300.0, 200.0, 60.0, 9), SalesBar("2", "2 يناير", 120.0, 120.0, 20.0, 4)),
             paymentShares = listOf(PaymentShare("نقد", 70.0), PaymentShare("دين", 30.0)),
             salesProfitLast7Days = listOf(SalesProfitDayEntry("01/01", 300.0, 60.0)))))
         measure("reports") { ReportsScreen({}, viewModel = vm) }

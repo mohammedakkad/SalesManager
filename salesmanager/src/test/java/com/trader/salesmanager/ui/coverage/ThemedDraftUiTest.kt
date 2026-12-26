@@ -59,6 +59,7 @@ class ThemedDraftUiTest:AppThemeUiFixture() {
             calendarYear=2026,calendarMonth=0,monthlyReportYear=2026,monthlyReportMonth=0,isMonthlyReportLoading=false,monthlyReportTotals=FinancialReportTotals(300.0,50.0),selectedDay=3))
         every{vm.uiState} returns state
         showApp{ReportsScreen({},viewModel=vm)}
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("مشاركة PDF"))
         ui.onNodeWithText("مشاركة PDF").assertIsEnabled()
         dark(true);ui.onNodeWithText("مشاركة PDF").assertIsEnabled()
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("لا توجد عمليات في هذا اليوم"))

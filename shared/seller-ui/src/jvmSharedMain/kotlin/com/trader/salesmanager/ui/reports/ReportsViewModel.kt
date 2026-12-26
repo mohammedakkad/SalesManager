@@ -37,6 +37,9 @@ enum class ReportPeriod {
 }
 
 data class DaySalesEntry(val label: String, val total: Double, val paid: Double)
+/** What a sale that nothing was received for yet counts as among the payment methods. */
+internal const val ON_CREDIT = "دين"
+
 data class CustomerRank(val name: String, val amount: Double)
 data class PaymentShare(val name: String, val amount: Double)
 data class SalesProfitDayEntry(val label: String, val sales: Double, val profit: Double)
@@ -49,6 +52,15 @@ data class TimeOfDayAnalysis(
 
 data class ReportsUiState(
     val period: ReportPeriod = ReportPeriod.MONTH,
+    /** 0 is the running period, 1 the one before it. */
+    val periodsBack: Int = 0,
+    val periodStart: Long = 0,
+    val periodEnd: Long = 0,
+    /** The columns of the period's chart: its days, or the hours of a single day. */
+    val bars: List<SalesBar> = emptyList(),
+    /** All days of the period together, by hour. */
+    val hours: List<SalesBar> = emptyList(),
+    val earlier: EarlierPeriod? = null,
     val totalAmount: Double = 0.0,
     val paidAmount: Double = 0.0,
     val unpaidAmount: Double = 0.0,
@@ -77,6 +89,9 @@ data class ReportsUiState(
     val todayAnalysis: TimeOfDayAnalysis = TimeOfDayAnalysis(),
     val isLoading: Boolean = true
 ) {
+    /** The days this is about, in words: "ديسمبر 2026". */
+    val periodName: String get() = if (periodEnd > 0) periodTitle(period, periodStart, periodEnd) else ""
+
     val isMonthlyReportReady: Boolean
         get() = !isMonthlyReportLoading &&
             monthlyReportMonth == calendarMonth &&
@@ -92,7 +107,8 @@ class ReportsViewModel(
     private val calculation: CoroutineContext = EmptyCoroutineContext
 ) : ViewModel() {
 
-    private val _period = MutableStateFlow(ReportPeriod.MONTH)
+    /** The period, and how many periods ago. */
+    private val _period = MutableStateFlow(ReportPeriod.MONTH to 0)
     private val _calendarMonth = MutableStateFlow(Calendar.getInstance().get(Calendar.MONTH))
     private val _calendarYear = MutableStateFlow(Calendar.getInstance().get(Calendar.YEAR))
     private val _selectedDay = MutableStateFlow<Int?>(null)
@@ -100,13 +116,16 @@ class ReportsViewModel(
     private val _uiState = MutableStateFlow(ReportsUiState())
     val uiState: StateFlow<ReportsUiState> = _uiState.asStateFlow()
 
-    private data class PeriodFinancials(
+    private class PeriodFinancials(
         val period: ReportPeriod,
-        val totals: FinancialReportTotals
+        val back: Int,
+        val range: Pair<Long, Long>,
+        val totals: FinancialReportTotals,
+        val earlier: FinancialReportTotals,
+        val days: List<DailySalesProfit>
     )
 
     private data class AdvancedAnalyticsState(
-        val netProfit: Double,
         val inventoryValue: InventoryValue,
         val debtAging: DebtAging,
         val salesProfitLast7Days: List<SalesProfitDayEntry>,
@@ -120,10 +139,14 @@ class ReportsViewModel(
         val dailySalesProfit: List<DailySalesProfit>
     )
 
-    private val periodFinancials = _period.flatMapLatest { period ->
-        val (start, end) = periodRange(period)
-        reportsRepo.observeFinancialReportTotals(start, end)
-            .map { totals -> PeriodFinancials(period, totals) }
+    private val periodFinancials = _period.flatMapLatest { (period, back) ->
+        val range = periodRange(period, back)
+        val earlier = earlierRange(period, back)
+        combine(
+            reportsRepo.observeFinancialReportTotals(range.first, range.second),
+            reportsRepo.observeFinancialReportTotals(earlier.first, earlier.second),
+            reportsRepo.observeDailySalesProfit(range.first, range.second, TimeZone.getDefault().getOffset(range.first).toLong())
+        ) { totals, before, days -> PeriodFinancials(period, back, range, totals, before, days) }
     }
 
     private val lastSevenDaysSalesProfit = reportsRepo
@@ -184,7 +207,6 @@ class ReportsViewModel(
                             current.monthlyReportYear == baseState.calendarYear
                     baseState.copy(
                         isLoading = false,
-                        netProfit = current.netProfit,
                         inventoryCostValue = current.inventoryCostValue,
                         inventorySaleValue = current.inventorySaleValue,
                         debtAging = current.debtAging,
@@ -219,14 +241,12 @@ class ReportsViewModel(
     private fun observeAdvancedAnalytics() {
         viewModelScope.launch {
             combine(
-                periodFinancials,
                 reportsRepo.observeInventoryValue(),
                 debtAging,
                 lastSevenDaysSalesProfit,
                 calendarReport
-            ) { financials, inventoryValue, debtAgingValue, salesProfit, monthlyReport ->
+            ) { inventoryValue, debtAgingValue, salesProfit, monthlyReport ->
                 AdvancedAnalyticsState(
-                    netProfit = financials.totals.netProfit,
                     inventoryValue = inventoryValue,
                     debtAging = debtAgingValue,
                     salesProfitLast7Days = salesProfit,
@@ -235,7 +255,6 @@ class ReportsViewModel(
             }.collect { analytics ->
                 _uiState.update { current ->
                     current.copy(
-                        netProfit = analytics.netProfit,
                         inventoryCostValue = analytics.inventoryValue.costValue,
                         inventorySaleValue = analytics.inventoryValue.saleValue,
                         debtAging = analytics.debtAging,
@@ -259,7 +278,7 @@ class ReportsViewModel(
         selectedDay: Int?
     ): ReportsUiState {
         val period = periodFinancials.period
-        val (start, end) = periodRange(period)
+        val (start, end) = periodFinancials.range
         val filtered = transactions.filter { it.date in start..end }
 
         val dayTotals = buildDayTotals(transactions, month, year)
@@ -278,8 +297,16 @@ class ReportsViewModel(
             buildTodayAnalysis(transactions)
         }
 
+        val hours = hourBars(filtered)
         return buildState(filtered, transactions, period).copy(
+            periodsBack = periodFinancials.back,
+            periodStart = start,
+            periodEnd = end,
+            bars = if (period == ReportPeriod.TODAY) hours else dayBars(period, start, end, filtered, periodFinancials.days),
+            hours = hours,
+            earlier = EarlierPeriod(periodFinancials.earlier.totalSales, periodFinancials.earlier.netProfit),
             totalAmount = periodFinancials.totals.totalSales,
+            netProfit = periodFinancials.totals.netProfit,
             calendarMonth = month,
             calendarYear = year,
             selectedDay = selectedDay,
@@ -291,7 +318,23 @@ class ReportsViewModel(
     }
 
     fun setPeriod(p: ReportPeriod) {
-        _period.value = p
+        _period.value = p to 0
+    }
+
+    fun earlierPeriod() = movePeriod(1)
+
+    fun laterPeriod() = movePeriod(-1)
+
+    /** The calendar opens the month that is being read, so that its file is the one of that month. */
+    private fun movePeriod(by: Int) {
+        val (period, back) = _period.value
+        if (back + by < 0) return
+        _period.value = period to back + by
+        if (period != ReportPeriod.MONTH) return
+        val month = Calendar.getInstance().apply { timeInMillis = periodRange(period, back + by).first }
+        _calendarMonth.value = month.get(Calendar.MONTH)
+        _calendarYear.value = month.get(Calendar.YEAR)
+        _selectedDay.value = null
     }
 
     fun selectDay(day: Int) {
@@ -398,13 +441,13 @@ class ReportsViewModel(
     }
 
     private fun fillLastSevenDays(rows: List<DailySalesProfit>): List<SalesProfitDayEntry> {
-        val byDay = rows.associateBy { it.dayStartMillis }
+        val byDay = rows.byDay()
         val cal = Calendar.getInstance().apply {
             timeInMillis = lastSevenDaysStart()
         }
         return (0 until 7).map {
             val dayStart = cal.timeInMillis
-            val row = byDay[dayStart]
+            val row = byDay.of(dayStart)
             val entry = SalesProfitDayEntry(
                 label = AppNumberFormat.formatDate("dd/MM", Date(dayStart)),
                 sales = row?.sales ?: 0.0,
@@ -456,37 +499,6 @@ class ReportsViewModel(
         return start to calendar.timeInMillis
     }
 
-    private fun periodRange(p: ReportPeriod): Pair<Long, Long> {
-        val cal = Calendar.getInstance()
-        return when (p) {
-            ReportPeriod.TODAY -> todayStart() to todayEnd()
-            ReportPeriod.WEEK -> {
-                cal.set(Calendar.DAY_OF_WEEK, cal.firstDayOfWeek)
-                cal.set(Calendar.HOUR_OF_DAY, 0)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                val s = cal.timeInMillis
-                cal.add(Calendar.DAY_OF_WEEK, 6)
-                cal.set(Calendar.HOUR_OF_DAY, 23)
-                cal.set(Calendar.MINUTE, 59)
-                cal.set(Calendar.SECOND, 59)
-                s to cal.timeInMillis
-            }
-            ReportPeriod.MONTH -> {
-                cal.set(Calendar.DAY_OF_MONTH, 1)
-                cal.set(Calendar.HOUR_OF_DAY, 0)
-                cal.set(Calendar.MINUTE, 0)
-                cal.set(Calendar.SECOND, 0)
-                val s = cal.timeInMillis
-                cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH))
-                cal.set(Calendar.HOUR_OF_DAY, 23)
-                cal.set(Calendar.MINUTE, 59)
-                cal.set(Calendar.SECOND, 59)
-                s to cal.timeInMillis
-            }
-        }
-    }
-
     private fun buildState(filtered: List<Transaction>, all: List<Transaction>, period: ReportPeriod): ReportsUiState {
         val total = filtered.sumOf { it.amount }
         val paid = filtered.filter { it.isPaid }.sumOf { it.amount }
@@ -510,7 +522,7 @@ class ReportsViewModel(
 
         val pmMap = mutableMapOf<String, Double>()
         filtered.forEach { tx ->
-            val name = tx.paymentMethodName.ifEmpty { "أخرى" }
+            val name = tx.paymentMethodName.ifEmpty { if (tx.isPaid) "أخرى" else ON_CREDIT }
             pmMap[name] = pmMap.getOrDefault(name, 0.0) + tx.amount
         }
         val paymentShares = pmMap.entries

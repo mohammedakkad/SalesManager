@@ -31,7 +31,9 @@ class ReportExportJourneysUiTest:OfflineSellerUiTest() {
     private val export=mockk<ExportViewModel>(relaxed=true)
     private val out=MutableStateFlow<ExportState>(ExportState.Idle)
     private val rows=listOf(Transaction(7,3,"زبون التقرير",125.0,isPaid=true))
+    private fun day(number:Int)=java.util.Calendar.getInstance().apply{clear();set(2026,0,number)}.timeInMillis
     private val state=MutableStateFlow(ReportsUiState(isLoading=false,filteredTransactions=rows,period=ReportPeriod.WEEK,
+        periodStart=day(4),periodEnd=day(11)-1,
         dailySales=listOf(DaySalesEntry("03/01",125.0,125.0)),paymentShares=listOf(PaymentShare("نقد",125.0)),
         topSpenders=listOf(CustomerRank("زبون التقرير",125.0)),calendarMonth=0,calendarYear=2026,
         monthlyReportMonth=0,monthlyReportYear=2026,isMonthlyReportLoading=false))
@@ -45,6 +47,7 @@ class ReportExportJourneysUiTest:OfflineSellerUiTest() {
     }
     @After fun cleanup(){unmockkObject(ExportManager);file.delete()}
     private fun report(){show{ReportsScreen({},viewModel=reports)}}
+    private fun files(){ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("مشاركة PDF"))}
     private fun successfulFile(){out.value=ExportState.Success(file.name,file.absolutePath,ExportType.XLSX)}
     private fun retryDownload(sheetTitle:String="الملف جاهز",hasReset:Boolean=true){
         val original=file.readBytes()
@@ -83,20 +86,20 @@ class ReportExportJourneysUiTest:OfflineSellerUiTest() {
     @Test fun excelActionPassesTheSelectedPeriodTransactionsAndAnalytics(){
         report();ui.onNodeWithContentDescription("تصدير Excel").performClick()
         val s=state.value
-        verify(exactly=1){export.exportSalesReportExcel(rows,"WEEK",any(),s.dailySales,s.topSpenders,s.paymentShares,activity.cacheDir)}
+        verify(exactly=1){export.exportSalesReportExcel(rows,"من 4 إلى 10 يناير 2026",any(),s.dailySales,s.topSpenders,s.paymentShares,activity.cacheDir)}
     }
     @Test fun activeExportDisablesMonthlyShareAndPrintAndCannotQueueAnotherExcel(){
-        out.value=ExportState.Loading("تحضير الملف");report()
+        out.value=ExportState.Loading("تحضير الملف");report();files()
         ui.onNodeWithText("مشاركة PDF").assertIsNotEnabled();ui.onNodeWithText("طباعة").assertIsNotEnabled()
         ui.onNodeWithContentDescription("تصدير Excel").assertDoesNotExist()
         verify(exactly=0){export.exportSalesReportExcel(any(),any(),any(),any(),any(),any(),any())}
     }
     @Test fun monthlyShareDelegatesTheReadySnapshotAndCacheDirectory(){
-        report();ui.onNodeWithText("مشاركة PDF").performClick()
+        report();files();ui.onNodeWithText("مشاركة PDF").performClick()
         verify(exactly=1){reports.buildMonthlyReportData(any())};verify(exactly=1){export.exportMonthlyReportPdf(monthly,activity.cacheDir)}
     }
     @Test fun monthlyPrintRequestsTheSameFinancialSnapshotBeforePrinting(){
-        report();ui.onNodeWithText("طباعة").performClick()
+        report();files();ui.onNodeWithText("طباعة").performClick()
         verify(exactly=1){reports.buildMonthlyReportData(any())};verify(exactly=1){export.exportMonthlyReportPdf(monthly,activity.cacheDir)}
     }
     @Test fun generationFailureDisplaysItsErrorAndDismissesTheFailedState(){

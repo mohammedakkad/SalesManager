@@ -121,7 +121,7 @@ fun ReportsScreen(
             pendingExportAction = ReportExportAction.SHARE
             exportVm.exportSalesReportExcel(
                 transactions = report.filteredTransactions,
-                periodLabel = report.period.name,
+                periodLabel = report.periodName,
                 storeName = storeName,
                 dailySales = report.dailySales,
                 topSpenders = report.topSpenders,

@@ -60,7 +60,7 @@ class DesktopActions(
     fun saveSales(report: ReportsUiState, storeName: String) = make {
         saved(excel.save("تقرير_المبيعات") {
             ExcelReports.salesReport(
-                report.filteredTransactions, report.period.name, storeName, report.dailySales, report.topSpenders, report.paymentShares
+                report.filteredTransactions, report.periodName, storeName, report.dailySales, report.topSpenders, report.paymentShares
             ).write(it)
         })
     }

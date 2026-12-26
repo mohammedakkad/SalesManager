@@ -31,11 +31,11 @@ import com.trader.salesmanager.ui.home.SyncStatusViewModel
 import com.trader.salesmanager.ui.reports.DayTransactionsScreen
 import com.trader.salesmanager.ui.reports.DayTransactionsViewModel
 import com.trader.salesmanager.ui.reports.DayTxUiState
-import com.trader.salesmanager.ui.reports.DaySalesEntry
 import com.trader.salesmanager.ui.reports.PaymentShare
 import com.trader.salesmanager.ui.reports.ReportsScreen
 import com.trader.salesmanager.ui.reports.ReportsUiState
 import com.trader.salesmanager.ui.reports.ReportsViewModel
+import com.trader.salesmanager.ui.reports.SalesBar
 import com.trader.salesmanager.ui.reports.SalesProfitDayEntry
 import io.mockk.every
 import io.mockk.mockk
@@ -106,7 +106,7 @@ class UiInventoryScreenshotTest : AppThemeUiFixture() {
         every { vm.uiState } returns MutableStateFlow(
             ReportsUiState(
                 isLoading = false, totalAmount = 5400.0, paidAmount = 4100.0, unpaidAmount = 1300.0, txCount = 48, netProfit = 980.75,
-                dailySales = listOf(DaySalesEntry("01/01", 300.0, 200.0), DaySalesEntry("02/01", 120.0, 120.0), DaySalesEntry("03/01", 420.0, 260.0)),
+                bars = listOf(SalesBar("1", "1 يناير", 300.0, 200.0, 60.0, 9), SalesBar("2", "2 يناير", 120.0, 120.0, -15.0, 4), SalesBar("3", "3 يناير", 420.0, 260.0, 80.0, 12)),
                 paymentShares = listOf(PaymentShare("نقد", 70.0), PaymentShare("دين", 30.0)),
                 salesProfitLast7Days = listOf(SalesProfitDayEntry("01/01", 300.0, 60.0), SalesProfitDayEntry("02/01", 120.0, -15.0))
             )

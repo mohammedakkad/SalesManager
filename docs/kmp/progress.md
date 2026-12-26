@@ -276,6 +276,19 @@ Owner request, 26 December 2026:
 
 Limits of this design: a factory reset (or reinstalling Windows) gives a new identifier; the counts are what the device reports.
 
+### Reports page (owner request, 26 December 2026)
+
+- **Any period.** Arrows go back day by day, week by week or month by month (`periodRange`), and the calendar with the monthly file
+  follows. The total is compared with the same stretch of the period before (`earlierRange`).
+- **One chart** (`ColumnChart`, shared Canvas): the days of the period, or the hours of a day; what was not paid is hatched, the
+  profit has its own plot below. A touch, a finger drawn across or the mouse reads a column; a button turns it into a table; from a
+  day it goes to the sales of that day.
+- **More figures**, all from values that were already computed: profit share, average sale, average selling day, sales by hour,
+  shares of customers and payment methods. Shares are bars from one base line in place of the ring.
+- **Fixed on the way.** A sale at exactly midnight of the first day was left out of its period; profits of the days after a clock
+  change were not found; the arrows of the calendar pointed the wrong way; credit sales were listed as payment method "other".
+- No amount is calculated differently (`ReportsCalculationsTest`).
+
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  
   - commit: _pending_ · evidence: _pending_
