@@ -37,7 +37,14 @@ tasks.processResources {
 }
 
 // Linux needs a UTF-8 locale for Arabic file names; Windows ignores it.
-tasks.test { environment("LC_ALL", "C.UTF-8") }
+tasks.test {
+    environment("LC_ALL", "C.UTF-8")
+    // The log is all that is left of a run on GitHub.
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        events(org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED, org.gradle.api.tasks.testing.logging.TestLogEvent.STANDARD_OUT)
+    }
+}
 
 // The Firebase identifiers of a desktop build come from the environment or ~/.gradle/gradle.properties, never
 // from the repository. Without all four the app is built without remote access.

@@ -71,6 +71,11 @@ room { schemaDirectory("$projectDir/schemas") }
 jacoco { toolVersion = "0.8.12" }
 tasks.withType<Test>().configureEach {
     extensions.configure<JacocoTaskExtension> { isIncludeNoLocationClasses = true; excludes = listOf("jdk.internal.*") }
+    // The log is all that is left of a run on GitHub.
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        events(org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED, org.gradle.api.tasks.testing.logging.TestLogEvent.STANDARD_OUT)
+    }
 }
 
 apply(from = rootProject.file("gradle/kmp-common-purity.gradle"))

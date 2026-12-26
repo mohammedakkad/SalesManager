@@ -334,6 +334,16 @@ time by the test (desktop, Android device, Firebase emulators with a connection 
   no answer on the page. Now the page says why and nothing changes; editing says the same. Found by random clicks (seed 13). What should
   happen to the money of such a sale is the owner's decision, so the rule itself is unchanged.
 - The titles of all dialogs had no style of ours and were written in the system's font.
+- Settings on Windows: DataStore changes its version before its cache, so a reader opens the file while the new one is put in its place.
+  Windows refuses that (an antivirus program causes the same) and DataStore passes the error on. Whoever was reading stops: a page, or
+  unseen, the synchronization, and what was just written is not sent before the next start. Found because three tests failed on Windows in
+  two runs: `RandomShopTest` with `FileNotFoundException`, `nothingIsLostOnAnUnreliableConnection` and `clearingTheDataDoesNotGiveNewSales`
+  without ever sending. With 3 of 100 accesses refused on purpose the second fails here in the same way; with `PatientStorage`, which tries
+  again for about three seconds, all pass three times in a row under the same refusals.
+- The first explanation of `nothingIsLostOnAnUnreliableConnection` (commit `bcc6487`: 20 seconds are too short) was not the cause. The longer
+  wait stays, because Firebase itself pauses for up to 30 (database) or 60 (Firestore) seconds after an outage.
+- The device tests of Android 7 stood still once for 30 minutes on GitHub, before the first result. The reason is not known; the script now
+  ends them after 15 minutes and prints where they stood.
 - `MinifiedSmokeTest` still never runs (`baseline.md`): R8 removes thousands of names from the application that the test library needs.
   The lane now says so, and `device-print-and-save.py` and `device-random-taps.sh` drive the same APK from outside.
 - Backups: with 256 MB of memory (a common limit on phones, measured on the JVM) a shop with more than about 3,000 operations of the
