@@ -25,15 +25,17 @@ class ProductFirestoreService : ProductRemote {
 
     override suspend fun uploadProduct(merchantId: String, product: Product) {
         if (FreeUse.isFree(merchantId)) return
-        merchantRef(merchantId).collection("products").document(product.id)
-        .set(product.toMap()).await()
+        val row = merchantRef(merchantId).collection("products").document(product.id)
+        answered { row.set(product.toMap()).await() }
     }
 
     override suspend fun uploadUnit(merchantId: String, unit: ProductUnit) {
         if (FreeUse.isFree(merchantId)) return
         // ✅ الموقع الجديد داخل المنتج
-        unitsRef(merchantId, unit.productId).document(unit.id)
-        .set(unit.toMap()).await()
+        val row = unitsRef(merchantId, unit.productId).document(unit.id)
+        // A transaction fails without a connection. A plain write would wait on the disk and arrive after later sales,
+        // with the stock from before them.
+        answered { db.runTransaction { it.set(row, unit.toMap()); true }.await() }
     }
 
     override suspend fun deleteProduct(merchantId: String, productId: String) {

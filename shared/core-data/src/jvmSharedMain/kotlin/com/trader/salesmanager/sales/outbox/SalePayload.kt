@@ -7,7 +7,38 @@ import com.trader.core.data.local.entity.*
 internal class SaleProjection private constructor(private val values: Map<Pair<String,String>,Map<String,Any?>>, val local: SaleLocalState) {
     fun changesTo(after: SaleProjection): List<RemoteChange> = (values.keys + after.values.keys).sortedWith(compareBy({it.first},{it.second}))
         .mapNotNull { key -> if (values[key] == after.values[key]) null else RemoteChange(key.first,key.second,values[key],after.values[key]) }
+
+    /** Rows that wait for their upload, by the path of [RemoteChange]. */
+    private val waiting = (local.units.filter { it.syncStatus!="SYNCED" }.map { "products/${it.productId}/units/${it.id}" } +
+        local.boxes.filter { it.syncStatus!="SYNCED" }.map { "cash_boxes/${it.id}" } +
+        listOfNotNull(local.transaction).filter { it.syncStatus!="SYNCED" }.map { "transactions/${it.id}" } +
+        local.invoices.filter { it.syncStatus!="SYNCED" }.map { "invoice_items/${it.id}" } +
+        local.returns.filter { it.syncStatus!="SYNCED" }.map { "return_invoices/${it.id}" }).toSet()
+
+    /** [changesTo], with the rows marked that wait for more than the events queued before this one. */
+    suspend fun changesTo(after: SaleProjection, db: AppDatabase, merchant: String): List<RemoteChange> {
+        // Once the queue is empty, the rows of its events are marked as sent: what still waits was changed elsewhere.
+        val queue=db.saleOutboxDao().hasOutstandingFor(merchant)
+        return changesTo(after).map { change ->
+            if (change.before==null || change.path !in waiting) return@map change
+            val payload=if (queue) db.saleOutboxDao().latestPayloadWith(merchant,"\"path\":\"${change.path}\"")?.let(ConditionalProtocol::parse) else null
+            val queued=payload?.changes.orEmpty().firstOrNull { it.path==change.path && it.backend==change.backend }?.after
+            val own=!ConditionalProtocol.matches(queued,change.before)
+            val unit=local.units.firstOrNull { change.path=="products/${it.productId}/units/${it.id}" } ?: return@map change.copy(own=own)
+            // A new price waits behind the queue as well, and the event marks the whole row as sent.
+            val changed=own || payload?.local?.units.orEmpty().none { it.id==unit.id && fullUnit(it)-MOVING==fullUnit(unit)-MOVING }
+            if (changed) change.copy(own=own, after=after.local.units.firstOrNull { it.id==unit.id }?.let(::fullUnit) ?: change.after) else change
+        }
+    }
     companion object {
+        /** What a sale itself changes in a unit. */
+        private val MOVING = setOf("quantityInStock", "updatedAt")
+
+        /** As ProductFirestoreService writes it, for a unit that the server may not have at all. */
+        private fun fullUnit(u: ProductUnitEntity): Map<String,Any?> = mapOf("id" to u.id,"productId" to u.productId,"unitType" to u.unitType,"unitLabel" to u.unitLabel,
+            "price" to u.price,"costPrice" to u.costPrice,"quantityInStock" to u.quantityInStock,"itemsPerCarton" to u.itemsPerCarton,
+            "lowStockThreshold" to u.lowStockThreshold,"isDefault" to u.isDefault,"weightUnit" to u.weightUnit,"createdAt" to u.createdAt,"updatedAt" to u.updatedAt,"syncStatus" to "SYNCED")
+
         suspend fun capture(db: AppDatabase, merchant: String, id: Long,
             unitRefs: Set<Pair<String,String>>, cashMethods: Set<Long>): SaleProjection {
             val units=unitRefs.groupBy { it.first }.flatMap { (product, keys) -> db.productDao().getUnitsForProduct(product).filter { unit -> keys.any { it.second==unit.id } } }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import com.trader.core.data.remote.recoverSellerRealtime
 import java.util.UUID
+import com.trader.core.sync.SendingOrder
 import com.trader.core.util.ConnectivityStatus
 import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.db.AppDatabase
@@ -28,8 +29,11 @@ class ProductRepositoryImpl(
     private val activationRepo: ActivationRepository,
     private val networkMonitor: ConnectivityStatus,
     private val useOutboxFence: Boolean = false,
-    private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val order: SendingOrder = SendingOrder()
 ) : ProductRepository {
+
+    private val removed = RemovedRows<String>()
 
     init {
         startRealtimeSync()
@@ -46,6 +50,10 @@ class ProductRepositoryImpl(
                 syncPendingProducts()
             }
         }
+        // What was saved while sales were queued waits for them, not for the next connection.
+        if (useOutboxFence) syncScope.launch {
+            database.saleOutboxDao().observeOutstanding().map { it == 0 }.distinctUntilChanged().drop(1).filter { it }.collect { syncPendingProducts() }
+        }
     }
 
     private fun startRealtimeSync() {
@@ -55,6 +63,7 @@ class ProductRepositoryImpl(
             .collectLatest {
                 code ->
                 if (code.isBlank()) return@collectLatest
+                removed.startOver()
                 remote.observeProducts(code).recoverSellerRealtime().collect {
                     remoteProducts ->
                   coroutineScope {
@@ -80,14 +89,14 @@ class ProductRepositoryImpl(
                             } catch (_: Exception) {
                                 return@launch
                             }
-                            database.inTransaction {
+                            removed.receive(remoteProduct.id) { database.inTransaction {
                                 if (activationRepo.getMerchantCode() != code) return@inTransaction
                                 if (useOutboxFence && (database.saleOutboxDao().hasOutstandingFor(code) || database.saleOutboxDao().latestSequence() != sequenceBefore)) return@inTransaction
                                 when {
                                     units.isNotEmpty() -> database.upsertProductWithUnitsAndClean(remoteProduct.toEntity(), units.map { it.toEntity() })
                                     local == null -> dao.insertProduct(remoteProduct.toEntity())
                                 }
-                            }
+                            } }
                         }
                     }
                   }
@@ -182,19 +191,12 @@ class ProductRepositoryImpl(
             }
         )
 
+        // ✅ كل صف يُعلَّم كمتزامن فور رفعه، فيختفي badge "جاري مزامنة" دون انتظار البقية
         syncInBackground(mid) {
-            // ✅ markSynced فوراً بعد كل upload منفرد
-            // بدلاً من الانتظار حتى نهاية كل العمليات
-            // هذا يجعل badge "جاري مزامنة" يختفي بمجرد نجاح كل عملية
-            remote.uploadProduct(mid, productToSave.copy(syncStatus = SyncStatus.SYNCED))
-            dao.markProductSynced(id) // ← badge يختفي هنا مباشرة
-
-            unitsToSave.forEach {
-                unit ->
-                remote.uploadUnit(mid, unit.copy(syncStatus = SyncStatus.SYNCED))
-                dao.markUnitSynced(unit.id) // ← بعد كل وحدة
-            }
-
+            sendProduct(mid, id)
+            unitsToSave.forEach { sendUnit(mid, it.id) }
+        }
+        if (deletedUnitIds.isNotEmpty()) deleteInBackground(mid) {
             deletedUnitIds.forEach {
                 unitId ->
                 try {
@@ -211,15 +213,14 @@ class ProductRepositoryImpl(
         val updated = product.copy(updatedAt = System.currentTimeMillis(), syncStatus = SyncStatus.PENDING)
         dao.updateProduct(updated.toEntity())
         syncInBackground(mid) {
-            remote.uploadProduct(mid, updated.copy(syncStatus = SyncStatus.SYNCED))
-            dao.markProductSynced(updated.id)
+            sendProduct(mid, updated.id)
         }
     }
 
     override suspend fun deleteProduct(productId: String) {
         val mid = merchantId()
-        dao.deleteProduct(productId)
-        syncInBackground(mid) {
+        removed.remove(productId) { dao.deleteProduct(productId) }
+        deleteInBackground(mid) {
             remote.deleteProduct(mid, productId)
         }
     }
@@ -235,8 +236,7 @@ class ProductRepositoryImpl(
         )
         dao.insertUnit(toSave.toEntity())
         syncInBackground(mid) {
-            remote.uploadUnit(mid, toSave.copy(syncStatus = SyncStatus.SYNCED))
-            dao.markUnitSynced(toSave.id)
+            sendUnit(mid, toSave.id)
         }
     }
 
@@ -245,8 +245,7 @@ class ProductRepositoryImpl(
         val updated = unit.copy(updatedAt = System.currentTimeMillis(), syncStatus = SyncStatus.PENDING)
         dao.updateUnit(updated.toEntity())
         syncInBackground(mid) {
-            remote.uploadUnit(mid, updated.copy(syncStatus = SyncStatus.SYNCED))
-            dao.markUnitSynced(updated.id)
+            sendUnit(mid, updated.id)
         }
     }
 
@@ -257,7 +256,7 @@ class ProductRepositoryImpl(
             return
         }
         dao.deleteUnit(unitId)
-        syncInBackground(mid) {
+        deleteInBackground(mid) {
             remote.deleteUnit(mid, unitId, productId)
         }
     }
@@ -268,24 +267,44 @@ class ProductRepositoryImpl(
         if (useOutboxFence && database.saleOutboxDao().hasOutstandingFor(mid)) return
 
         dao.getPendingProducts().forEach {
-            entity ->
-            try {
-                remote.uploadProduct(mid, entity.toDomain().copy(syncStatus = SyncStatus.SYNCED))
-                dao.markProductSynced(entity.id)
-            } catch (_: Exception) {}
+            try { sendProduct(mid, it.id) } catch (_: Exception) {}
         }
         dao.getPendingUnits().forEach {
-            entity ->
-            try {
-                remote.uploadUnit(mid, entity.toDomain().copy(syncStatus = SyncStatus.SYNCED))
-                dao.markUnitSynced(entity.id)
-            } catch (_: Exception) {}
+            try { sendUnit(mid, it.id) } catch (_: Exception) {}
         }
+    }
+
+    private suspend fun sendProduct(merchant: String, id: String) = send(merchant) {
+        val row = dao.getById(id)?.product ?: return@send
+        remote.uploadProduct(merchant, row.toDomain().copy(syncStatus = SyncStatus.SYNCED))
+        dao.finishProductUpload(row)
+    }
+
+    private suspend fun sendUnit(merchant: String, id: String) = send(merchant) {
+        val row = dao.getUnit(id) ?: return@send
+        remote.uploadUnit(merchant, row.toDomain().copy(syncStatus = SyncStatus.SYNCED))
+        dao.finishUnitUpload(row)
+    }
+
+    /** What is not sent keeps waiting in its row, for [syncPendingProducts]. */
+    private suspend fun send(merchant: String, row: suspend () -> Unit) = order.alone {
+        if (!useOutboxFence || (merchantId() == merchant && !database.saleOutboxDao().hasOutstandingFor(merchant))) row()
     }
 
     private fun syncInBackground(merchant: String, block: suspend () -> Unit) {
         syncScope.launch {
-            if (useOutboxFence && (merchantId() != merchant || database.saleOutboxDao().hasOutstandingFor(merchant))) return@launch
+            if (useOutboxFence && merchantId() != merchant) return@launch
+            try {
+                block()
+            } catch (_: Exception) {}
+        }
+    }
+
+    /** Nothing is left here that could be sent later, so it waits for the queued sales instead of giving up. */
+    private fun deleteInBackground(merchant: String, block: suspend () -> Unit) {
+        syncScope.launch {
+            if (useOutboxFence) database.saleOutboxDao().observeOutstanding().first { it == 0 }
+            if (merchantId() != merchant) return@launch
             try {
                 block()
             } catch (_: Exception) {}

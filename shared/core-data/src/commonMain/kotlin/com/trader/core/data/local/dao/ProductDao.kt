@@ -64,6 +64,12 @@ interface ProductDao {
     @Query("UPDATE products SET syncStatus = 'SYNCED' WHERE id = :id")
     suspend fun markProductSynced(id: String)
 
+    /** The server has [snapshot] now. A row that was changed while it was sent still waits. */
+    @Transaction
+    suspend fun finishProductUpload(snapshot: ProductEntity) {
+        if (getById(snapshot.id)?.product == snapshot) markProductSynced(snapshot.id)
+    }
+
     @Query(
         """
         SELECT
@@ -110,6 +116,15 @@ interface ProductDao {
 
     @Query("UPDATE product_units SET syncStatus = 'SYNCED' WHERE id = :id")
     suspend fun markUnitSynced(id: String)
+
+    @Query("SELECT * FROM product_units WHERE id = :id")
+    suspend fun getUnit(id: String): ProductUnitEntity?
+
+    /** See [finishProductUpload]. */
+    @Transaction
+    suspend fun finishUnitUpload(snapshot: ProductUnitEntity) {
+        if (getUnit(snapshot.id) == snapshot) markUnitSynced(snapshot.id)
+    }
 
 
     // ── Stock updates ─────────────────────────────────────────────

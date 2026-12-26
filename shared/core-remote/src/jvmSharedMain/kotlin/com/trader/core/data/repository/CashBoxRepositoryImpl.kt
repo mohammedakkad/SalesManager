@@ -19,6 +19,7 @@ import com.trader.core.domain.model.CashBoxMovementType
 import com.trader.core.domain.model.SyncStatus
 import com.trader.core.domain.repository.ActivationRepository
 import com.trader.core.domain.repository.CashBoxRepository
+import com.trader.core.sync.SendingOrder
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -32,7 +33,8 @@ class CashBoxRepositoryImpl(
     private val paymentMethodDao: PaymentMethodDao,
     private val sync: FirebaseSyncService,
     private val activationRepo: ActivationRepository,
-    private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val order: SendingOrder = SendingOrder()
 ) : CashBoxRepository {
 
     private val boxMutex = Mutex()
@@ -121,7 +123,8 @@ class CashBoxRepositoryImpl(
         val boxId = paymentMethodId.toString()
 
         val remote = if (merchantCode.isNotEmpty()) {
-            runCatching { sync.fetchCashBox(merchantCode, boxId) }.getOrElse { error ->
+            // A sale may be waiting for its box. Without an answer the box starts empty, and [sendBox] asks again.
+            runCatching { withTimeoutOrNull(5_000) { sync.fetchCashBox(merchantCode, boxId) } }.getOrElse { error ->
                 if (error is CancellationException) throw error
                 null
             }
@@ -205,34 +208,52 @@ class CashBoxRepositoryImpl(
         if (database.isInTransaction()) return
         syncScope.launch {
             val merchantCode = code()
-            if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return@launch
-            if (merchantCode.isEmpty()) return@launch
-            val entity = dao.getById(boxId) ?: return@launch
-            if (entity.merchantId.isNotBlank() && entity.merchantId != merchantCode) return@launch
-            runCatching { sync.pushCashBox(merchantCode, entity.toDomain()) }
-                .onSuccess { dao.markSynced(boxId) }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    dao.markFailed(boxId)
-                }
+            if (merchantCode.isNotEmpty()) sendBox(merchantCode, boxId)
         }
     }
+
+    private suspend fun sendBox(merchantCode: String, boxId: String) = order.alone {
+        if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return@alone
+        val entity = dao.getById(boxId) ?: return@alone
+        if (entity.merchantId.isNotBlank() && entity.merchantId != merchantCode) return@alone
+        runCatching {
+            // Set up here without an answer from the server: it must not replace the money that is already there.
+            val there = if (entity.isUntouched()) sync.fetchCashBox(merchantCode, boxId) else null
+            if (there == null) { sync.pushCashBox(merchantCode, entity.toDomain()); dao.finishUpload(entity) }
+            else database.inTransaction {
+                if (dao.getById(boxId) == entity) dao.upsert(CashBoxEntity.fromDomain(there.copy(merchantId = merchantCode, syncStatus = SyncStatus.SYNCED)))
+            }
+        }
+            .onFailure { error ->
+                if (error is CancellationException) throw error
+                dao.markFailed(boxId)
+            }
+    }
+
+    private suspend fun CashBoxEntity.isUntouched() =
+        currentBalance == 0.0 && initialBalanceSetAt == null && movementDao.getByCashBoxId(id).first().isEmpty()
 
     private suspend fun pushMovementAsync(movementId: String) {
         if (database.isInTransaction()) return
         syncScope.launch {
             val merchantCode = code()
-            if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return@launch
-            if (merchantCode.isEmpty()) return@launch
-            val entity = movementDao.getById(movementId) ?: return@launch
-            if (entity.merchantId.isNotBlank() && entity.merchantId != merchantCode) return@launch
-            runCatching { sync.pushCashBoxMovement(merchantCode, entity.toDomain()) }
-                .onSuccess { movementDao.markSynced(movementId) }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    movementDao.markFailed(movementId)
-                }
+            if (merchantCode.isNotEmpty()) sendMovement(merchantCode, movementId)
         }
+    }
+
+    private suspend fun sendMovement(merchantCode: String, movementId: String) = order.alone {
+        val queue = database.saleOutboxDao()
+        if (queue.hasOutstandingFor(merchantCode)) return@alone
+        val entity = movementDao.getById(movementId) ?: return@alone
+        if (entity.merchantId.isNotBlank() && entity.merchantId != merchantCode) return@alone
+        // The movement of a queued sale comes with the sale. Sent twice, the sale would find it there and count as a conflict.
+        if (entity.relatedTransactionId?.let { queue.manages(it) } == true) return@alone
+        runCatching { sync.pushCashBoxMovement(merchantCode, entity.toDomain()) }
+            .onSuccess { movementDao.markSynced(movementId) }
+            .onFailure { error ->
+                if (error is CancellationException) throw error
+                movementDao.markFailed(movementId)
+            }
     }
 
     override fun getAllBoxes(): Flow<List<CashBox>> =
@@ -331,23 +352,7 @@ class CashBoxRepositoryImpl(
         val merchantCode = code()
         if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return
         if (merchantCode.isEmpty()) return
-        dao.getPending().forEach { entity ->
-            if (entity.merchantId.isNotBlank() && entity.merchantId != merchantCode) return@forEach
-            runCatching { sync.pushCashBox(merchantCode, entity.toDomain()) }
-                .onSuccess { dao.markSynced(entity.id) }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    dao.markFailed(entity.id)
-                }
-        }
-        movementDao.getPending().forEach { entity ->
-            if (entity.merchantId.isNotBlank() && entity.merchantId != merchantCode) return@forEach
-            runCatching { sync.pushCashBoxMovement(merchantCode, entity.toDomain()) }
-                .onSuccess { movementDao.markSynced(entity.id) }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    movementDao.markFailed(entity.id)
-                }
-        }
+        dao.getPending().forEach { sendBox(merchantCode, it.id) }
+        movementDao.getPending().forEach { sendMovement(merchantCode, it.id) }
     }
 }

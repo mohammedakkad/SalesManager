@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.entity.SaleOutboxEntity
+import com.trader.core.sync.SendingOrder
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -20,9 +21,12 @@ class OutboxDispatcher(
     private val currentMerchant: suspend () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
     private val leaseMillis: Long = 60000,
-    private val timeoutMillis: Long = 20000
+    private val timeoutMillis: Long = 20000,
+    private val order: SendingOrder = SendingOrder()
 ) {
-    suspend fun once(merchant: String): DispatchResult {
+    suspend fun once(merchant: String): DispatchResult = order.alone { sendFirst(merchant) }
+
+    private suspend fun sendFirst(merchant: String): DispatchResult {
         if (merchant.isBlank() || currentMerchant()!=merchant) return DispatchResult.PAUSED
         val token=UUID.randomUUID().toString()
         val event=db.saleOutboxDao().claim(merchant,token,clock(),leaseMillis)
@@ -101,7 +105,10 @@ class OutboxDispatcher(
         }
     }
     private suspend fun acknowledgeMatchingRows(event:SaleOutboxEntity) {
-        val local=Gson().fromJson(event.payload,SalePayload::class.java).local
+        val payload=Gson().fromJson(event.payload,SalePayload::class.java)
+        val local=payload.local
+        // The event also names stock and boxes that it did not change; a new price or a corrected balance in them was not sent.
+        val sent=payload.changes.orEmpty().mapTo(mutableSetOf()) { it.path }
         local.transaction?.let { expected ->
             val current=db.transactionDao().getTransactionById(expected.id)
             if(current!=null && current.syncStatus!="SYNCED" && current.copy(syncStatus="PENDING")==expected.copy(syncStatus="PENDING") &&
@@ -111,11 +118,11 @@ class OutboxDispatcher(
             val current=db.invoiceItemDao().getById(expected.id)
             if(current!=null && current.syncStatus!="SYNCED" && current.copy(syncStatus="PENDING")==expected.copy(syncStatus="PENDING")) db.invoiceItemDao().markSynced(expected.id)
         }
-        local.units.forEach { expected ->
+        local.units.filter { "products/${it.productId}/units/${it.id}" in sent }.forEach { expected ->
             val current=db.productDao().getUnitsForProduct(expected.productId).find { it.id==expected.id }
             if(current!=null && current.syncStatus!="SYNCED" && db.productDao().getById(expected.productId)?.product?.merchantId==event.merchantId && current.copy(syncStatus="PENDING")==expected.copy(syncStatus="PENDING")) db.productDao().markUnitSynced(expected.id)
         }
-        local.boxes.forEach { expected ->
+        local.boxes.filter { "cash_boxes/${it.id}" in sent }.forEach { expected ->
             val current=db.cashBoxDao().getById(expected.id)
             if(current!=null && current.syncStatus!="SYNCED" && current.copy(syncStatus="PENDING")==expected.copy(syncStatus="PENDING")) db.cashBoxDao().markSynced(expected.id)
         }

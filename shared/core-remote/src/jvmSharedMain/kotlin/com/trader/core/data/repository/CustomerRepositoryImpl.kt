@@ -22,8 +22,10 @@ class CustomerRepositoryImpl(
     private val activationRepo: ActivationRepository,
     private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val journal: RemoteWriteJournal = RemoteWriteJournal(null),
+    private val sendMovedSales: suspend () -> Unit = {},
 ) : CustomerRepository {
 
+    private val removed = RemovedRows<Long>()
 
     init {
         startRealtimeSync()
@@ -37,11 +39,12 @@ class CustomerRepositoryImpl(
                 code -> coroutineScope {
                 // collectLatest cancels the previous merchant listener even on logout.
                 if (code.isBlank()) return@coroutineScope
+                removed.startOver(journal.pending(code, KIND).filter { it.fingerprint == null }.map { it.id })
                 launch { resendUnconfirmed(code) }
                 sync.observeCustomers(code).recoverSellerRealtime().collect {
                     list ->
                     list.forEach {
-                        if (it.id != -1L) dao.mergeSyncedCustomer(CustomerEntity.fromDomain(it))
+                        if (it.id != -1L) removed.receive(it.id) { dao.mergeSyncedCustomer(CustomerEntity.fromDomain(it)) }
                     }
                 }
             }
@@ -89,10 +92,11 @@ class CustomerRepositoryImpl(
         if (c.id == -1L) return
         // ✅ تحويل العمليات للزبون الزائر قبل الحذف — يمنع CASCADE DELETE
         transactionDao.reassignToVisitor(c.id)
-        dao.deleteCustomer(CustomerEntity.fromDomain(c))
+        removed.remove(c.id) { dao.deleteCustomer(CustomerEntity.fromDomain(c)) }
         // The merchant is read now: by the time the write is sent another account may be active.
         val merchantId = code()
         syncScope.launch { bestEffort { tracked(journal.begin(merchantId, KIND, c.id, null)) { delete(it) } } }
+        syncScope.launch { bestEffort { sendMovedSales() } }
     }
 
     private suspend fun push(c: Customer) {

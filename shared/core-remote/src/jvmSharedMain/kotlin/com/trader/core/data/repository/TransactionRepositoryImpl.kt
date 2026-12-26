@@ -174,11 +174,16 @@ class TransactionRepositoryImpl(
     override suspend fun syncPendingTransactions() {
         val merchantCode = code()
         if (merchantCode.isEmpty()) return
-        transactionDao.getAllOnce()
-            .filter { it.syncStatus == SyncStatus.PENDING.name || it.syncStatus == SyncStatus.FAILED.name }
+        val queue = outboxDatabase?.saleOutboxDao()
+        transactionDao.getWaitingOnce()
             .forEach { entity ->
-                if (outboxDatabase?.saleOutboxDao()?.manages(entity.id) == true) return@forEach
-                runCatching { sync.pushTransaction(merchantCode, entity.enrich()) }
+                val queued = queue?.manages(entity.id) == true
+                // The queue sends such a sale. What still waits when the queue is empty is a sale of a removed customer.
+                if (queued && queue?.hasOutstandingFor(merchantCode) == true) return@forEach
+                runCatching {
+                    if (queued) sync.pushSaleCustomer(merchantCode, entity.id, entity.customerId)
+                    else sync.pushTransaction(merchantCode, entity.enrich())
+                }
                     .onSuccess { transactionDao.finishUpload(entity, true) }
                     .onFailure { error ->
                         if (error is CancellationException) throw error

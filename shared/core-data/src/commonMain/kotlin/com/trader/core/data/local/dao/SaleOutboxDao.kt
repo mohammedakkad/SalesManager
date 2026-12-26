@@ -16,6 +16,10 @@ interface SaleOutboxDao {
     suspend fun firstUnacknowledged(merchant: String): SaleOutboxEntity?
     @Query("SELECT COALESCE(MAX(aggregateRevision), 0) FROM sale_outbox WHERE merchantId = :merchant AND aggregateId = :aggregateId")
     suspend fun revision(merchant: String, aggregateId: Long): Long
+    /** The latest event whose payload contains [text], among the last 100: a long queue must not slow down each sale. */
+    @Query("""SELECT payload FROM sale_outbox WHERE sequence > (SELECT MAX(sequence) FROM sale_outbox) - 100
+        AND merchantId = :merchant AND instr(payload, :text) > 0 ORDER BY sequence DESC LIMIT 1""")
+    suspend fun latestPayloadWith(merchant: String, text: String): String?
     @Query("SELECT EXISTS(SELECT 1 FROM sale_outbox WHERE merchantId = :merchant)")
     suspend fun hasHistoryFor(merchant: String): Boolean
     @Query("SELECT EXISTS(SELECT 1 FROM sale_outbox WHERE aggregateId = :aggregateId)")

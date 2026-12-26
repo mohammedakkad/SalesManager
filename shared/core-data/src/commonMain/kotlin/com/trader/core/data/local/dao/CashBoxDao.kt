@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.trader.core.data.local.entity.CashBoxEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -48,6 +49,12 @@ interface CashBoxDao {
 
     @Query("UPDATE cash_boxes SET syncStatus = 'SYNCED' WHERE id = :id")
     suspend fun markSynced(id: String)
+
+    /** The server has [snapshot] now. A box that was changed while it was sent still waits. */
+    @Transaction
+    suspend fun finishUpload(snapshot: CashBoxEntity) {
+        if (getById(snapshot.id) == snapshot) markSynced(snapshot.id)
+    }
 
     /** Boxes that were made for the payment methods before anyone signed in, and hold nothing yet. */
     @Query("UPDATE cash_boxes SET merchantId = :merchant WHERE merchantId = '' AND currentBalance = 0 AND initialBalanceSetAt IS NULL")

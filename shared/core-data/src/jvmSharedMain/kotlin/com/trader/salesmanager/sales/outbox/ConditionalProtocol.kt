@@ -13,18 +13,23 @@ object ConditionalProtocol {
     fun decide(event:SaleOutboxEntity,receipt:Map<String,Any?>?,revision:Long,changes:List<RemoteChange>,current:Map<String,Map<String,Any?>?>):Decision {
         if(receipt!=null) return if(revision==event.aggregateRevision && matches(receipt,receipt(event))) Decision.DUPLICATE else Decision.CONFLICT
         if(revision!=event.aggregateRevision-1) return Decision.CONFLICT
-        if(changes.any { !matches(current[it.path],it.before) }) return Decision.CONFLICT
+        if(changes.any { !it.own && !matches(current[it.path],it.before) && !isThere(it,current[it.path]) }) return Decision.CONFLICT
         return Decision.APPLY
     }
+    /** The very row this event would add: an earlier version sent some of them outside the queue as well. */
+    private fun isThere(change:RemoteChange,current:Map<String,Any?>?)=change.before==null && change.after!=null && matches(current,change.after)
     fun matches(actual:Any?,expected:Any?):Boolean = when {
         expected==null -> actual==null
         expected is Number && actual is Number -> runCatching { java.math.BigDecimal(actual.toString()).compareTo(java.math.BigDecimal(expected.toString()))==0 }.getOrDefault(false)
         expected is Map<*,*> && actual is Map<*,*> -> expected.all { (key,value)-> matches(actual[key],value) }
         else -> actual==expected
     }
+    /** Whole numbers stay whole, as they were written. */
+    private val reader=com.google.gson.GsonBuilder().setObjectToNumberStrategy(com.google.gson.ToNumberPolicy.LONG_OR_DOUBLE).create()
+    fun parse(payload:String):SalePayload=reader.fromJson(payload,SalePayload::class.java)
     fun payload(event:SaleOutboxEntity):SalePayload {
         require(event.payloadVersion==1 && event.eventId.matches(Regex("[A-Za-z0-9_-]+")) && event.merchantId.matches(Regex("[A-Za-z0-9_-]+")) && event.aggregateId>0 && event.aggregateRevision>0)
-        val payload=com.google.gson.GsonBuilder().setObjectToNumberStrategy(com.google.gson.ToNumberPolicy.LONG_OR_DOUBLE).create().fromJson(event.payload,SalePayload::class.java)
+        val payload=parse(event.payload)
         requireNotNull(payload.local)
         requireNotNull(payload.changes)
         require(payload.version==1 && payload.changes.size<=2000 && payload.changes.count { it.backend=="FIRESTORE" }<=450 && event.payload.toByteArray().size<=524288)

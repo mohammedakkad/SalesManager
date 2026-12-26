@@ -22,6 +22,7 @@ class PaymentMethodRepositoryImpl(
 ) : PaymentMethodRepository {
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val removed = RemovedRows<Long>()
 
     init { startRealtimeSync() }
 
@@ -30,9 +31,10 @@ class PaymentMethodRepositoryImpl(
           activationRepo.observeMerchantCode().distinctUntilChanged().collectLatest { code ->
             if (code.isBlank()) return@collectLatest
             coroutineScope {
+                removed.startOver(journal.pending(code, KIND).filter { it.fingerprint == null }.map { it.id })
                 launch { resendUnconfirmed(code) }
                 sync.observePaymentMethods(code).recoverSellerRealtime().collect { list ->
-                    list.forEach { dao.insertPaymentMethod(PaymentMethodEntity.fromDomain(it)) }
+                    list.forEach { removed.receive(it.id) { dao.insertPaymentMethod(PaymentMethodEntity.fromDomain(it)) } }
                 }
             }
           }
@@ -59,7 +61,7 @@ class PaymentMethodRepositoryImpl(
 
     override suspend fun deletePaymentMethod(m: PaymentMethod) {
         val boxId = m.id.toString()
-        dao.deletePaymentMethod(PaymentMethodEntity.fromDomain(m))
+        removed.remove(m.id) { dao.deletePaymentMethod(PaymentMethodEntity.fromDomain(m)) }
         cashBoxMovementDao.deleteByCashBoxId(boxId)
         cashBoxDao.deleteById(boxId)
         // The merchant is read now: by the time the write is sent another account may be active.

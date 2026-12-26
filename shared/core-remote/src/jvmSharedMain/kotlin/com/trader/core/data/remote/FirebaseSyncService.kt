@@ -75,7 +75,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     /** Cached Tasks can complete without suspension, so check both sides of the read. */
     private suspend fun Query.snapshotWhileActive(): DataSnapshot {
         currentCoroutineContext().ensureActive()
-        val snapshot = get().await()
+        val snapshot = answered(LIST_MILLIS) { get().await() }
         currentCoroutineContext().ensureActive()
         return snapshot
     }
@@ -157,7 +157,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     }
 
     suspend fun fetchMerchantActivationData(merchantCode: String): DataSnapshot {
-        return db.getReference(PATH_ACTIVATION_CODES).child(merchantCode).get().await()
+        return answered { db.getReference(PATH_ACTIVATION_CODES).child(merchantCode).get().await() }
     }
 
     override suspend fun validateCode(code: String): Boolean =
@@ -445,8 +445,8 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     /** قراءة صندوق واحد — تُستخدم قبل الإنشاء التلقائي حتى لا نمسح رصيداً موجوداً عن بُعد */
     override suspend fun fetchCashBox(merchantCode: String, boxId: String): CashBox? {
         if (FreeUse.isFree(merchantCode)) return null
-        val snap = db.reference.child("merchants").child(merchantCode).child("cash_boxes")
-            .child(boxId).get().await()
+        val row = db.reference.child("merchants").child(merchantCode).child("cash_boxes").child(boxId)
+        val snap = answered { row.get().await() }
         return snap.toCashBox(merchantCode)
     }
 
@@ -454,7 +454,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("cash_boxes")
             .child(box.id)
-            .setValue(box.toRemote()).await()
+            .let { answered { it.setValue(box.toRemote()).await() } }
     }
 
     override suspend fun deleteCashBox(merchantCode: String, boxId: String) {
@@ -491,13 +491,13 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         if (FreeUse.isFree(merchantCode)) return
         db.reference.child("merchants").child(merchantCode).child("cash_box_movements")
             .child(movement.id)
-            .setValue(movement.toRemote()).await()
+            .let { answered { it.setValue(movement.toRemote()).await() } }
     }
 
     override suspend fun deleteCashBoxMovements(merchantCode: String, cashBoxId: String) {
         if (FreeUse.isFree(merchantCode)) return
         val ref = db.reference.child("merchants").child(merchantCode).child("cash_box_movements")
-        val snap = ref.orderByChild("cashBoxId").equalTo(cashBoxId).get().await()
+        val snap = answered(LIST_MILLIS) { ref.orderByChild("cashBoxId").equalTo(cashBoxId).get().await() }
         snap.children.forEach { it.ref.removeValue().await() }
     }
 
@@ -648,7 +648,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                 }
                 launch {
                     val invoiceItemsSnap = runCatching {
-                        db.reference.child("merchants").child(merchantCode).child("invoice_items").get().await()
+                        answered(LIST_MILLIS) { db.reference.child("merchants").child(merchantCode).child("invoice_items").get().await() }
                     }.getOrNull()
                     try {
                         invoiceItemsSnap?.requireFiniteFinancials(INVOICE_FINANCIAL_FIELDS)
@@ -752,6 +752,13 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             .setValue(t.toRemote()).await()
     }
 
+    /** Only the customer of a sale that the server has; everything else of it belongs to the queue of the sales. */
+    suspend fun pushSaleCustomer(merchantCode: String, saleId: Long, customerId: Long) {
+        if (FreeUse.isFree(merchantCode)) return
+        val sale = db.reference.child("merchants").child(merchantCode).child("transactions").child(saleId.toString())
+        if (answered { sale.get().await() }.exists()) answered { sale.child("customerId").setValue(customerId).await() }
+    }
+
     override suspend fun pushReturnInvoice(merchantCode: String, returnInvoice: ReturnInvoice, items: List<ReturnItem>) {
         if (FreeUse.isFree(merchantCode)) return
         withTimeout(8_000) {
@@ -787,7 +794,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
     override suspend fun deleteInvoiceItemsForTransaction(merchantCode: String, transactionId: Long) {
         if (FreeUse.isFree(merchantCode)) return
         val ref = db.reference.child("merchants").child(merchantCode).child("invoice_items")
-        val snap = ref.orderByChild("transactionId").equalTo(transactionId.toDouble()).get().await()
+        val snap = answered(LIST_MILLIS) { ref.orderByChild("transactionId").equalTo(transactionId.toDouble()).get().await() }
         snap.children.forEach {
             it.ref.removeValue().await()
         }

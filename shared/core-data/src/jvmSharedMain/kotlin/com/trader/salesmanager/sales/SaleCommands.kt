@@ -147,7 +147,7 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
         val before = com.trader.salesmanager.sales.outbox.SaleProjection.capture(db, merchant, aggregateId, unitRefs, methods)
         val id = body()
         val after = com.trader.salesmanager.sales.outbox.SaleProjection.capture(db, merchant, id, unitRefs, methods)
-        val payload = com.trader.salesmanager.sales.outbox.SalePayload(changes = before.changesTo(after), local = after.local)
+        val payload = com.trader.salesmanager.sales.outbox.SalePayload(changes = before.changesTo(after, db, merchant), local = after.local)
         val now = System.currentTimeMillis()
         db.saleOutboxDao().insert(SaleOutboxEntity(eventId = UUID.randomUUID().toString(), operationId = op,
             merchantId = merchant, aggregateId = id, aggregateRevision = db.saleOutboxDao().revision(merchant, id) + 1,

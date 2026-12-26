@@ -52,6 +52,7 @@ import com.trader.core.domain.repository.TransactionRepository
 import com.trader.core.domain.usecase.GetDashboardAnalyticsUseCase
 import com.trader.core.sync.SyncCoordinator
 import com.trader.core.sync.SyncStatusObserver
+import org.koin.core.module.Module
 import org.koin.dsl.module
 
 import androidx.datastore.core.DataStore
@@ -69,7 +70,7 @@ private const val NO_PINNED_MERCHANT = ""
  * The seller's data layer, the same on every platform. The platform module provides the AppDatabase, the settings
  * DataStore, the ConnectivityStatus, the MerchantDataGate, the DeviceIdentity and, where there is free use, the FreeDatabase.
  */
-val sellerDataModule = module {
+val sellerDataModule: Module get() = module { // a new one for each graph: a module keeps the objects it made
     single {
         get<AppDatabase>().customerDao()
     }
@@ -127,6 +128,7 @@ val sellerDataModule = module {
     single {
         com.trader.core.data.repository.RemoteWriteJournal(get())
     }
+    single { com.trader.core.sync.SendingOrder() }
     single<ActivationRepository> {
         ActivationRepositoryImpl(
             get<DataStore<Preferences>>(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get(),
@@ -153,9 +155,10 @@ val sellerDataModule = module {
     single<com.trader.core.domain.repository.SaleActions> { get<com.trader.salesmanager.sales.SaleCommands>() }
     single<com.trader.salesmanager.sales.outbox.OutboxTransport> { com.trader.salesmanager.sales.outbox.FirebaseOutboxTransport() }
     single { val activation = get<ActivationRepository>()
-        com.trader.salesmanager.sales.outbox.OutboxDispatcher(get(), get(), activation.observeMerchantCode(), { activation.getMerchantCode() }) }
+        com.trader.salesmanager.sales.outbox.OutboxDispatcher(get(), get(), activation.observeMerchantCode(), { activation.getMerchantCode() }, order = get()) }
     single<CustomerRepository> {
-        CustomerRepositoryImpl(get(), get(), get(), get(), journal = get())
+        val sales = inject<TransactionRepository>()
+        CustomerRepositoryImpl(get(), get(), get(), get(), journal = get(), sendMovedSales = { sales.value.syncPendingTransactions() })
     }
     single<TransactionRepository> {
         TransactionRepositoryImpl(get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get())
@@ -164,7 +167,7 @@ val sellerDataModule = module {
         PaymentMethodRepositoryImpl(get(), get(), get(), get(), get(), journal = get())
     }
     single<CashBoxRepository> {
-        CashBoxRepositoryImpl(get(), get(), get(), get(), get(), get())
+        CashBoxRepositoryImpl(get(), get(), get(), get(), get(), get(), order = get())
     }
     single<ChatRepository> {
         ChatRepositoryImpl(get())
@@ -173,7 +176,7 @@ val sellerDataModule = module {
         MerchantStatusRepositoryImpl()
     }
     single<ProductRepository> {
-        ProductRepositoryImpl(get(), get(), get(), get(), get<ConnectivityStatus>(), useOutboxFence = true)
+        ProductRepositoryImpl(get(), get(), get(), get(), get<ConnectivityStatus>(), useOutboxFence = true, order = get())
     }
     single<LowStockAlertRepository> {
         LowStockAlertRepositoryImpl(get(), get(), get())
@@ -188,7 +191,8 @@ val sellerDataModule = module {
             get(),
             NO_PINNED_MERCHANT,
             outboxDatabase = get(),
-            activation = get()
+            activation = get(),
+            order = get()
         )
     }
     single<InvoiceItemRepository> {
@@ -249,7 +253,8 @@ val sellerDataModule = module {
             invoiceItemRepository = get(),
             cashBoxRepository = get(),
             transactionRepository = get(),
-            returnRepository = get()
+            returnRepository = get(),
+            queued = get<AppDatabase>().saleOutboxDao().observeOutstanding()
         )
     }
 

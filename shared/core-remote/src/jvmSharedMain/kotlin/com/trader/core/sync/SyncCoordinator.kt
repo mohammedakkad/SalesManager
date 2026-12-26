@@ -10,8 +10,12 @@ import com.trader.core.util.ConnectivityStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -31,7 +35,9 @@ class SyncCoordinator(
     private val cashBoxRepository: CashBoxRepository,
     private val transactionRepository: TransactionRepository,
     private val returnRepository: ReturnRepository? = null,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /** Number of queued sales. Corrected boxes, counted stock and moved sales wait until they are sent. */
+    private val queued: Flow<Int> = emptyFlow()
 ) : PendingSync {
     // SupervisorJob: فشل coroutine واحدة لا يُلغي الأخريات
 
@@ -48,6 +54,9 @@ class SyncCoordinator(
                     Log.d("SyncCoordinator", "Network restored — syncing pending data")
                     syncAll()
                 }
+        }
+        scope.launch {
+            queued.map { it == 0 }.distinctUntilChanged().drop(1).filter { it }.collect { syncAll() }
         }
     }
 

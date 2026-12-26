@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import com.trader.core.sync.SendingOrder
 import kotlinx.coroutines.CancellationException
 import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.db.isInTransaction
@@ -24,9 +25,9 @@ class StockRepositoryImpl(
     private val merchantId: String,
     private val outboxDatabase: com.trader.core.data.local.db.AppDatabase? = null,
     private val activation: com.trader.core.domain.repository.ActivationRepository? = null,
-    private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val order: SendingOrder = SendingOrder()
 ) : StockRepository {
-
 
     override fun getMovementsForProduct(productId: String, unitId: String): Flow<List<StockMovement>> =
     movementDao.getForProductUnit(productId, unitId).map {
@@ -73,17 +74,22 @@ class StockRepositoryImpl(
         }
         productDao.getPendingUnits().forEach { unit ->
             runCatching {
-                val pid = productDao.getProductIdForUnit(unit.id)
-                if (pid != null) {
-                    if (outboxDatabase != null && productDao.getById(pid)?.product?.merchantId != merchantId) return@runCatching
-                    remote.updateRemoteQuantity(merchantId, unit.id, unit.quantityInStock, pid)
-                    productDao.markUnitSynced(unit.id)
-                }
+                if (outboxDatabase != null && productDao.getById(unit.productId)?.product?.merchantId != merchantId) return@runCatching
+                sendUnit(merchantId, unit.id)
             }.onFailure {
                 if (it is CancellationException) throw it
                 android.util.Log.e("StockSync", "syncPendingMovements unit failed", it)
             }
         }
+    }
+
+    private suspend fun sendUnit(merchantId: String, unitId: String) = order.alone {
+        if (outboxDatabase?.saleOutboxDao()?.hasOutstandingFor(merchantId) == true) return@alone
+        val unit = productDao.getUnit(unitId) ?: return@alone
+        // The seller application sends the whole row, because a new price may be waiting in it as well.
+        if (activation != null) remote.uploadUnit(merchantId, unit.toDomain())
+        else remote.updateRemoteQuantity(merchantId, unitId, unit.quantityInStock, unit.productId)
+        productDao.finishUnitUpload(unit)
     }
 
     suspend fun detectConflicts(): List<StockConflict> {
@@ -171,11 +177,7 @@ class StockRepositoryImpl(
                 }
 
             runCatching {
-                val pid = productDao.getProductIdForUnit(unitId)
-                if (pid != null) {
-                    remote.updateRemoteQuantity(merchantId, unitId, movement.quantityAfter, pid)
-                    productDao.markUnitSynced(unitId)
-                }
+                sendUnit(merchantId, unitId)
             }.onFailure {
                 if (it is CancellationException) throw it
                 android.util.Log.e("StockSync", "quantity sync failed for unit=$unitId", it)

@@ -246,7 +246,13 @@ class ActivationRepositoryImpl(
             data.customers.forEach { customerDao.insertCustomer(CustomerEntity.fromDomain(it)) }
             data.paymentMethods.forEach { paymentMethodDao.insertPaymentMethod(PaymentMethodEntity.fromDomain(it)) }
             val itemTransactions=data.invoiceItems.map { it.transactionId }.toSet()
-            data.transactions.forEach { transactionDao.insertTransaction(TransactionEntity.fromDomain(it.copy(hasItems=it.id in itemTransactions))) }
+            // Older versions removed a customer without telling the server that the sales moved to the visitor.
+            // One such sale must not fail the import of the whole shop.
+            val people=data.customers.map { it.id }.toSet()+VISITOR
+            data.transactions.forEach { sale ->
+                val known=if(sale.customerId in people) sale else sale.copy(customerId=VISITOR,syncStatus=SyncStatus.PENDING)
+                transactionDao.insertTransaction(TransactionEntity.fromDomain(known.copy(hasItems=sale.id in itemTransactions)))
+            }
             catalog.forEach { (product,units) ->
                 productDao.insertProduct(product.toEntity());productDao.insertUnits(units.map { it.toEntity() })
             }
@@ -301,6 +307,7 @@ class ActivationRepositoryImpl(
     }
 
     companion object {
+        private const val VISITOR = -1L
         private const val PATH_ACTIVATION_CODES = "activation_codes"
         private const val FIELD_STATUS = "status"
         private const val STATUS_ACTIVE = "ACTIVE"

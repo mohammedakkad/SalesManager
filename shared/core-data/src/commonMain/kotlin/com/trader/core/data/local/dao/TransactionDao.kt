@@ -200,6 +200,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE syncStatus != 'SYNCED' ORDER BY date DESC")
     fun observeUnsynced(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE syncStatus IN ('PENDING', 'FAILED')")
+    suspend fun getWaitingOnce(): List<TransactionEntity>
+
     @Query("UPDATE transactions SET syncStatus = 'CONFLICT' WHERE id = :id")
     suspend fun markConflicting(id: Long)
 
@@ -213,8 +216,8 @@ interface TransactionDao {
         if (succeeded) markSynced(snapshot.id) else markFailed(snapshot.id)
     }
 
-    /** عند حذف عميل → تُنقل عملياته للزبون الزائر (id=-1) بدل حذفها */
-    @Query("UPDATE transactions SET customerId = -1 WHERE customerId = :customerId")
+    /** عند حذف عميل → تُنقل عملياته للزبون الزائر (id=-1) بدل حذفها. The server has to learn it too, so they wait for it. */
+    @Query("UPDATE transactions SET customerId = -1, syncStatus = 'PENDING' WHERE customerId = :customerId")
     suspend fun reassignToVisitor(customerId: Long)
 
     /**

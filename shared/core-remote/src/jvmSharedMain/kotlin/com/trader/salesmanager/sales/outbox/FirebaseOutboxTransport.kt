@@ -1,6 +1,7 @@
 package com.trader.salesmanager.sales.outbox
 
 import com.google.firebase.database.*
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.trader.core.data.local.entity.SaleOutboxEntity
@@ -54,7 +55,7 @@ class FirebaseOutboxTransport(
                     changes.forEach { change ->
                         val after=change.after
                         if(after==null) tx.delete(refs.getValue(change.path))
-                        else tx.set(refs.getValue(change.path),after,SetOptions.merge())
+                        else tx.set(refs.getValue(change.path),after+change.emptied().associateWith { FieldValue.delete() },SetOptions.merge())
                     }
                     tx.set(head,mapOf("revision" to event.aggregateRevision,"eventId" to event.eventId))
                     tx.set(receipt,ConditionalProtocol.receipt(event))
@@ -70,6 +71,7 @@ class FirebaseOutboxTransport(
         ref.get().await()
         suspendCancellableCoroutine<Unit> { continuation ->
             ref.runTransaction(object:Transaction.Handler {
+                @Volatile private var conflict=false
                 override fun doTransaction(data:MutableData):Transaction.Result {
                     @Suppress("UNCHECKED_CAST")
                     val receipt=data.child("_sale_events/${event.eventId}").value as? Map<String,Any?>
@@ -80,12 +82,18 @@ class FirebaseOutboxTransport(
                         change.path to value
                     }
                     val result=ConditionalProtocol.decide(event,receipt,revision,changes,current)
-                    if(result==ConditionalProtocol.Decision.CONFLICT) return Transaction.abort()
+                    conflict=result==ConditionalProtocol.Decision.CONFLICT
+                    // This may be an old copy that the SDK kept. Written back unchanged, the server either confirms
+                    // that it has the same, or sends what it has and asks again. Aborting would block the queue for nothing.
+                    if(conflict) return Transaction.success(data)
                     if(result==ConditionalProtocol.Decision.APPLY) {
                         changes.forEach { change ->
                             val after=change.after
                             if(after==null) data.child(change.path).value=null
-                            else after.forEach { (key,value) -> data.child("${change.path}/$key").value=value }
+                            else {
+                                change.emptied().forEach { data.child("${change.path}/$it").value=null }
+                                after.forEach { (key,value) -> data.child("${change.path}/$key").value=value }
+                            }
                         }
                         data.child("_sale_heads/${event.aggregateId}").value=mapOf("revision" to event.aggregateRevision,"eventId" to event.eventId)
                         data.child("_sale_events/${event.eventId}").value=ConditionalProtocol.receipt(event)
@@ -96,13 +104,15 @@ class FirebaseOutboxTransport(
                     if(!continuation.isActive) return
                     when {
                         error!=null -> continuation.resumeWithException(error.toException())
-                        !committed -> continuation.resumeWithException(ProtocolConflict("REVISION_OR_PREIMAGE_MISMATCH"))
+                        !committed || conflict -> continuation.resumeWithException(ProtocolConflict("REVISION_OR_PREIMAGE_MISMATCH"))
                         else -> continuation.resume(Unit)
                     }
                 }
             },false)
         }
     }
+    /** The stored event leaves out empty values: a sale that is a debt again has no payment method any more. */
+    private fun RemoteChange.emptied():Set<String> = before.orEmpty().keys-after.orEmpty().keys
     private fun conflict(error:Throwable):ProtocolConflict? = generateSequence(error) { it.cause }.take(16).filterIsInstance<ProtocolConflict>().firstOrNull()
     private class ProtocolConflict(val code:String):RuntimeException(code)
 }
