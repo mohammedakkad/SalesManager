@@ -12,6 +12,7 @@ import com.trader.core.domain.model.PaymentType
 import com.trader.core.domain.model.Transaction
 import com.trader.core.domain.model.UnitType
 import com.trader.core.domain.model.WALK_IN_CUSTOMER
+import com.trader.core.domain.repository.CashBoxMissing
 import com.trader.core.domain.repository.CustomerRepository
 import com.trader.core.domain.repository.InvoiceItemRepository
 import com.trader.core.domain.repository.PaymentMethodRepository
@@ -22,6 +23,7 @@ import com.trader.salesmanager.ui.inventory.invoice.InvoiceLineItem
 import com.trader.salesmanager.ui.inventory.invoice.SaleWeightUnit
 import com.trader.salesmanager.ui.inventory.invoice.invoiceDraftJson
 import com.trader.salesmanager.ui.inventory.invoice.parseInvoiceDraft
+import com.trader.salesmanager.ui.transactions.details.CASH_BOX_MISSING_TEXT
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -350,6 +352,9 @@ class AddEditTransactionViewModel(
             } catch (e: FreeLimitReached) {
                 isSavingInProgress = false
                 _uiState.update { it.copy(isLoading = false, error = limitReachedText(e.period)) }
+            } catch (e: CashBoxMissing) {
+                isSavingInProgress = false
+                _uiState.update { it.copy(isLoading = false, error = CASH_BOX_MISSING_TEXT) }
             } catch (e: Exception) {
                 isSavingInProgress = false
                 _uiState.update {

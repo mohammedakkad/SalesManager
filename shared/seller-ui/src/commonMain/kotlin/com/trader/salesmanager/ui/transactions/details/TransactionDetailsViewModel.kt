@@ -6,17 +6,22 @@ import com.trader.core.domain.model.Customer
 import com.trader.core.domain.model.InvoiceItem
 import com.trader.core.domain.model.ReturnSummary
 import com.trader.core.domain.model.Transaction
+import com.trader.core.domain.repository.CashBoxMissing
 import com.trader.core.domain.repository.CustomerRepository
 import com.trader.core.domain.repository.InvoiceItemRepository
 import com.trader.core.domain.repository.ReturnRepository
 import com.trader.core.domain.repository.StockRepository
 import com.trader.core.domain.repository.TransactionRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** The same words wherever a paid sale can't be changed for want of its box. */
+internal const val CASH_BOX_MISSING_TEXT = "طريقة الدفع الخاصة بهذه العملية محذوفة مع صندوقها، فلا يوجد صندوق يُسجَّل عليه المبلغ."
 
 data class TransactionDetailsUiState(
     val transaction: Transaction? = null,
@@ -26,6 +31,8 @@ data class TransactionDetailsUiState(
     val currentDebtBalance: Double? = null,
     val isItemsLoaded: Boolean = false,
     val isDeleted: Boolean = false,
+    /** Why the sale is still there after deleting it was refused. */
+    val deleteProblem: String? = null,
     val returnSummary: ReturnSummary = ReturnSummary.NONE,
     val isLoadingReturn: Boolean = false
 )
@@ -126,10 +133,20 @@ class TransactionDetailsViewModel(
     fun delete() {
         val t = _state.value.transaction ?: return
         viewModelScope.launch {
-            saleCommands.delete(com.trader.core.domain.model.randomUuidString(), activationRepo.getMerchantCode(), t)
-            _state.update {
-                it.copy(isDeleted = true)
+            try {
+                saleCommands.delete(com.trader.core.domain.model.randomUuidString(), activationRepo.getMerchantCode(), t)
+                _state.update {
+                    it.copy(isDeleted = true)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (missing: CashBoxMissing) {
+                _state.update { it.copy(deleteProblem = "$CASH_BOX_MISSING_TEXT ولم يتغيّر أي شيء.") }
+            } catch (refused: Exception) {
+                _state.update { it.copy(deleteProblem = "تعذّر حذف العملية، ولم يتغيّر أي شيء. ارجع وافتحها من جديد ثم حاول مرة أخرى.") }
             }
         }
     }
+
+    fun dismissDeleteProblem() = _state.update { it.copy(deleteProblem = null) }
 }

@@ -19,6 +19,7 @@ import com.trader.core.domain.model.InvoiceItem
 import com.trader.core.domain.model.ReturnSummary
 import com.trader.core.domain.model.Transaction
 import com.trader.core.domain.repository.ActivationRepository
+import com.trader.core.domain.repository.CashBoxMissing
 import com.trader.core.domain.repository.CustomerRepository
 import com.trader.core.domain.repository.InvoiceItemRepository
 import com.trader.core.domain.repository.MerchantContext
@@ -126,6 +127,23 @@ class SaleScreensTest : ScreenTest() {
         ui.onNodeWithText("طباعة").performClick()
         ui.onNodeWithText("مشاركة نصية سريعة").performClick()
         assertEquals(listOf<Any>(InvoiceExportAction.SHARE, 1, InvoiceExportAction.PRINT, 1, 41L), done)
+    }
+
+    @Test fun aSaleThatCannotBeDeletedSaysWhyAndStays() {
+        coEvery { actions.delete(any(), any(), any()) } throws CashBoxMissing()
+        val viewModel = TransactionDetailsViewModel(41, sales, items, mockk(relaxed = true), returns, customers, actions, account)
+        var left = 0
+        open {
+            TransactionDetailsContent(41, { left++ }, {}, {}, viewModel, isExporting = false, exportAction = null,
+                onExportPdf = { _, _ -> }, onShareText = {})
+        }
+        ui.onNodeWithContentDescription("حذف العملية").performClick()
+        ui.onNode(hasText("حذف") and hasClickAction()).performClick()
+        ui.onNodeWithText("لم تُحذف العملية").assertIsDisplayed()
+        picture("sale-not-deleted")
+        ui.onNodeWithText("حسنًا").performClick()
+        ui.onNodeWithText("لم تُحذف العملية").assertDoesNotExist()
+        assertEquals(0, left)
     }
 
     @Test fun aRunningExportBlocksTheButtons() {

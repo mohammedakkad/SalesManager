@@ -178,7 +178,7 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
         if (old?.isPaid == true) old.paymentMethodId?.let { deltas[it] = -old.amount }
         if (new?.isPaid == true) new.paymentMethodId?.let { deltas[it] = (deltas[it] ?: 0.0) + new.amount }
         deltas.filterValues { it != 0.0 }.forEach { (method, delta) ->
-            val box = db.cashBoxDao().getByPaymentMethodId(method) ?: error("Cash box is not provisioned locally")
+            val box = db.cashBoxDao().getByPaymentMethodId(method) ?: throw com.trader.core.domain.repository.CashBoxMissing()
             require(box.merchantId == merchant) { "Wrong cash merchant" }
             require((box.currentBalance + delta).isFinite())
             val now = System.currentTimeMillis()

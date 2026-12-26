@@ -160,6 +160,16 @@ fun TransactionDetailsContent(
         )
     }
 
+    uiState.deleteProblem?.let { problem ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDeleteProblem,
+            title = { Text("لم تُحذف العملية", fontWeight = FontWeight.Bold) },
+            text = { Text(problem) },
+            confirmButton = { Button(onClick = viewModel::dismissDeleteProblem) { Text("حسنًا") } },
+            shape = RoundedCornerShape(12.dp)
+        )
+    }
+
     val t = uiState.transaction
     if (t == null) {
         Box(Modifier.fillMaxSize(), Alignment.Center) {

@@ -15,3 +15,6 @@ interface SaleActions {
 
     suspend fun delete(operationId: String, merchantId: String, expected: Transaction): Long
 }
+
+/** The money of a paid sale has no box to go to or to come back from: its payment method was deleted, and the box with it. */
+class CashBoxMissing : IllegalStateException("Cash box is not provisioned locally")

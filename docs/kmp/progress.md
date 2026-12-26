@@ -330,6 +330,10 @@ time by the test (desktop, Android device, Firebase emulators with a connection 
   it (1.2.5 too). It is asked now with the first file.
 - The bar of paid and unpaid money stopped the application when its window had almost no width for a moment, as while a phone is turned or
   a window is pulled. Found by the random taps on Android 7; the random clicks on the computer now squeeze the window too.
+- Deleting a sale whose payment method was deleted before stopped the application: the box goes with its method, and a refused deletion had
+  no answer on the page. Now the page says why and nothing changes; editing says the same. Found by random clicks (seed 13). What should
+  happen to the money of such a sale is the owner's decision, so the rule itself is unchanged.
+- The titles of all dialogs had no style of ours and were written in the system's font.
 - `MinifiedSmokeTest` still never runs (`baseline.md`): R8 removes thousands of names from the application that the test library needs.
   The lane now says so, and `device-print-and-save.py` and `device-random-taps.sh` drive the same APK from outside.
 - Backups: with 256 MB of memory (a common limit on phones, measured on the JVM) a shop with more than about 3,000 operations of the
