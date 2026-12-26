@@ -9,8 +9,8 @@ jobs:
   seller:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
@@ -24,7 +24,7 @@ jobs:
         run: |
           set -o pipefail
           scripts/setup-seller-gradle.sh 2>&1 | tee "$RUNNER_TEMP/seller-gradle-setup.log"
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           # Downloads only, one cache per lane: each lane needs other files. A changed build file starts from the last one.
           path: ~/.gradle/caches/modules-2
@@ -33,7 +33,7 @@ jobs:
             gradle-downloads-${{ runner.os }}-seller-
             gradle-downloads-${{ runner.os }}-
       # Robolectric downloads its Android images itself, outside Gradle and without a retry.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ runner.os }}-seller-${{ hashFiles('gradle/libs.versions.toml') }}
@@ -48,9 +48,11 @@ jobs:
           python3 scripts/report-seller-coverage.py --check
       - name: Build minified unsigned QA release (not distributable)
         run: gradle --configure-on-demand --no-configuration-cache --no-daemon --max-workers=4 :salesmanager:assembleRelease -x :salesmanager:uploadCrashlyticsMappingFileRelease
+      - name: Build the administrator's application the same way
+        run: gradle --configure-on-demand --no-configuration-cache --no-daemon --max-workers=4 :admin:assembleRelease
       - name: Preserve reports even on failure
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: seller-qa-reports
           path: |
@@ -73,8 +75,8 @@ jobs:
     env:
       SELLER_QA_ANDROID_API: ${{ matrix.api }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
@@ -89,7 +91,7 @@ jobs:
           set -o pipefail
           scripts/setup-seller-gradle.sh 2>&1 | tee "$RUNNER_TEMP/seller-gradle-setup.log"
           python3 scripts/generate-offline-firebase.py
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           # Downloads only, one cache per lane: each lane needs other files. A changed build file starts from the last one.
           path: ~/.gradle/caches/modules-2
@@ -98,21 +100,21 @@ jobs:
             gradle-downloads-${{ runner.os }}-device-
             gradle-downloads-${{ runner.os }}-
       # Robolectric downloads its Android images itself, outside Gradle and without a retry.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ runner.os }}-device-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: robolectric-${{ runner.os }}-device-
       - name: Enable hosted-runner KVM access
         run: sudo chmod a+rw /dev/kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
           profile: pixel_2
           disable-animations: true
           script: bash scripts/run-seller-device-qa.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: seller-compose-results-api-${{ matrix.api }}
@@ -145,8 +147,8 @@ jobs:
     env:
       SELLER_QA_ANDROID_API: ${{ matrix.api }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
@@ -161,7 +163,7 @@ jobs:
           set -o pipefail
           scripts/setup-seller-gradle.sh 2>&1 | tee "$RUNNER_TEMP/seller-gradle-setup.log"
           python3 scripts/generate-offline-firebase.py
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           # Downloads only, one cache per lane: each lane needs other files. A changed build file starts from the last one.
           path: ~/.gradle/caches/modules-2
@@ -171,14 +173,14 @@ jobs:
             gradle-downloads-${{ runner.os }}-
       - name: Enable hosted-runner KVM access
         run: sudo chmod a+rw /dev/kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
           profile: pixel_2
           disable-animations: true
           script: bash scripts/run-seller-minified-smoke.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: seller-minified-smoke-api-${{ matrix.api }}
@@ -192,12 +194,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           # Downloads only, one cache per lane: each lane needs other files. A changed build file starts from the last one.
           path: ~/.gradle/caches/modules-2
@@ -210,7 +212,7 @@ jobs:
         run: ./gradlew --configure-on-demand --no-configuration-cache --no-daemon :desktopApp:test :shared:core-model:desktopTest :shared:core-domain:compileKotlinDesktop :shared:core-remote:compileKotlinDesktop :shared:core-data:desktopTest :shared:seller-ui:desktopTest :shared:core-pdf:desktopTest
       - name: Preserve test reports and the rendered screen
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: desktop-windows-reports
           path: |
@@ -223,12 +225,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           # Downloads only, one cache per lane: each lane needs other files. A changed build file starts from the last one.
           path: ~/.gradle/caches/modules-2
@@ -261,7 +263,7 @@ jobs:
       - name: Install, start and remove it
         shell: pwsh
         run: ./scripts/desktop-msi-smoke.ps1 -Signed -Msi (Get-Item desktopApp/build/installer/*.msi).FullName -Reports desktopApp/build/msi-smoke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: desktop-msi-for-tests
@@ -275,15 +277,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '21' # the emulators of firebase-tools 15 need it
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           # Downloads only, one cache per lane: each lane needs other files. A changed build file starts from the last one.
           path: ~/.gradle/caches/modules-2
@@ -297,7 +299,7 @@ jobs:
           npm install --global firebase-tools@15.0.0
           firebase emulators:exec --project demo-contract --config shared/core-remote/emulator/firebase.json \
             "gradlew.bat --configure-on-demand --no-configuration-cache --no-daemon :shared:core-remote:firebaseContractTest"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: firebase-contract-windows-reports

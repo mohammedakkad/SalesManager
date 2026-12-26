@@ -16,6 +16,7 @@
 - jpackage names the files after its `--name`, and letters outside ASCII are not safe there. So the program file is `SalesManager.exe`, and
   `main.wxs`, a copy of the JDK 17 template, gives the product and its shortcuts the Arabic name. Compare it with the template when the JDK of the
   workflows changes.
+- WiX, which writes the MSI, is downloaded by Compose; `desktopApp/build.gradle.kts` compares its SHA-256 before it is used.
 - Do not use Compose's `packageMsi`: it cannot take these templates, so its MSI has no Arabic name and no shortcuts.
 - **Never change `upgradeCode`:** Windows would install the next version beside the old one.
 - A name in `Arabic.wxl` that jpackage's own texts have too stops the build (LGHT0100).

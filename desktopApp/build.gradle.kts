@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
@@ -146,6 +147,15 @@ abstract class WindowsInstaller @Inject constructor(private val processes: ExecO
 
 val windowsSigner by configurations.creating
 dependencies { windowsSigner(libs.jsign) }
+
+// WiX writes the installer, and Compose downloads it without looking at what it got.
+rootProject.tasks.matching { it.name == "unzipWix" }.configureEach {
+    val download = gradle.gradleUserHomeDir.resolve("compose-jb/wix311.zip")
+    doFirst {
+        val found = MessageDigest.getInstance("SHA-256").digest(download.readBytes()).joinToString("") { "%02x".format(it) }
+        if (found != "2c1888d5d1dba377fc7fa14444cf556963747ff9a0a289a3599cf09da03b9e2e") throw GradleException("$download is not WiX 3.11.2: $found")
+    }
+}
 
 tasks.register<WindowsInstaller>("windowsInstaller") {
     dependsOn("createDistributable", rootProject.tasks.matching { it.name == "unzipWix" })

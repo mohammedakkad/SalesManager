@@ -39,4 +39,7 @@ No desktop code is on this branch at this commit, so every desktop entry is a pl
 - **Update feed:** the Android checker reads `releases/latest` and returns no update when that release has no `salesmanager-release.apk`. So
   `release-desktop.yml` publishes `desktop-v*` releases with `make_latest: false`; never mark one as the latest by hand.
 - **Gaps:** network state and device identity have no desktop entry in the master prompt. Network state needs a task before K4.5. Device identity needs one only if the unused class is kept.
+- **Releases use the signing key, pull requests do not.** `release-salesmanager.yml` runs for the tags `salesmanager-v*` and `salesmanagertest-v*`,
+  `release-admin.yml` for `admin-v*`: its APK is not published, download it from the run within three days. Only the job `publish` may
+  write to the repository; it runs `scripts/publish-release.sh` and no build. Actions are named by their commit, not by a tag that can move.
 - **Admin app:** its own platform code (`AdminMessagingService.kt`, `AdminAlertsWorker.kt`, Firebase Auth sign-in) is planned in K10.1.
