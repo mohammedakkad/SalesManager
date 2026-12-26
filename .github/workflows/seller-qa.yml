@@ -248,9 +248,9 @@ jobs:
           $password = [guid]::NewGuid().ToString()
           Write-Output "::add-mask::$password"
           $file = Join-Path $env:RUNNER_TEMP 'test'
-          Export-PfxCertificate $certificate "$file.pfx" -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
-          Export-Certificate $certificate "$file.cer" | Out-Null
-          Import-Certificate "$file.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          Export-PfxCertificate -Cert $certificate -FilePath "$file.pfx" -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          Export-Certificate -Cert $certificate -FilePath "$file.cer" | Out-Null
+          Import-Certificate -FilePath "$file.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
           "WINDOWS_SIGN_STORETYPE=PKCS12", "WINDOWS_SIGN_KEYSTORE=$file.pfx", "WINDOWS_SIGN_STOREPASS=$password" >> $env:GITHUB_ENV
       - name: Package
         shell: bash
