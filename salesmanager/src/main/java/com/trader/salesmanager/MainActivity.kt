@@ -45,10 +45,17 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { /* granted or denied */ }
 
+    private lateinit var systemContext: Context
+
     override fun attachBaseContext(newBase: Context) {
+        systemContext = newBase
         // Arabic + RTL regardless of the device language (single switch: AppLocale).
         super.attachBaseContext(AppLocale.wrap(newBase))
     }
+
+    // Android prints only for an activity, and the Arabic context does not know that it belongs to one.
+    override fun getSystemService(name: String): Any? =
+        if (name == PRINT_SERVICE) systemContext.getSystemService(name) else super.getSystemService(name)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
