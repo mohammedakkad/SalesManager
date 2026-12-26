@@ -306,6 +306,53 @@ Before, a phone held sideways (800 x 360) spent its height on the page title, th
   `SellerNavHostTest`, `SellerAppTest.aPhoneHeldSideways...`, `WindowsTest`, and one test per form for turning.
 - **Not verified:** a real phone: the open keyboard, a camera cut-out, system buttons at the side.
 
+### Signed Windows build, large tests and hardening (owner request, 26 December 2026)
+
+**Signing.** The program and its installer are signed when a certificate is configured, see
+[windows-release.md](windows-release.md). The MSI job makes a certificate for that run only and checks both signatures. No real
+certificate exists yet: buying or using one is the owner's decision, so releases stay unsigned until then.
+
+**Tests that use the application at random**, see [random-shop.md](random-shop.md): a random shop whose books are kept a second
+time by the test (desktop, Android device, Firebase emulators with a connection that breaks), random clicks on every page, Android's
+`monkey` on the release build, random mouse and keyboard use of the installed Windows program, and a shop with 20,000 sales.
+
+**Found and fixed by them** (each with a test):
+
+- Returns: a unit on two lines counted as fully returned too early; the last 0.1 of 10 kg was refused after 9.9.
+- Queue of sales: a request without an answer stopped it for ever; an old copy in the SDK or an empty value that the server drops was
+  taken for a conflict; corrected boxes, counted stock and moved sales overtook the queue; one sale of a removed customer kept
+  a new device empty.
+- A list of 20,000 sales read the database for every row (2.0 s, now 0.06 s).
+- A code made by hand in the admin application was refused by the seller application until its status was changed.
+- Backups: with 256 MB of memory (a common limit on phones, measured on the JVM) a shop with more than about 3,000 operations of the
+  new queue could not be backed up or restored; now about 13,000, and beyond that a message instead of a closed application.
+
+**Numbers of this round.** Random shop: 13 seeds x 5,000 steps with the books compared after every step. Random clicks: seeds 1 to 8,
+up to 700 actions on each of three window sizes. Two devices: 26 contract tests, and 6 rounds of the breaking connection.
+
+**Hardening.** Backups, server data, subscription requests and names with damaged or hostile content are refused or ignored
+instead of failing the application. Releases are built only for version tags; the job with the signing key does not publish, the
+job that publishes does not build; actions are pinned to commits and WiX to a checksum. Points about the server and the keys are
+reported to the owner directly.
+
+#### Two devices
+
+Checked against the emulators with two devices signed in to one account:
+
+- Sales, returns, customers and boxes of one device arrive on the other. A device that signs in later shows the same shop.
+- **Not working: both devices selling at the same time.** The second device keeps its old stock (100 instead of 97), so its next
+  sale of that product no longer matches the server; it is marked as a conflict, and all later sales of that device wait
+  behind it. Nothing is lost on the device, but nothing more is sent either. Two devices without a connection can also give the
+  same number to different sales.
+- **Each sale moves the whole shop.** The Realtime Database part of a sale is one transaction on `merchants/{code}`: with 10,000
+  sales the emulator sent 3.7 MB to the device for each new sale. The real server may differ, not measured.
+
+- **The queue keeps every event for ever**, also in the backup, where it is four fifths of the size.
+
+These come from the format of the queue (`docs/qa/stage11-outbox.md`, P1). Published Android versions up to 1.2.5 do not
+have it yet. Proposal, needs the owner's approval because it changes how amounts are merged: send stock and boxes as differences,
+sale numbers that cannot collide, one small transaction for each sale, and a visible way out of a real conflict.
+
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  
   - commit: _pending_ · evidence: _pending_
