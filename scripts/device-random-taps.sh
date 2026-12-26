@@ -40,6 +40,8 @@ for round in $(seq "$rounds"); do
   adb shell "chown -R \$(stat -c %u:%g $home) $home/databases $home/files && restorecon -R $home"
 
   adb shell am start -W -n "$package/com.trader.salesmanager.MainActivity"
+  # The taps of the last round may have pulled down Android's own panel, and it stays over every application.
+  adb shell cmd statusbar collapse || true
   # Only the home page of an opened shop has this text.
   opened=
   for try in 1 2 3 4 5; do
