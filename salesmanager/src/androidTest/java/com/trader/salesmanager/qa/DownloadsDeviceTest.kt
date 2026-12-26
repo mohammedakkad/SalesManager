@@ -1,5 +1,6 @@
 package com.trader.salesmanager.qa
 
+import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.content.ContentUris
 import android.content.Context
@@ -27,8 +28,10 @@ class DownloadsDeviceTest {
         val name = "qa-${System.currentTimeMillis()}.xlsx"
         val file = File(context.cacheDir, name).apply { writeText("صفوف") }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            val answer = shell("pm grant ${context.packageName} $WRITE_EXTERNAL_STORAGE") // as if the user allowed it
-            assertEquals("", answer)
+            // As if the user allowed it: Android's question for writing gives reading with it, and the storage opens for both only.
+            for (permission in listOf(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)) {
+                assertEquals("", shell("pm grant ${context.packageName} $permission"))
+            }
             val saved = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name)
             try {
                 // Android opens the storage to an application that is already running a moment after the permission. A user
