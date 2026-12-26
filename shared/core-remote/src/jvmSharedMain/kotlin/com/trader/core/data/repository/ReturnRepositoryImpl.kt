@@ -187,20 +187,9 @@ class ReturnRepositoryImpl(
             qty * item.pricePerUnit
         }
 
-        // ✅ الحالة: مكتمل إذا كل صنف أُرجع بكامل كميته
-        val allFullyReturned = invoiceItems.all {
-            item ->
-            val returned = returnedByUnit[item.unitId] ?: 0.0
-            returned >= item.quantity
-        }
-
-        val status = when {
-            allFullyReturned -> TransactionReturnStatus.FULLY_RETURNED
-            else -> TransactionReturnStatus.PARTIALLY_RETURNED
-        }
-
         return ReturnSummary(
-            returnStatus = status,
+            // ✅ الحالة: مكتمل إذا كل صنف أُرجع بكامل كميته
+            returnStatus = returnStatusOf(invoiceItems, returnedByUnit),
             totalRefunded = totalRefunded,
             returnedByUnit = returnedByUnit
         )
@@ -234,24 +223,7 @@ class ReturnRepositoryImpl(
         invoiceItems: List<InvoiceItem>
     ): TransactionReturnStatus {
         if (invoiceItems.isEmpty()) return TransactionReturnStatus.PARTIALLY_RETURNED
-
-        val returnedByUnit = dao.getReturnedByUnit(transactionId).associate {
-            it.unitId to it.total
-        }
-
-        val allFullyReturned = invoiceItems.all {
-            item ->
-            (returnedByUnit[item.unitId] ?: 0.0) >= item.quantity
-        }
-        val anyReturned = returnedByUnit.any {
-            it.value > 0
-        }
-
-        return when {
-            allFullyReturned -> TransactionReturnStatus.FULLY_RETURNED
-            anyReturned -> TransactionReturnStatus.PARTIALLY_RETURNED
-            else -> TransactionReturnStatus.NONE
-        }
+        return returnStatusOf(invoiceItems, dao.getReturnedByUnit(transactionId).associate { it.unitId to it.total })
     }
 
 }

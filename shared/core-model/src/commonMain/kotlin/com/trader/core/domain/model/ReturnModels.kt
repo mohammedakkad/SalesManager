@@ -73,3 +73,14 @@ sealed class ReturnUiState {
     /** فشل — مع رسالة واضحة للتاجر */
     data class Error(val message: String) : ReturnUiState()
 }
+
+/**
+ * What of a sale was given back. The same unit can be on several lines of an invoice, so its lines count together:
+ * three of two and three pieces are not everything. The tolerance is that of the refunds, for weights returned in parts.
+ */
+fun returnStatusOf(sold: List<InvoiceItem>, returnedByUnit: Map<String, Double>): TransactionReturnStatus = when {
+    returnedByUnit.values.none { it > 0 } -> TransactionReturnStatus.NONE
+    sold.isNotEmpty() && sold.groupBy { it.unitId }.all { (unit, lines) -> (returnedByUnit[unit] ?: 0.0) >= lines.sumOf { it.quantity } - 0.000001 } ->
+        TransactionReturnStatus.FULLY_RETURNED
+    else -> TransactionReturnStatus.PARTIALLY_RETURNED
+}

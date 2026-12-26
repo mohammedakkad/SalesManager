@@ -60,13 +60,7 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
             db.invoiceItemDao().insertAll(replacements)
             remaining(replacements, returned).forEach { stock(it, -it.quantity, old.id, merchant) }
         }
-        val finalQuantities = (items?.map { it.toEntity() } ?: oldItems).groupBy { it.unitId }
-            .mapValues { (_, lines) -> lines.sumOf { it.quantity } }
-        val status = when {
-            returned.values.none { it > 0 } -> TransactionReturnStatus.NONE
-            finalQuantities.isNotEmpty() && finalQuantities.all { (unit, quantity) -> (returned[unit] ?: 0.0) >= quantity } -> TransactionReturnStatus.FULLY_RETURNED
-            else -> TransactionReturnStatus.PARTIALLY_RETURNED
-        }
+        val status = returnStatusOf(items ?: oldItems.map { it.toDomain() }, returned)
         val new = sale.copy(amount = sale.amount - refunds, originalAmount = sale.amount,
             returnStatus = status, hasItems = items?.isNotEmpty() ?: oldItems.isNotEmpty(),
             syncStatus = SyncStatus.PENDING)
