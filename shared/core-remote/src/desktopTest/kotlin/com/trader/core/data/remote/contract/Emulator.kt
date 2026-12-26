@@ -24,12 +24,13 @@ private const val FIRESTORE_RELAY = 18180
 class Relay(private val port: Int, private val target: Int) {
     private val open = CopyOnWriteArrayList<Socket>()
     private var server: ServerSocket? = null
+    private var accepting: Thread? = null
 
     fun restore() {
         if (server != null) return
         val socket = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress("127.0.0.1", port)) }
         server = socket
-        thread(isDaemon = true) {
+        accepting = thread(isDaemon = true) {
             while (!socket.isClosed) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: break
                 val upstream = runCatching { Socket("127.0.0.1", target) }.getOrElse { client.close(); null } ?: continue
@@ -42,6 +43,7 @@ class Relay(private val port: Int, private val target: Int) {
 
     fun cut() {
         server?.close(); server = null
+        accepting?.join(10_000) // the port stays taken until this thread has left accept(), and it may still add a connection
         open.forEach { runCatching { it.close() } }; open.clear()
     }
 
