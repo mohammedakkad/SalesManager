@@ -36,7 +36,7 @@ data class ProductEntity(
         id = id, barcode = barcode, name = name, category = category,
         imageUri = imageUri, merchantId = merchantId,
         createdAt = createdAt, updatedAt = updatedAt,
-        syncStatus = SyncStatus.valueOf(syncStatus)
+        syncStatus = named(syncStatus, SyncStatus.PENDING)
     )
 }
 
@@ -75,7 +75,7 @@ data class ProductUnitEntity(
 ) {
     fun toDomain() = ProductUnit(
         id = id, productId = productId,
-        unitType = UnitType.valueOf(unitType),
+        unitType = named(unitType, UnitType.PIECE),
         unitLabel = unitLabel, price = price,
         costPrice = costPrice,
         quantityInStock = quantityInStock,
@@ -86,7 +86,7 @@ data class ProductUnitEntity(
             WeightUnit.valueOf(weightUnit)
         }.getOrDefault(WeightUnit.KG),
         createdAt = createdAt, updatedAt = updatedAt,
-        syncStatus = SyncStatus.valueOf(syncStatus)
+        syncStatus = named(syncStatus, SyncStatus.PENDING)
     )
 }
 

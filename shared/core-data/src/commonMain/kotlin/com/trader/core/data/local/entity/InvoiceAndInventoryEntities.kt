@@ -37,7 +37,7 @@ data class InvoiceItemEntity(
         unitId = unitId, unitLabel = unitLabel,
         quantity = quantity, pricePerUnit = pricePerUnit,
         totalPrice = totalPrice, merchantId = merchantId,
-        syncStatus = SyncStatus.valueOf(syncStatus)
+        syncStatus = named(syncStatus, SyncStatus.PENDING)
     )
 }
 
@@ -64,10 +64,10 @@ data class InventorySessionEntity(
 ) {
     fun toDomain() = InventorySession(
         id = id, merchantId = merchantId,
-        status = InventoryStatus.valueOf(status),
+        status = named(status, InventoryStatus.FINISHED),
         startedAt = startedAt, finishedAt = finishedAt,
         totalAdjustments = totalAdjustments,
-        syncStatus = SyncStatus.valueOf(syncStatus)
+        syncStatus = named(syncStatus, SyncStatus.PENDING)
     )
 }
 

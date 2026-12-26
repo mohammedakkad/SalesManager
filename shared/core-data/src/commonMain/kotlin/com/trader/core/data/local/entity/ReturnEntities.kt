@@ -22,11 +22,11 @@ data class ReturnInvoiceEntity(
         id                   = id,
         originalTransactionId = originalTransactionId,
         merchantId           = merchantId,
-        returnType           = ReturnType.valueOf(returnType),
+        returnType           = named(returnType, ReturnType.PARTIAL),
         totalRefund          = totalRefund,
         note                 = note,
         createdAt            = createdAt,
-        syncStatus           = SyncStatus.valueOf(syncStatus)
+        syncStatus           = named(syncStatus, SyncStatus.PENDING)
     )
 }
 

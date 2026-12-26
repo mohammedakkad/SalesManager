@@ -82,7 +82,9 @@ class DesktopBackupViewModel(
         viewModelScope.launch {
             val file = chooseBackup() ?: return@launch
             val bytes = try {
-                withContext(Dispatchers.IO) { file.readBytes() }
+                withContext(Dispatchers.IO) { file.inputStream().use(BackupArchive::read) }
+            } catch (_: BackupException.TooLarge) {
+                return@launch say(reason(BackupException.TooLarge))
             } catch (_: java.io.IOException) {
                 return@launch say("تعذّر قراءة الملف المحدد.")
             }
@@ -137,6 +139,7 @@ class DesktopBackupViewModel(
         BackupException.WrongPasswordOrCorrupted -> "كلمة المرور غير صحيحة أو الملف تالف"
         BackupException.InvalidFile -> "الملف المحدد ليس نسخة احتياطية صالحة. اختر ملفاً صادراً من هذا التطبيق."
         BackupException.Corrupted -> "الملف تالف أو غير صالح."
+        BackupException.TooLarge -> "الملف أكبر مما يستطيع هذا الجهاز قراءته."
         BackupException.EmptyBackup -> "النسخة الاحتياطية فارغة ولا تحتوي بيانات."
         else -> "تعذّر استيراد النسخة. تحقق من الملف وحاول مجدداً."
     }

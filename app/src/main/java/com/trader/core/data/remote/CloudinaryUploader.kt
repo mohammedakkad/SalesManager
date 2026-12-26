@@ -50,6 +50,9 @@ class CloudinaryUploader(private val client: OkHttpClient) {
     ) : Exception("[$code] $message")
 
     companion object {
+        /** Whether [uploadReceipt] can have made this address. Anything else would tell a stranger when and where it is opened. */
+        fun isReceipt(url: String) = url.startsWith("https://res.cloudinary.com/$CLOUD_NAME/image/upload/")
+
         private const val CLOUD_NAME    = "degdkjohf"
         private const val UPLOAD_PRESET = "receipts"
         private const val UPLOAD_URL    =

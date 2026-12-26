@@ -6,6 +6,7 @@
     <string name="backup_import_success">تم استيراد النسخة الاحتياطية بنجاح</string>
     <string name="backup_error_export_failed">تعذّر إنشاء النسخة الاحتياطية. حاول مرة أخرى.</string>
     <string name="backup_error_import_failed">تعذّر استيراد النسخة. تحقق من الملف وحاول مجدداً.</string>
+    <string name="backup_error_too_large">الملف أكبر مما يستطيع هذا الجهاز قراءته.</string>
     <string name="backup_error_corrupted">الملف تالف أو غير صالح.</string>
     <string name="backup_error_invalid_file">الملف المحدد ليس نسخة احتياطية صالحة. اختر ملفاً صادراً من هذا التطبيق.</string>
     <string name="backup_error_wrong_password">كلمة المرور غير صحيحة أو الملف تالف</string>

@@ -199,6 +199,8 @@ class BackupViewModel(
                 _uiState.update {
                     it.copy(error = context.getString(R.string.backup_error_invalid_file))
                 }
+            } catch (_: BackupException.TooLarge) {
+                onImportTooLarge()
             } catch (_: BackupException.Corrupted) {
                 Log.e(BACKUP_LOG_TAG, "Import rejected: backup file is corrupted or unreadable")
                 _uiState.update {
@@ -228,6 +230,13 @@ class BackupViewModel(
     fun onImportFileCancelled() {
         _uiState.update {
             it.copy(error = context.getString(R.string.backup_error_file_cancelled))
+        }
+    }
+
+    fun onImportTooLarge() {
+        Log.e(BACKUP_LOG_TAG, "Import rejected: file larger than this device can read")
+        _uiState.update {
+            it.copy(error = context.getString(R.string.backup_error_too_large))
         }
     }
 

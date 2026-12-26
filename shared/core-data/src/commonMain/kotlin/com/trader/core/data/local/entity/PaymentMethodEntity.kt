@@ -11,6 +11,6 @@ data class PaymentMethodEntity(
     val name: String,
     val type: String = PaymentType.OTHER.name
 ) {
-    fun toDomain() = PaymentMethod(id = id, name = name, type = PaymentType.valueOf(type))
+    fun toDomain() = PaymentMethod(id = id, name = name, type = named(type, PaymentType.OTHER))
     companion object { fun fromDomain(m: PaymentMethod) = PaymentMethodEntity(id = m.id, name = m.name, type = m.type.name) }
 }

@@ -36,7 +36,10 @@ fun BackupScreen(
         } catch (_: SecurityException) {
         }
         val bytes = try {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            context.contentResolver.openInputStream(uri)?.use(BackupArchive::read)
+        } catch (_: BackupException.TooLarge) {
+            viewModel.onImportTooLarge()
+            return@rememberLauncherForActivityResult
         } catch (_: SecurityException) {
             viewModel.onImportPermissionDenied()
             return@rememberLauncherForActivityResult

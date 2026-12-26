@@ -46,6 +46,22 @@ class BackupLedger(
         if (!hasData) {
             throw BackupException.EmptyBackup
         }
+        // One infinite amount would make every total of the shop unreadable, and nobody could take it out again.
+        if (!payload.amounts().all { it == null || it.isFinite() }) throw BackupException.Corrupted
+    }
+
+    private fun BackupPayload.amounts(): Sequence<Double?> = sequence {
+        transactions.orEmpty().forEach { yield(it.amount); yield(it.originalAmount) }
+        productUnits.orEmpty().forEach { yield(it.price); yield(it.costPrice); yield(it.quantityInStock); yield(it.lowStockThreshold) }
+        stockMovements.orEmpty().forEach { yield(it.quantity); yield(it.quantityBefore); yield(it.quantityAfter) }
+        invoiceItems.orEmpty().forEach { yield(it.quantity); yield(it.pricePerUnit); yield(it.totalPrice) }
+        inventorySessionItems.orEmpty().forEach { yield(it.systemQuantity); yield(it.actualQuantity) }
+        returnInvoices.orEmpty().forEach { yield(it.totalRefund) }
+        returnItems.orEmpty().forEach {
+            yield(it.originalQuantity); yield(it.returnedQuantity); yield(it.pricePerUnit); yield(it.costPricePerUnit); yield(it.totalRefund); yield(it.lostProfit)
+        }
+        cashBoxes.orEmpty().forEach { yield(it.currentBalance); yield(it.initialBalance) }
+        cashBoxMovements.orEmpty().forEach { yield(it.amountDelta); yield(it.balanceAfter) }
     }
 
     /** Replaces the local data with [payload] in one transaction; any failure leaves the database unchanged. */

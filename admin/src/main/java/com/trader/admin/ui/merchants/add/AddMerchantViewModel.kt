@@ -116,10 +116,11 @@ class AddMerchantViewModel(private val repo: MerchantAdminRepository) : ViewMode
         }
     }
 
+    /** The code opens the whole shop, so nobody may work out the next one from an earlier one. */
     private fun generateCode(): String {
         val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        return (1..8).map {
-            chars.random()
-        }.joinToString("")
+        return (1..8).map { chars[secure.nextInt(chars.length)] }.joinToString("")
     }
+
+    private val secure = java.security.SecureRandom()
 }

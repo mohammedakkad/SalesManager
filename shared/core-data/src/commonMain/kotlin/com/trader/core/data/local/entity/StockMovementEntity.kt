@@ -26,12 +26,12 @@ data class StockMovementEntity(
     fun toDomain() = StockMovement(
         id = id, productId = productId, productName = productName,
         unitId = unitId, unitLabel = unitLabel,
-        movementType = MovementType.valueOf(movementType),
+        movementType = named(movementType, MovementType.INVENTORY_ADJUST),
         quantity = quantity, quantityBefore = quantityBefore,
         quantityAfter = quantityAfter,
         relatedTransactionId = relatedTransactionId,
         note = note, merchantId = merchantId, createdAt = createdAt,
-        syncStatus = SyncStatus.valueOf(syncStatus)
+        syncStatus = named(syncStatus, SyncStatus.PENDING)
     )
 }
 

@@ -210,5 +210,6 @@ class XlsxWriter {
         else letters[col / 26 - 1].toString() + letters[col % 26].toString()
     }
 
-    private fun String.xmlEscape() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    /** XML has no way to write most control characters, and Excel calls the whole file damaged when it meets one. */
+    private fun String.xmlEscape() = filter { it >= ' ' && it != '\uFFFE' && it != '\uFFFF' || it in "\t\n\r" }.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }

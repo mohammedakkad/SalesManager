@@ -5,6 +5,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonIOException
 import com.google.gson.JsonSyntaxException
 import java.io.BufferedInputStream
+import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
@@ -19,6 +20,21 @@ object BackupArchive {
         schemaVersion = payload.schemaVersion,
         exportedAt = payload.exportedAt
     )
+
+    /** A small file can unpack to any size. Beyond a quarter of the memory it would close the application instead of opening. */
+    internal var mostBytes = Runtime.getRuntime().maxMemory() / 4
+
+    /** The bytes of the file that was picked, which may be any file. */
+    fun read(file: InputStream): ByteArray {
+        val bytes = java.io.ByteArrayOutputStream()
+        val part = ByteArray(64 * 1024)
+        while (true) {
+            val count = file.read(part)
+            if (count < 0) return bytes.toByteArray()
+            if (bytes.size() + count > mostBytes) throw BackupException.TooLarge
+            bytes.write(part, 0, count)
+        }
+    }
 
     /** Accepts an encrypted backup or a plain legacy ZIP and returns it migrated to the current format. */
     fun open(bytes: ByteArray, password: CharArray?, onError: (String, Throwable) -> Unit = { _, _ -> }): BackupPayload {
@@ -74,7 +90,7 @@ object BackupArchive {
             var fallback: String? = null
             while (entry != null) {
                 if (!entry.isDirectory && entry.name.endsWith(".json")) {
-                    val content = zip.readBytes().toString(Charsets.UTF_8)
+                    val content = read(zip).toString(Charsets.UTF_8)
                     if (entry.name == BACKUP_JSON_ENTRY || entry.name.endsWith("/$BACKUP_JSON_ENTRY")) {
                         return content
                     }

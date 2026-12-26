@@ -9,5 +9,6 @@ sealed class BackupException : Exception() {
     data object EmptyBackup : BackupException()
     data object InvalidFile : BackupException()
     data object StorageFailed : BackupException()
+    data object TooLarge : BackupException()
     data object ReadFailed : BackupException()
 }
