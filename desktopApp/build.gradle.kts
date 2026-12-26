@@ -61,6 +61,8 @@ val generateFirebaseConfig by tasks.registering {
     }
 }
 sourceSets.main { resources.srcDir(generateFirebaseConfig) }
+// The random shop runs on Windows here and on Android in :salesmanager (docs/kmp/random-shop.md).
+kotlin.sourceSets.test { kotlin.srcDir(rootProject.file("testing/random-shop")) }
 
 compose.desktop {
     application {

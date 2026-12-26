@@ -34,7 +34,10 @@ kotlin {
     // firebase-java-sdk, which offers the same com.google.firebase.* classes.
     sourceSets {
         commonTest.dependencies { implementation(libs.test.kotlin) }
-        named("desktopTest") { dependencies { implementation(libs.test.mockk) } }
+        named("desktopTest") {
+            kotlin.srcDir(rootProject.file("testing/random-shop")) // docs/kmp/random-shop.md
+            dependencies { implementation(libs.test.mockk) }
+        }
         commonMain.dependencies {
             api(project(":shared:core-domain"))
             api(project(":shared:core-data"))

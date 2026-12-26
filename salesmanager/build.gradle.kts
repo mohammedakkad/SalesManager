@@ -71,6 +71,8 @@ android {
     sourceSets.getByName("test").kotlin.directories.add("../testing/recomposition")
     // PDF layout tests shared with the desktop (:shared:core-pdf).
     sourceSets.getByName("test").kotlin.directories.add("../testing/pdf")
+    // The random shop of the desktop, on a device (docs/kmp/random-shop.md).
+    sourceSets.getByName("androidTest").kotlin.directories.add("../testing/random-shop")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_11; targetCompatibility = JavaVersion.VERSION_11 }
     buildFeatures {
         compose = true
