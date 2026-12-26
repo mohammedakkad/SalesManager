@@ -25,12 +25,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Check the version and the Firebase values
+      - name: Check the version, the Firebase values and the certificate
         shell: bash
+        env:
+          STORETYPE: ${{ secrets.WINDOWS_SIGN_STORETYPE }}
+          OTHER_SIGN_SECRETS: ${{ secrets.WINDOWS_SIGN_KEYSTORE != '' || secrets.WINDOWS_SIGN_ALIAS != '' || secrets.WINDOWS_SIGN_STOREPASS != '' || secrets.WINDOWS_SIGN_KEYPASS != '' || '' }}
         run: |
           version=$(sed -n 's/^desktopApp = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
           if [ "$GITHUB_REF_NAME" != "desktop-v$version" ]; then
             echo "::error::The tag is $GITHUB_REF_NAME, but gradle/libs.versions.toml has version $version"; exit 1
+          fi
+          if [ -z "$STORETYPE" ] && [ -n "$OTHER_SIGN_SECRETS" ]; then
+            echo "::error::There is a certificate, but the repository secret WINDOWS_SIGN_STORETYPE is missing"; exit 1
           fi
           for name in PROJECT_ID APPLICATION_ID API_KEY DATABASE_URL; do
             variable="DESKTOP_FIREBASE_$name"

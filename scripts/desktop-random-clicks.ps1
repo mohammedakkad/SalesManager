@@ -4,6 +4,7 @@
 param([Parameter(Mandatory)][string]$Program, [Parameter(Mandatory)][string]$Data, [Parameter(Mandatory)][string]$Reports,
     [int]$Rounds = 3, [int]$Actions = 700)
 $ErrorActionPreference = 'Stop'
+if (-not $env:CI) { throw 'This replaces the data of the program. It runs on the machines of GitHub only.' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Native -Name User -MemberDefinition @'
 public struct Rect { public int Left, Top, Right, Bottom; }
