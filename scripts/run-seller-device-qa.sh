@@ -13,9 +13,24 @@ stop_device_logcat() {
     qa_logcat_pid=""
   fi
 }
+# The tests stand still: the last one that started, and what the application is doing. "adb" itself may be what hangs.
+show_standstill() {
+  echo "The device tests did not end in time."
+  timeout 30s adb devices || true
+  timeout 30s adb logcat -d -v time -s TestRunner:V | tail -n 30 || true
+  timeout 30s adb root || true
+  timeout 30s adb wait-for-device || true
+  for pid in $(timeout 30s adb shell ps -A 2>/dev/null | tr -d '\r' | awk '/com\.trader\.salesmanager/ {print $2}') \
+      $(timeout 30s adb shell ps 2>/dev/null | tr -d '\r' | awk '/com\.trader\.salesmanager/ {print $2}'); do
+    timeout 30s adb shell kill -3 "$pid" || true
+  done
+  sleep 5
+  timeout 30s adb shell 'cat $(ls -t /data/anr/* | head -n 1)' | grep -A 45 '^"main"\|^"Instr' | head -n 160 || true
+}
 finish_device_qa() {
   result=$?
   stop_device_logcat
+  [[ "$result" -ne 124 ]] || show_standstill
   # Also retain the final buffer for diagnostics; continuous capture preserves
   # early invoice notices even when that buffer no longer contains them.
   adb logcat -d -s SellerQaPdf:I >> /tmp/seller-qa-pdf/device-paths.log || true
@@ -82,7 +97,8 @@ PYEC
 qa_stage="Android instrumentation"
 adb logcat -v threadtime -s SellerQaPdf:I > /tmp/seller-qa-pdf/device-paths.log &
 qa_logcat_pid=$!
-gradle -PsellerQaDeviceCoverage=true --configure-on-demand --no-configuration-cache --no-daemon --max-workers=2 :salesmanager:connectedDebugAndroidTest --stacktrace 2>&1 | tee /tmp/seller-qa-instrumentation.log
+# Building takes about five minutes and the tests one or two.
+timeout 15m gradle -PsellerQaDeviceCoverage=true --configure-on-demand --no-configuration-cache --no-daemon --max-workers=2 :salesmanager:connectedDebugAndroidTest --stacktrace 2>&1 | tee /tmp/seller-qa-instrumentation.log
 stop_device_logcat
 qa_stage="instrumentation XML validation"
 python3 scripts/check-device-qa-results.py
