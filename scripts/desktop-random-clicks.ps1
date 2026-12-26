@@ -30,6 +30,11 @@ function Save-Screen([string]$Name) {
     $bitmap.Save((Join-Path $Reports "$Name.png"))
 }
 
+function Invoke-Click([int]$X, [int]$Y) {
+    [void][Native.User]::SetCursorPos($X, $Y)
+    [Native.User]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Native.User]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+}
+
 $others = @{}
 
 # The window in front, when it belongs to the program: also one of its file dialogs. Other programs come to the front too,
@@ -46,13 +51,20 @@ function Get-Front($Process) {
             $title = [System.Text.StringBuilder]::new(200); [void][Native.User]::GetWindowText($front, $title, 200)
             $seen = "$((Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName) [$class]"
             if (-not $others[$seen]) { $others[$seen] = $true; Write-Host "Another program in front: $seen $title" }
-            # Not the desktop and the taskbar.
-            if ("$class" -notin 'Progman', 'WorkerW', 'Shell_TrayWnd') { [void][Native.User]::ShowWindow($front, 6) }
+            # Not the desktop and the taskbar. The panels of Windows, as its calendar, close with Escape only.
+            if ("$class" -eq 'Windows.UI.Core.CoreWindow') { [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
+            elseif ("$class" -notin 'Progman', 'WorkerW', 'Shell_TrayWnd') { [void][Native.User]::ShowWindow($front, 6) }
         }
         # Windows lets only a program that was just used take the front: Alt counts as use.
         [Native.User]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [Native.User]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
         $Process.Refresh()
         [void][Native.User]::SetForegroundWindow($Process.MainWindowHandle)
+        if ($try -gt 8) {
+            # As a person would: a click on its title.
+            $rect = [Native.User+Rect]::new()
+            [void][Native.User]::GetWindowRect($Process.MainWindowHandle, [ref]$rect)
+            Invoke-Click ($rect.Left + 200) ($rect.Top + 14)
+        }
         Start-Sleep -Milliseconds 200
     }
     Save-Screen 'behind'
@@ -89,11 +101,11 @@ try {
             [void][Native.User]::GetWindowRect($front, [ref]$rect)
             $what = $random.Next(100)
             if ($what -lt 70) {
-                # Not the title bar with its X.
-                $x = $random.Next($rect.Left + 10, [Math]::Max($rect.Left + 11, $rect.Right - 10))
-                $y = $random.Next($rect.Top + 40, [Math]::Max($rect.Top + 41, $rect.Bottom - 10))
-                [void][Native.User]::SetCursorPos($x, $y)
-                [Native.User]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Native.User]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+                # Not the title bar with its X, and not the taskbar that covers the lower end of the window.
+                $free = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+                $x = $random.Next($rect.Left + 10, [Math]::Max($rect.Left + 11, [Math]::Min($rect.Right, $free.Right) - 10))
+                $y = $random.Next($rect.Top + 40, [Math]::Max($rect.Top + 41, [Math]::Min($rect.Bottom, $free.Bottom) - 10))
+                Invoke-Click $x $y
             }
             elseif ($what -lt 80) { [Native.User]::mouse_event(0x800, 0, 0, 120 * $random.Next(-4, 5), [UIntPtr]::Zero) }
             elseif ($what -lt 90) { [System.Windows.Forms.SendKeys]::SendWait($texts[$random.Next($texts.Count)]) }

@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.MediaStore.Downloads
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,10 +27,22 @@ class DownloadsDeviceTest {
         val name = "qa-${System.currentTimeMillis()}.xlsx"
         val file = File(context.cacheDir, name).apply { writeText("صفوف") }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            shell("pm grant ${context.packageName} $WRITE_EXTERNAL_STORAGE") // what a user answers
+            val answer = shell("pm grant ${context.packageName} $WRITE_EXTERNAL_STORAGE") // as if the user allowed it
+            assertEquals("", answer)
             val saved = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name)
             try {
-                assertTrue(ExportManager.saveToDownloads(context, file, name))
+                // Android opens the storage to an application that is already running a moment after the permission. A user
+                // sees the question close meanwhile; if it took longer, the first file would fail.
+                val start = SystemClock.elapsedRealtime()
+                while (!ExportManager.saveToDownloads(context, file, name)) {
+                    if (SystemClock.elapsedRealtime() - start > 10_000) {
+                        val answer = context.checkSelfPermission(WRITE_EXTERNAL_STORAGE)
+                        throw AssertionError("Not saved. Permission $answer, storage ${Environment.getExternalStorageState()}", runCatching { file.copyTo(saved, true) }.exceptionOrNull())
+                    }
+                    Thread.sleep(20)
+                }
+                val waited = SystemClock.elapsedRealtime() - start
+                assertTrue("The storage opened only after $waited ms", waited < 1_000)
                 assertEquals("صفوف", saved.readText())
             } finally {
                 saved.delete()
@@ -48,8 +61,8 @@ class DownloadsDeviceTest {
         }
     }
 
-    private fun shell(command: String) {
+    private fun shell(command: String): String {
         val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() } // ends when the command does
+        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() } // ends when the command does
     }
 }
