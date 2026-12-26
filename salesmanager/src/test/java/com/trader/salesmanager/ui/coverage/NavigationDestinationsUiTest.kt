@@ -1,9 +1,18 @@
 package com.trader.salesmanager.ui.coverage
 
+import com.trader.core.domain.free.FreeUsage
+import com.trader.core.domain.free.FreePeriod
+import org.junit.rules.ExternalResource
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.core.DataStore
+import android.content.Context
+import com.trader.core.data.local.appDataStore
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.compose.ui.test.*
 import com.trader.core.domain.model.*
 import com.trader.core.domain.repository.*
-import com.trader.core.sync.GlobalSyncState
 import com.trader.salesmanager.MainActivity
 import com.trader.salesmanager.ui.activation.*
 import com.trader.salesmanager.ui.home.*
@@ -26,13 +35,22 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.koin.core.module.dsl.viewModel
-import org.koin.core.context.loadKoinModules
-import org.koin.dsl.module
 
 /** Real NavHost, notification entry points and invoice SavedStateHandle round trips; no real backend. */
 @RunWith(RobolectricTestRunner::class)
 class NavigationDestinationsUiTest:OfflineNavigationFixture() {
+    // Its own settings: the real file is shared by all tests of a process, and a test that ended while it was the first to
+    // read the file leaves it locked for the next ones.
+    private val welcomeShown=booleanPreferencesKey("welcome_shown")
+    private val preferences=MutableStateFlow(emptyPreferences())
+    private val settings=object:DataStore<Preferences> {
+        override val data:Flow<Preferences> = preferences
+        override suspend fun updateData(transform:suspend(Preferences)->Preferences)=transform(preferences.value).also{preferences.value=it}
+    }
+    @get:Rule(order=-1) val ownSettings=object:ExternalResource() {
+        override fun before(){mockkStatic("com.trader.core.data.local.DataStoreProviderKt");every{any<Context>().appDataStore} returns settings}
+        override fun after(){unmockkStatic("com.trader.core.data.local.DataStoreProviderKt")}
+    }
     @Test fun settingsNotificationAcknowledgesExactlyOnceAndOpensCashDestination() {
         var handled=0;show{AppNavigation(MainActivity.NAV_SETTINGS){handled++}}
         ui.onNodeWithText("الصناديق").performScrollTo().performClick()
@@ -63,16 +81,44 @@ class NavigationDestinationsUiTest:OfflineNavigationFixture() {
         var handled=0;show{AppNavigation("unknown-offline-action"){handled++}}
         ui.onNodeWithText("مدير المبيعات").assertExists();assertEquals(0,handled)
     }
+    private fun welcomed(before:Boolean){preferences.value=preferencesOf(welcomeShown to before)}
+    private fun awaitText(text:String)=ui.waitUntil(5000){ui.waitForIdle();ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
     @Test fun notificationCannotBypassAnUnactivatedStartup() {
-        startup.value=StartupState.NeedActivation;var handled=0
+        welcomed(true);startup.value=StartupState.NeedActivation;var handled=0
         show{AppNavigation(MainActivity.NAV_SETTINGS){handled++}}
-        ui.onNodeWithText("كود التفعيل").assertExists();assertEquals(0,handled)
+        awaitText("كود التفعيل");assertEquals(0,handled)
         ui.onNode(hasText("المخزن") and isSelectable()).assertDoesNotExist()
+    }
+    @Test fun notificationOnANewInstallationMeetsTheWelcomeAndThenTheCode() {
+        welcomed(false);startup.value=StartupState.NeedActivation;var handled=0
+        show{AppNavigation(MainActivity.NAV_SETTINGS){handled++}}
+        awaitText("تخطّي");ui.onNodeWithText("كود التفعيل").assertDoesNotExist();assertEquals(0,handled)
+        ui.onNodeWithText("تخطّي").performClick()
+        awaitText("كود التفعيل");assertEquals(0,handled)
+        ui.waitUntil(5000){preferences.value[welcomeShown]==true}
     }
     @Test fun freeStartupUsesTheSameLowStockEntryContract() {
         startup.value=StartupState.ProceedFree;var handled=0
         show{AppNavigation(MainActivity.NAV_LOW_STOCK){handled++}}
         ui.onNode(hasText("المخزن") and isSelectable()).assertIsSelected();assertEquals(1,handled)
+    }
+    @Test fun freeUseIsOfferedWithItsLimitsOnThePageOfTheCode() {
+        welcomed(true);startup.value=StartupState.NeedActivation;show{AppNavigation()}
+        awaitText("كود التفعيل");ui.onNodeWithText("الاستخدام المجاني").performScrollTo().performClick()
+        for(text in listOf("كل يوم","كل أسبوع","كل شهر","يفتح مع كود التفعيل"))ui.onNodeWithText(text).assertExists()
+        verify(exactly=0){activation.startFree()}
+        ui.onNodeWithText("ابدأ الاستخدام المجاني").assertIsDisplayed().performClick();verify(exactly=1){activation.startFree()}
+        ui.runOnIdle{startup.value=StartupState.ProceedFree}
+        ui.onNode(hasText("الرئيسية") and isSelectable()).assertIsSelected();ui.onNodeWithText("بقي لك",substring=true).assertExists()
+    }
+    @Test fun freeUseLocksPagesAndStopsNewSalesAtTheLimit() {
+        startup.value=StartupState.ProceedFree;freeUsage.value=FreeUsage(FreePeriod.DAY.limit,20,20)
+        show{AppNavigation(MainActivity.NAV_SETTINGS)}
+        ui.onNodeWithText("الصناديق").performScrollTo().performClick()
+        ui.onNodeWithText("هذه الميزة تحتاج كود التفعيل").assertExists();ui.onNodeWithText("الرصيد الإجمالي").assertDoesNotExist()
+        repeat(2){ui.onNodeWithContentDescription("رجوع").performClick()}
+        ui.onNodeWithContentDescription("عملية جديدة").performClick()
+        ui.onNodeWithText("إدخال كود التفعيل").assertExists();ui.onNodeWithText("حفظ العملية").assertDoesNotExist()
     }
     @Test fun aNonRetryableStartupBlockCannotOfferAFalseRetry() {
         startup.value=StartupState.Blocked("حساب محجوب",false);show{AppNavigation()}

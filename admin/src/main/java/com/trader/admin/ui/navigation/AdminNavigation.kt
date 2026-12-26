@@ -7,6 +7,7 @@ import androidx.navigation.compose.*
 import com.trader.admin.ui.auth.LoginScreen
 import com.trader.admin.ui.auth.AuthViewModel
 import com.trader.admin.ui.dashboard.DashboardScreen
+import com.trader.admin.ui.freeusers.FreeUsersScreen
 import com.trader.admin.ui.merchants.list.MerchantsScreen
 import com.trader.admin.ui.merchants.add.AddMerchantScreen
 import com.trader.admin.ui.merchants.detail.MerchantDetailScreen
@@ -32,6 +33,7 @@ sealed class AdminScreen(val route: String) {
         fun route(merchantId: String, name: String) = "chat/$merchantId?name=$name"
     }
 
+    object FreeUsers : AdminScreen("free_users")
     object Notifications : AdminScreen("notifications")
     object SubscriptionSettings : AdminScreen("subscription_settings")
 }
@@ -57,6 +59,7 @@ fun AdminNavigation() {
         composable(AdminScreen.Dashboard.route) {
             DashboardScreen(
                 onNavigateToMerchants = { navController.navigate(AdminScreen.Merchants.route) },
+                onNavigateToFreeUsers = { navController.navigate(AdminScreen.FreeUsers.route) },
                 onNavigateToRequests = { navController.navigate(AdminScreen.Requests.route) },
                 onNavigateToChat = { navController.navigate(AdminScreen.ChatList.route) },
                 onNavigateToNotifications = { navController.navigate(AdminScreen.Notifications.route) },
@@ -68,6 +71,10 @@ fun AdminNavigation() {
                     }
                 }
             )
+        }
+
+        composable(AdminScreen.FreeUsers.route) {
+            FreeUsersScreen(onNavigateUp = { navController.navigateUp() })
         }
 
         composable(AdminScreen.Requests.route) {

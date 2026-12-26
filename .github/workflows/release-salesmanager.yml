@@ -1,67 +1,53 @@
 name: Build SalesManager Release APK
 
+# The signing key is used for a release only. Every change is built without it in seller-qa.yml.
 on:
   push:
-    branches: ['**']
     tags:
       - 'salesmanager-v*'       # إصدار برودكشن  → salesmanager-v1.0.1
       - 'salesmanagertest-v*'   # إصدار اختبار   → salesmanagertest-v1.0.1
   workflow_dispatch:
 
-
-# ✅ Required for creating GitHub releases
 permissions:
-  contents: write
-  
+  contents: read
+
 jobs:
   build:
-    # This audit branch must use offline, unsigned Seller QA only.
-    if: github.ref != 'refs/heads/codex/seller-full-coverage-audit'
+    # A run that is started by hand has to choose a tag as well: no branch is ever signed.
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: gradle
-
-      - name: Add google-services.json
-        run: echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 --decode > salesmanager/google-services.json
-
-      - name: Decode Keystore
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > keystore.jks
 
       # ── تحديد نوع البناء والإصدار من التاج ───────────────────
       # salesmanagertest-v1.2.3  →  BUILD_TYPE=staging  │ APK_PREFIX=salesmanagertest
       # salesmanager-v1.2.3      →  BUILD_TYPE=release  │ APK_PREFIX=salesmanager
       - name: Parse version and build type from tag
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/salesmanagertest-v* ]]; then
-            BUILD_TYPE="staging"
-            APK_PREFIX="salesmanagertest"
-            VERSION="${GITHUB_REF#refs/tags/salesmanagertest-v}"
-          elif [[ "${GITHUB_REF}" == refs/tags/salesmanager-v* ]]; then
-            BUILD_TYPE="release"
-            APK_PREFIX="salesmanager"
-            VERSION="${GITHUB_REF#refs/tags/salesmanager-v}"
-          else
-            BUILD_TYPE="release"
-            APK_PREFIX="salesmanager"
-            VERSION="1.0.0"
+          BUILD_TYPE="release"
+          APK_PREFIX="salesmanager"
+          VERSION="1.0.0"
+          case "$GITHUB_REF" in
+            refs/tags/salesmanagertest-v*) BUILD_TYPE="staging"; APK_PREFIX="salesmanagertest"; VERSION="${GITHUB_REF#refs/tags/salesmanagertest-v}" ;;
+            refs/tags/salesmanager-v*) VERSION="${GITHUB_REF#refs/tags/salesmanager-v}" ;;
+          esac
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+            echo "::error::A version has three numbers, like 1.2.3, and the last two are below 100"; exit 1
           fi
-
-          MAJOR=$(echo $VERSION | cut -d. -f1)
-          MINOR=$(echo $VERSION | cut -d. -f2)
-          PATCH=$(echo $VERSION | cut -d. -f3)
-          VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
-
-          echo "BUILD_TYPE=$BUILD_TYPE"         >> $GITHUB_ENV
-          echo "APK_PREFIX=$APK_PREFIX"         >> $GITHUB_ENV
-          echo "VERSION_NAME=$VERSION"          >> $GITHUB_ENV
-          echo "VERSION_CODE=$VERSION_CODE"     >> $GITHUB_ENV
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          {
+            echo "BUILD_TYPE=$BUILD_TYPE"
+            echo "APK_PREFIX=$APK_PREFIX"
+            echo "VERSION_NAME=$VERSION"
+            echo "VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))"
+          } >> "$GITHUB_ENV"
 
       - name: Patch build.gradle.kts
         run: |
@@ -70,46 +56,54 @@ jobs:
 
       - name: Build APK
         env:
-          KEYSTORE_PATH: ${{ github.workspace }}/keystore.jks
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PATH: ${{ runner.temp }}/keystore.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
+          base64 --decode <<< "$GOOGLE_SERVICES_JSON" > salesmanager/google-services.json
+          base64 --decode <<< "$KEYSTORE_BASE64" > "$KEYSTORE_PATH"
+          unset GOOGLE_SERVICES_JSON KEYSTORE_BASE64
           # assembleStaging  أو  assembleRelease
-          GRADLE_TASK="assemble$(echo ${BUILD_TYPE^})"
-          ./gradlew :salesmanager:${GRADLE_TASK} --stacktrace
+          ./gradlew --no-daemon --no-configuration-cache ":salesmanager:assemble${BUILD_TYPE^}" --stacktrace
 
-      # ── إعادة تسمية الـ APK بالبريفكس الصحيح ────────────────
+      # ── التطبيق يبحث عن تحديثه بهذا الاسم ────────────────
       - name: Rename APK
         run: |
-          SRC="salesmanager/build/outputs/apk/${BUILD_TYPE}/salesmanager-${BUILD_TYPE}.apk"
-          DEST="salesmanager/build/outputs/apk/${BUILD_TYPE}/${APK_PREFIX}-v${VERSION_NAME}.apk"
-          mv "$SRC" "$DEST"
-          echo "APK_PATH=$DEST" >> $GITHUB_ENV
-          if [[ "$BUILD_TYPE" == "release" ]]; then
-            RELEASE_ASSET="salesmanager/build/outputs/apk/${BUILD_TYPE}/salesmanager-release.apk"
-            cp "$DEST" "$RELEASE_ASSET"
-            echo "RELEASE_ASSET_PATH=$RELEASE_ASSET" >> $GITHUB_ENV
-          else
-            echo "RELEASE_ASSET_PATH=$DEST" >> $GITHUB_ENV
-          fi
+          mkdir -p release
+          NAME="salesmanager-release.apk"
+          if [[ "$BUILD_TYPE" == "staging" ]]; then NAME="$APK_PREFIX-v$VERSION_NAME.apk"; fi
+          cp "salesmanager/build/outputs/apk/$BUILD_TYPE/salesmanager-$BUILD_TYPE.apk" "release/$NAME"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ${{ env.APK_PREFIX }}-v${{ env.VERSION_NAME }}
-          path: ${{ env.APK_PATH }}
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
 
-      # ── ينشر Release فقط عند وجود تاج (برودكشن أو اختبار) ───
+  # ── ينشر Release فقط عند وجود تاج (برودكشن أو اختبار) ───
+  # Only this job may change the repository's releases, and it runs neither Gradle nor anything that Gradle downloads.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # the files of the build
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          name: >-
-            ${{ env.BUILD_TYPE == 'staging' && format('🧪 اختبار {0}', env.VERSION_NAME) || format('🚀 الإصدار {0}', env.VERSION_NAME) }}
-          prerelease: ${{ env.BUILD_TYPE == 'staging' }}
-          body: |
-            ${{ env.BUILD_TYPE == 'staging' && '> نسخة اختبار — ليست للاستخدام النهائي' || '- إصلاح عرض التاريخ في تفاصيل العملية' }}
-          files: ${{ env.RELEASE_ASSET_PATH }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            salesmanagertest-v*) scripts/publish-release.sh "🧪 اختبار ${GITHUB_REF_NAME#salesmanagertest-v}" "> نسخة اختبار — ليست للاستخدام النهائي" --prerelease ;;
+            salesmanager-v*) scripts/publish-release.sh "🚀 الإصدار ${GITHUB_REF_NAME#salesmanager-v}" "- إصلاح عرض التاريخ في تفاصيل العملية" --prerelease=false ;;
+          esac

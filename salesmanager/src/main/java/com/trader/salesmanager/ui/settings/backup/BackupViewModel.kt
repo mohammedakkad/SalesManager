@@ -3,7 +3,7 @@ package com.trader.salesmanager.ui.settings.backup
 import android.content.Context
 import android.util.Log
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
+import com.trader.core.data.repository.LAST_BACKUP_AT_PREFERENCE
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trader.core.data.local.appDataStore
@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
-val LAST_BACKUP_AT_KEY = longPreferencesKey("last_backup_at")
+val LAST_BACKUP_AT_KEY = LAST_BACKUP_AT_PREFERENCE
 
 data class BackupUiState(
     val lastBackupAt: Long? = null,
@@ -199,6 +199,8 @@ class BackupViewModel(
                 _uiState.update {
                     it.copy(error = context.getString(R.string.backup_error_invalid_file))
                 }
+            } catch (_: BackupException.TooLarge) {
+                onImportTooLarge()
             } catch (_: BackupException.Corrupted) {
                 Log.e(BACKUP_LOG_TAG, "Import rejected: backup file is corrupted or unreadable")
                 _uiState.update {
@@ -228,6 +230,13 @@ class BackupViewModel(
     fun onImportFileCancelled() {
         _uiState.update {
             it.copy(error = context.getString(R.string.backup_error_file_cancelled))
+        }
+    }
+
+    fun onImportTooLarge() {
+        Log.e(BACKUP_LOG_TAG, "Import rejected: file larger than this device can read")
+        _uiState.update {
+            it.copy(error = context.getString(R.string.backup_error_too_large))
         }
     }
 

@@ -36,7 +36,7 @@ class ChatPendingRecoveryUiTest:OfflineSellerUiTest() {
         ui.runOnIdle { model?.viewModelScope?.cancel() };ui.waitForIdle();db.close();context.deleteDatabase(name)
     }
     private fun render() {
-        ui.runOnIdle { model=owned(ChatViewModel(repo,activation,db.pendingMessageDao())) }
+        ui.runOnIdle { model=owned(ChatViewModel(repo,activation,com.trader.core.data.repository.PendingMessageRepositoryImpl(db.pendingMessageDao()))) }
         show { ChatScreen({},model!!) }
         ui.waitUntil(10000) { ui.onAllNodesWithText("queued body").fetchSemanticsNodes().isNotEmpty() }
     }

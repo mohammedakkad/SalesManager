@@ -1,0 +1,26 @@
+{
+  "rules": {
+    "activation_codes": { "$code": { ".read": true } },
+    "free_users": {
+      "$device": {
+        ".read": "$device.matches(/^[0-9a-f]{64}$/)",
+        ".write": "newData.exists() && $device.matches(/^[0-9a-f]{64}$/)",
+        "days": { "$day": { ".validate": "$day.matches(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/) && newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() >= data.val())" } },
+        "startedAt": { ".validate": "newData.val() === now || newData.val() === data.val()" },
+        "lastSeenAt": { ".validate": "newData.val() === now" },
+        "activatedAt": { ".validate": "newData.val() === now" },
+        "shop": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "platform": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "model": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "appVersion": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "$other": { ".validate": false }
+      }
+    },
+    "merchants": {
+      "$code": {
+        ".read": "root.child('activation_codes').child($code).child('status').val() === 'ACTIVE'",
+        ".write": "root.child('activation_codes').child($code).child('status').val() === 'ACTIVE'"
+      }
+    }
+  }
+}

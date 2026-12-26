@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.coverage
 
+import com.trader.core.domain.free.FreeUsage
+import com.trader.core.domain.free.FreeQuota
 import androidx.compose.ui.test.*
 import com.trader.core.domain.model.*
 import com.trader.core.domain.repository.*
@@ -45,6 +47,8 @@ abstract class OfflineNavigationFixture:OfflineSellerUiTest() {
     protected val unit=ProductUnit("u","p",UnitType.WEIGHT,"kg",price=50.0,quantityInStock=100.0)
     protected val line=InvoiceLineItem(product=ProductWithUnits(Product("p",name="أرز المسار"),listOf(unit)),selectedUnit=unit,
         displayQty=2.0,displayWeightUnit=SaleWeightUnit.POUND,customPrice=45.0,stockAvailable=100.0)
+    protected val freeUsage=MutableStateFlow(FreeUsage(day=0,week=0,month=0))
+    private val quota=mockk<FreeQuota>{every{observe()} returns freeUsage}
     @Before fun models() {
         every{activation.startupState} returns startup;every{activation.uiState} returns MutableStateFlow(ActivationUiState())
         every{watcher.event} returns events;every{watcher.expiryBanner} returns MutableStateFlow(null)
@@ -65,6 +69,7 @@ abstract class OfflineNavigationFixture:OfflineSellerUiTest() {
         every{sale.applyInvoiceLinesFromJson(any())} answers {appliedJson=firstArg();Unit}
         every{lineVm.uiState} returns MutableStateFlow(InvoiceItemsUiState(lines=listOf(line),isLoading=false))
         loadKoinModules(module {
+            single<FreeQuota>{quota}
             viewModel{activation};viewModel{watcher};viewModel{home};viewModel{sync};viewModel{customers};viewModel{stock}
             viewModel{debts};viewModel{reports};viewModel{updates};viewModel{boxes};viewModel{methods};viewModel{backup};viewModel{chat}
             viewModel{sale};viewModel{lineVm};single<LowStockSettingsRepository>{low};single<PaymentMethodRepository>{payments}

@@ -2,7 +2,6 @@ package com.trader.salesmanager.ui.recomposition
 
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.trader.core.domain.model.*
 import com.trader.core.domain.repository.LowStockSettingsRepository
@@ -13,7 +12,7 @@ import com.trader.salesmanager.ui.boxes.BoxesScreen
 import com.trader.salesmanager.ui.boxes.BoxesViewModel
 import com.trader.salesmanager.ui.chat.ChatScreen
 import com.trader.salesmanager.ui.chat.ChatViewModel
-import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerScreen
+import com.trader.salesmanager.ui.customers.addedit.CustomerFormSheet
 import com.trader.salesmanager.ui.customers.addedit.AddEditCustomerViewModel
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsScreen
 import com.trader.salesmanager.ui.customers.details.CustomerDetailsViewModel
@@ -100,7 +99,7 @@ class ScreenRecompositionAuditTest : RecompositionAuditFixture() {
     @Test fun reports() {
         val (vm, _) = fake<ReportsViewModel>(mapOf("uiState" to ReportsUiState(isLoading = false, totalAmount = 5400.0, paidAmount = 4100.0,
             unpaidAmount = 1300.0, txCount = 48, netProfit = 980.75,
-            dailySales = listOf(DaySalesEntry("01/01", 300.0, 200.0), DaySalesEntry("02/01", 120.0, 120.0)),
+            bars = listOf(SalesBar("1", "1 يناير", 300.0, 200.0, 60.0, 9), SalesBar("2", "2 يناير", 120.0, 120.0, 20.0, 4)),
             paymentShares = listOf(PaymentShare("نقد", 70.0), PaymentShare("دين", 30.0)),
             salesProfitLast7Days = listOf(SalesProfitDayEntry("01/01", 300.0, 60.0)))))
         measure("reports") { ReportsScreen({}, viewModel = vm) }
@@ -149,7 +148,7 @@ class ScreenRecompositionAuditTest : RecompositionAuditFixture() {
     @Test fun employees() { val (vm, _) = fake<EmployeeManagementViewModel>(); measure("employees") { EmployeeManagementScreen({}, vm) } }
     @Test fun splash() = measure("splash", interaction = null) { SplashCheckScreen() }.let { }
     @Test fun blocked() = measure("blocked") { BlockedScreen("الحساب موقوف", true) {} }.let { }
-    @Test fun addCustomer() { val (vm, _) = fake<AddEditCustomerViewModel>(); measure("customer-add") { AddEditCustomerScreen(null, {}, vm) } }
+    @Test fun addCustomer() { val (vm, _) = fake<AddEditCustomerViewModel>(); measure("customer-add") { CustomerFormSheet(null, {}, vm) } }
     @Test fun customerDetails() { val (vm, _) = fake<CustomerDetailsViewModel>(); measure("customer-details") { CustomerDetailsScreen(7, {}, {}, {}, {}, vm) } }
     @Test fun chat() { val (vm, _) = fake<ChatViewModel>(); measure("chat") { ChatScreen({}, vm) } }
     @Test fun sessions() { val (vm, _) = fake<SessionsViewModel>(); measure("sessions") { SessionsScreen({}, vm) } }
@@ -173,7 +172,7 @@ class ScreenRecompositionAuditTest : RecompositionAuditFixture() {
     // ── animated states that the default fixtures above do not reach ──
     @Test fun chatPendingMessage() {
         val (vm, _) = fake<ChatViewModel>(mapOf("uiState" to com.trader.salesmanager.ui.chat.ChatUiState(isLoading = false, merchantId = "m",
-            pendingMessages = listOf(com.trader.core.data.local.entity.PendingMessageEntity("t", "m", "رسالة قيد الإرسال", "التاجر")))))
+            pendingMessages = listOf(com.trader.core.domain.model.PendingMessage("t", "m", "رسالة قيد الإرسال", "التاجر")))))
         measure("chat-pending", interaction = null) { ChatScreen({}, vm) }
     }
     @Test fun homeSyncPending() {

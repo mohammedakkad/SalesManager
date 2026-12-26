@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.trader.core.domain.model.*
 import com.trader.salesmanager.util.pdf.InvoicePdfGenerator
 import com.trader.salesmanager.util.pdf.ReportPdfGenerator
+import com.trader.salesmanager.util.pdf.generate
 import org.junit.Test
 import org.junit.Assert.*
 import org.junit.runner.RunWith

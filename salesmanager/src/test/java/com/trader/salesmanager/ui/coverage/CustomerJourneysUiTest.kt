@@ -38,10 +38,9 @@ class CustomerJourneysUiTest:OfflineSellerUiTest() {
     @Test fun actualCustomerFormRejectsReservedNameThenSavesTrimmedIdentityOnce() {
         val repo=mockk<CustomerRepository>(relaxed=true);coEvery { repo.getPhoneConflict(any(),any()) } returns null
         val vm=owned(AddEditCustomerViewModel(repo));var backs=0
-        show { AddEditCustomerScreen(null,{backs++},vm) }
+        show { CustomerFormSheet(null,{backs++},vm) }
         ui.onNodeWithText("اسم الزبون *").performTextInput("زبون زائر")
-        ui.onNode(hasScrollAction()).performScrollToNode(hasText("إضافة الزبون"))
-        ui.onNodeWithText("إضافة الزبون").assertIsNotEnabled()
+        ui.onNodeWithText("إضافة الزبون").assertIsDisplayed().assertIsNotEnabled()
         ui.onNodeWithText("اسم الزبون *").performTextReplacement("  سامر  ")
         ui.onNodeWithText("إضافة الزبون").performClick()
         ui.waitUntil(3000) { backs==1 }
@@ -50,11 +49,10 @@ class CustomerJourneysUiTest:OfflineSellerUiTest() {
     @Test fun editCustomerFormPreservesLoadedPhoneAndRoutesSave() {
         val vm=mockk<AddEditCustomerViewModel>(relaxed=true)
         every { vm.uiState } returns MutableStateFlow(AddEditCustomerUiState(name="سلمى",phone="0501234567",isEditMode=true))
-        show { AddEditCustomerScreen(8,{},vm) }
+        show { CustomerFormSheet(8,{},vm) }
         verify { vm.loadCustomer(8) }
         ui.onNodeWithText("0501234567").assertExists()
-        ui.onNode(hasScrollAction()).performScrollToNode(hasText("حفظ التعديلات"))
-        ui.onNodeWithText("حفظ التعديلات").performClick();verify { vm.save() }
+        ui.onNodeWithText("حفظ التعديلات").assertIsDisplayed().performClick();verify { vm.save() }
     }
     @Test fun debtsNavigateToCorrectCustomerRatherThanDisplayedRank() {
         val vm=mockk<DebtsViewModel>(relaxed=true)
@@ -63,5 +61,30 @@ class CustomerJourneysUiTest:OfflineSellerUiTest() {
         show { DebtsScreen({},{selected=it},viewModel=vm) }
         ui.onNodeWithText("مدين ثان").performClick();assertEquals(71,selected)
         ui.onNodeWithText("2 زبون عليه دين").assertExists()
+    }
+    @Test fun theCustomerSheetClosesByItsButtonWithoutSavingAndStaysWhileItSaves() {
+        val repo=mockk<CustomerRepository>(relaxed=true);coEvery { repo.getPhoneConflict(any(),any()) } returns null
+        val saving=kotlinx.coroutines.CompletableDeferred<Long>();coEvery { repo.insertCustomer(any()) } coAnswers { saving.await() }
+        val vm=owned(AddEditCustomerViewModel(repo));var closed=0
+        show { CustomerFormSheet(null,{closed++},vm) }
+        ui.onNodeWithText("اسم الزبون *").performTextInput("سامر")
+        ui.onNodeWithText("إضافة الزبون").performClick()
+        ui.waitUntil(3000) { vm.uiState.value.isLoading }
+        ui.onNodeWithContentDescription("إغلاق").performClick();ui.waitForIdle();assertEquals(0,closed)
+        saving.complete(1);ui.waitUntil(3000) { closed==1 }
+    }
+    @Test fun aSheetThatWasNotNeededClosesWithoutSaving() {
+        val repo=mockk<CustomerRepository>(relaxed=true)
+        val vm=owned(AddEditCustomerViewModel(repo));var closed=0
+        show { CustomerFormSheet(null,{closed++},vm) }
+        ui.onNodeWithContentDescription("إغلاق").performClick();ui.waitUntil(3000) { closed==1 }
+        coVerify(exactly=0) { repo.insertCustomer(any()) }
+    }
+    @Test fun debtsWithoutAnyDebtExplainWhatWillAppear() {
+        val vm=mockk<DebtsViewModel>(relaxed=true)
+        every { vm.uiState } returns MutableStateFlow(DebtsUiState(isLoading=false))
+        show { DebtsScreen({},{},viewModel=vm) }
+        ui.onNodeWithText("لا توجد ديون 🎉").assertExists()
+        ui.onNodeWithText("عندما تحفظ عملية غير مدفوعة",substring=true).assertExists()
     }
 }

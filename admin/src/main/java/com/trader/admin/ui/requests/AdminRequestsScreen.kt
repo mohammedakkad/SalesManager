@@ -29,6 +29,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.trader.admin.ui.theme.*
+import com.trader.core.data.remote.CloudinaryUploader
 import com.trader.core.domain.model.SubscriptionRequest
 import org.koin.androidx.compose.koinViewModel
 import java.util.*
@@ -159,7 +160,7 @@ private fun RequestItem(
                     )
                     Text(date, color = Slate600, style = MaterialTheme.typography.labelSmall)
                 }
-                AsyncImage(
+                if (CloudinaryUploader.isReceipt(request.receiptUrl)) AsyncImage(
                     model = request.receiptUrl,
                     contentDescription = null,
                     modifier = Modifier
@@ -167,7 +168,7 @@ private fun RequestItem(
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { onPreview(request.receiptUrl) },
                     contentScale = ContentScale.Crop
-                )
+                ) else Text(stringResource(R.string.request_without_receipt), color = Slate400, style = MaterialTheme.typography.labelSmall)
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

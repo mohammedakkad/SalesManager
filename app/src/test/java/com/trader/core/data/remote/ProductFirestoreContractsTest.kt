@@ -59,6 +59,9 @@ class ProductFirestoreContractsTest {
         every{batch.set(any<DocumentReference>(),any<Any>())} answers {writes[firstArg<DocumentReference>().path]=secondArg();batch}
         every{batch.delete(any())} answers {deletes+=firstArg<DocumentReference>().path;batch}
         every{batch.commit()} returns Tasks.forResult(null)
+        // A unit is written in a transaction, so that it cannot wait on the disk and arrive after later sales.
+        val transaction=mockk<com.google.firebase.firestore.Transaction>();every{transaction.set(any<DocumentReference>(),any<Any>())} answers {writes[firstArg<DocumentReference>().path]=secondArg();transaction}
+        every{db.runTransaction(any<com.google.firebase.firestore.Transaction.Function<Any>>())} answers {Tasks.forResult(firstArg<com.google.firebase.firestore.Transaction.Function<Any>>().apply(transaction))}
     }
     @After fun cleanup(){unmockkStatic(FirebaseFirestore::class)}
     private val root="merchants/m1"

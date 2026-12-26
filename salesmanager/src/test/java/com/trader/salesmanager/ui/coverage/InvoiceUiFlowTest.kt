@@ -1,18 +1,13 @@
 package com.trader.salesmanager.ui.coverage
 
 import android.app.Application
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import com.trader.core.domain.repository.ProductRepository
 import com.trader.salesmanager.ui.inventory.invoice.*
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.*
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -45,8 +40,7 @@ class InvoiceUiFlowTest:OfflineSellerUiTest() {
     @Test fun editingArabicQuantityRecalculatesConfirmation() {
         show { InvoiceItemsScreen("زبون",{},onConfirm={_,_->},viewModel=vm) }
         ui.runOnIdle { vm.addProduct(product) }
-        // The edit icon currently has no content description; it precedes the confirm action.
-        ui.onAllNodes(hasClickAction()).let { actions -> actions[actions.fetchSemanticsNodes().size-2].performClick() }
+        ui.onNodeWithContentDescription("تعديل أرز الاختبار (حبة)").performClick()
         ui.onAllNodes(hasSetTextAction())[0].performTextReplacement("٣")
         ui.onNodeWithText("تطبيق").performClick()
         ui.onNodeWithText("تأكيد  ₪75.00").assertIsEnabled()
@@ -54,8 +48,7 @@ class InvoiceUiFlowTest:OfflineSellerUiTest() {
     @Test fun zeroQuantityCannotBeApplied() {
         show { InvoiceItemsScreen("زبون",{},onConfirm={_,_->},viewModel=vm) }
         ui.runOnIdle { vm.addProduct(product) }
-        // The edit icon currently has no content description; it precedes the confirm action.
-        ui.onAllNodes(hasClickAction()).let { actions -> actions[actions.fetchSemanticsNodes().size-2].performClick() }
+        ui.onNodeWithContentDescription("تعديل أرز الاختبار (حبة)").performClick()
         ui.onAllNodes(hasSetTextAction())[0].performTextReplacement("0")
         ui.onNodeWithText("تطبيق").assertIsNotEnabled()
     }

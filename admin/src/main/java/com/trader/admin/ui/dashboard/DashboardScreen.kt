@@ -30,6 +30,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun DashboardScreen(
     onNavigateToMerchants: () -> Unit,
+    onNavigateToFreeUsers: () -> Unit,
     onNavigateToRequests: () -> Unit,
     onNavigateToChat: () -> Unit,
     onNavigateToNotifications: () -> Unit,
@@ -99,6 +100,11 @@ fun DashboardScreen(
                     icon = Icons.Rounded.People, title = "إدارة البائعين",
                     subtitle = "${stats.total} بائع مسجل", color = Indigo500,
                     onClick = onNavigateToMerchants
+                )
+                ActionCard(
+                    icon = Icons.Rounded.HourglassBottom, title = "المستخدمون المجانيون",
+                    subtitle = "من يستخدم التطبيق بلا كود وكم بقي له", color = ExpiredAmber,
+                    onClick = onNavigateToFreeUsers
                 )
                 ActionCard(
                     icon = Icons.AutoMirrored.Rounded.ReceiptLong, title = "طلبات الاشتراك",

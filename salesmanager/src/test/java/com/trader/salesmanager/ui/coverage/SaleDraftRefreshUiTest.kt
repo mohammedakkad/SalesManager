@@ -41,7 +41,7 @@ class SaleDraftRefreshUiTest:AppThemeUiFixture(){
     @Test fun pendingInvoiceRestorationKeepsSubmissionBlockedAcrossThemeAndRecoversExplicitly(){
         state.value=state.value.copy(isRestoringLines=true)
         showApp{AddEditTransactionScreen(null,7,{},viewModel=vm)}
-        reveal("جارٍ تجهيز الأصناف");dark(true)
+        ui.onNodeWithText("جارٍ تجهيز الأصناف").assertIsDisplayed();dark(true)
         ui.onNodeWithText("جارٍ تجهيز الأصناف").assertIsNotEnabled()
         ui.runOnIdle{state.value=state.value.copy(isRestoringLines=false,error="تعذر تجهيز سطر")}
         ui.onNodeWithText("تعذر تجهيز سطر").assertExists();dark(false)

@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-class NetworkMonitor(private val context: Context) {
+class NetworkMonitor(private val context: Context) : ConnectivityStatus {
 
     // ✅ الموجود — لا تغيير
     fun isOnline(): Boolean {
@@ -21,7 +21,7 @@ class NetworkMonitor(private val context: Context) {
     }
 
     // ✅ جديد — يراقب التغييرات
-    val isOnlineFlow: Flow<Boolean> = callbackFlow {
+    override val isOnlineFlow: Flow<Boolean> = callbackFlow {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
         val callback = object : ConnectivityManager.NetworkCallback() {

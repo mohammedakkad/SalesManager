@@ -17,6 +17,10 @@ class RouteEncodingContractsTest {
         val uri=Uri.parse("https://offline.invalid/"+Screen.AddProduct.createRoute(barcode))
         assertEquals(barcode,uri.getQueryParameter("barcode"));assertNull(uri.getQueryParameter("customerId"));assertNull(uri.fragment)
     }
+    @Test fun sharedEncodingMatchesAndroidForArabicAndEverySymbol() {
+        val value=(0..0x7f).map{it.toChar()}.joinToString("")+"زبون ٪ é ₪ 😀"
+        assertEquals("invoice_items/"+Uri.encode(value),Screen.InvoiceItems.createRoute(value))
+    }
     @Test fun missingBarcodeRetainsTheExistingEmptyQueryContract() {
         assertEquals("",Uri.parse("https://offline.invalid/"+Screen.AddProduct.createRoute()).getQueryParameter("barcode"))
     }

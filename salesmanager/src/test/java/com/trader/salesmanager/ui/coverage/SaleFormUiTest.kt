@@ -33,7 +33,7 @@ class SaleFormUiTest:OfflineSellerUiTest() {
         ui.onNode(hasScrollAction()).performScrollToNode(hasText("ملاحظة (اختياري)"))
         ui.onNodeWithText("ملاحظة (اختياري)").performTextInput("مراجعة")
         verify { vm.updateNote("مراجعة") }
-        ui.onNode(hasScrollAction()).performScrollToNode(hasText("حفظ العملية"));ui.onNodeWithText("حفظ العملية").performClick();verify { vm.save() }
+        ui.onNodeWithText("حفظ العملية").assertIsDisplayed().performClick();verify { vm.save() }
     }
     @Test fun invoiceEditorReceivesSelectedCustomerAndExistingLines() {
         every { vm.serializePendingLines() } returns "[]"
@@ -46,7 +46,7 @@ class SaleFormUiTest:OfflineSellerUiTest() {
     @Test fun restoringInvoiceDisablesSubmissionUntilSelectionIsReady() {
         state.value=state.value.copy(isRestoringLines=true)
         show {AddEditTransactionScreen(null,7,{},viewModel=vm)}
-        ui.onNode(hasScrollAction()).performScrollToNode(hasText("جارٍ تجهيز الأصناف"))
+        ui.onNodeWithText("جارٍ تجهيز الأصناف").assertIsDisplayed()
         ui.onNodeWithText("جارٍ تجهيز الأصناف").assertIsNotEnabled()
         verify(exactly=0){vm.save()}
         ui.runOnIdle {state.value=state.value.copy(isRestoringLines=false)}

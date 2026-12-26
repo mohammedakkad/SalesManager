@@ -22,7 +22,7 @@ class ThemedStaffAndBoxesRefreshUiTest:AppThemeUiFixture(){
     private val events=Channel<EmployeeManagementEvent>(Channel.BUFFERED)
     @Before fun staff(){every{employeeVm.employees} returns employees;every{employeeVm.form} returns form;every{employeeVm.events} returns events.receiveAsFlow()}
     @After fun release(){events.close()}
-    private fun sheet(){ui.onNodeWithText("إضافة موظف",useUnmergedTree=true).performClick()}
+    private fun sheet(){ui.onNodeWithContentDescription("إضافة موظف").performClick()}
     @Test fun employeeRemovalAndReplacementUseCurrentIdentityForDeletionAfterThemeChange(){
         showApp{EmployeeManagementScreen({},employeeVm)};dark(true)
         val replacement=Employee(id="b",name="بائع جديد",pinCode="4321")

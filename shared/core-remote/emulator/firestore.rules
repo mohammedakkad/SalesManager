@@ -1,0 +1,11 @@
+// Test rules for the contract tests only, not the rules of any real project.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /merchants/CODE-A/{document=**} { allow read, write: if true; }
+    match /merchants/CODE-C/{document=**} { allow read, write: if true; }
+    // TwoDevicesContractTest: one account for each test.
+    match /merchants/{shop}/{document=**} { allow read, write: if shop.matches('SHOP-[0-9]+'); }
+    match /chat/CODE-A/{document=**} { allow read, write: if true; }
+  }
+}

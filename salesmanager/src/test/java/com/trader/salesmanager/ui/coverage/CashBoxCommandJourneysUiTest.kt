@@ -27,7 +27,7 @@ class CashBoxCommandJourneysUiTest:OfflineSellerUiTest() {
     @Before fun setup(){
         ShadowToast.reset();every{repo.getAllBoxes()} returns boxes;every{repo.getAllMovements()} returns movements
         every{methods.getAllPaymentMethods()} returns MutableStateFlow(listOf(PaymentMethod(1,"نقد",PaymentType.CASH)))
-        vm=owned(BoxesViewModel(repo,methods,activity))
+        vm=owned(BoxesViewModel(repo,methods))
     }
     @After fun cleanup(){releases.forEach{it.complete(Unit)}}
     private fun screen(){show{BoxesScreen({},vm)}}

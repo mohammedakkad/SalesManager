@@ -19,19 +19,10 @@ class SaleOutboxWorker(context:Context,parameters:WorkerParameters):CoroutineWor
     private suspend fun performWork():Result {
         val merchant=get<ActivationRepository>().getMerchantCode()
         if(merchant.isBlank()) return Result.success()
-        val dispatcher=get<OutboxDispatcher>()
-        repeat(20) {
-            when(dispatcher.once(merchant)) {
-                DispatchResult.ACKNOWLEDGED -> Unit
-                DispatchResult.RETRY,DispatchResult.STALE -> return Result.retry()
-                DispatchResult.PAUSED,DispatchResult.CONFLICT -> return Result.success()
-                DispatchResult.IDLE -> {
-                    val first=get<AppDatabase>().saleOutboxDao().firstUnacknowledged(merchant)
-                    return if(first!=null && first.state!="CONFLICTING") Result.retry() else Result.success()
-                }
-            }
+        return when(get<OutboxDispatcher>().drain(merchant)) {
+            DrainResult.DONE -> Result.success()
+            DrainResult.RETRY -> Result.retry()
         }
-        return Result.retry()
     }
 }
 

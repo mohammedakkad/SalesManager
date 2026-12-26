@@ -2,7 +2,6 @@ package com.trader.admin.ui.merchants.add
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.Timestamp
 import com.google.firebase.database.FirebaseDatabase
 import com.trader.core.domain.model.Merchant
 import com.trader.core.domain.model.MerchantStatus
@@ -78,7 +77,7 @@ class AddMerchantViewModel(private val repo: MerchantAdminRepository) : ViewMode
             val cal = Calendar.getInstance().apply {
                 add(Calendar.DAY_OF_YEAR, days)
             }
-            Timestamp(cal.time)
+            cal.timeInMillis
         } else null
 
         viewModelScope.launch {
@@ -95,7 +94,7 @@ class AddMerchantViewModel(private val repo: MerchantAdminRepository) : ViewMode
                         status = MerchantStatus.ACTIVE,
                         isPermanent = s.isPermanent,
                         expiryDate = expiry,
-                        createdAt = Timestamp.now(),
+                        createdAt = System.currentTimeMillis(),
                         // ✅ تغطية حالة الإضافة اليدوية
                         planName = if (s.isPermanent) "دائم (إضافة يدوية)" else "مؤقت - ${s.durationDays} يوم",
                         paymentMethod = "عن طريق الإدارة"
@@ -103,7 +102,7 @@ class AddMerchantViewModel(private val repo: MerchantAdminRepository) : ViewMode
                 )
 
                 // 2. أضف رمز التفعيل في Realtime Database
-                rtdb.child("activation_codes").child(code).setValue(true).await()
+                rtdb.child("activation_codes").child(code).setValue(mapOf("status" to MerchantStatus.ACTIVE.name)).await()
 
                 _state.update {
                     it.copy(isLoading = false, isSaved = true, generatedCode = code)
@@ -117,10 +116,11 @@ class AddMerchantViewModel(private val repo: MerchantAdminRepository) : ViewMode
         }
     }
 
+    /** The code opens the whole shop, so nobody may work out the next one from an earlier one. */
     private fun generateCode(): String {
         val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        return (1..8).map {
-            chars.random()
-        }.joinToString("")
+        return (1..8).map { chars[secure.nextInt(chars.length)] }.joinToString("")
     }
+
+    private val secure = java.security.SecureRandom()
 }

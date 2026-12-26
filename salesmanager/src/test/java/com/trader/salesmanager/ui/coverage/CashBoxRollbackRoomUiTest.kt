@@ -39,7 +39,7 @@ class CashBoxRollbackRoomUiTest:OfflineSellerUiTest() {
     }}
     private fun screen(){
         val methods=mockk<PaymentMethodRepository>();every{methods.getAllPaymentMethods()} returns flowOf(emptyList())
-        val vm=owned(BoxesViewModel(repo,methods,activity));show{BoxesScreen({},vm)}
+        val vm=owned(BoxesViewModel(repo,methods));show{BoxesScreen({},vm)}
         ui.waitUntil(5000){ui.waitForIdle();!vm.uiState.value.isLoading&&vm.uiState.value.boxes.size==1}
     }
     private fun failLedger(){db.openHelper.writableDatabase.execSQL("CREATE TRIGGER cash_ui_fault BEFORE INSERT ON cash_box_movements BEGIN SELECT RAISE(ABORT, 'cash-ui-fault'); END")}

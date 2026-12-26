@@ -1,5 +1,6 @@
 package com.trader.core.data.local
 
+import com.trader.core.data.local.db.MIGRATION_24_25
 import android.content.ContentValues
 import android.content.Context
 import androidx.room.Room
@@ -78,7 +79,7 @@ class SaleOutboxMigrationTest {
             insert(db,"stock_movements",mapOf("id" to "stock","quantity" to 1.0,"quantityBefore" to 3.0,"quantityAfter" to 4.0,"movementType" to "RETURN_IN","syncStatus" to "PENDING"))
         }
     }
-    private fun upgraded(migration:Migration=AppDatabase.MIGRATION_24_25):AppDatabase = Room.databaseBuilder(context,AppDatabase::class.java,name)
+    private fun upgraded(migration:Migration=MIGRATION_24_25):AppDatabase = Room.databaseBuilder(context,AppDatabase::class.java,name)
         .allowMainThreadQueries().addMigrations(migration).build().also { room=it }
     @After fun cleanup() { room?.close();context.deleteDatabase(name) }
     @Test fun migrationPreservesAllFinancialRowsAndValidatesRoomSchema()=runTest {
@@ -97,7 +98,7 @@ class SaleOutboxMigrationTest {
     @Test fun injectedMigrationFailureRollsBackSchemaAndData() {
         val before=legacy().use { snapshot(it.writableDatabase) }
         val failing=object:Migration(24,25) {
-            override fun migrate(db:SupportSQLiteDatabase) { AppDatabase.MIGRATION_24_25.migrate(db);error("injected failure") }
+            override fun migrate(db:SupportSQLiteDatabase) { MIGRATION_24_25.migrate(db);error("injected failure") }
         }
         assertThrows(IllegalStateException::class.java) { upgraded(failing).openHelper.writableDatabase }
         room?.close();room=null
