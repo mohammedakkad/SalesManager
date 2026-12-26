@@ -90,6 +90,8 @@ tasks.register<Test>("firebaseContractTest") {
     include(contractTests)
     forkEvery = 1 // one SDK per test class: its cache and connection state would leak between classes
     outputs.upToDateWhen { false }
+    // The log is all that is left of a run on GitHub: it has to say what was missing.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
 apply(from = rootProject.file("gradle/kmp-common-purity.gradle"))

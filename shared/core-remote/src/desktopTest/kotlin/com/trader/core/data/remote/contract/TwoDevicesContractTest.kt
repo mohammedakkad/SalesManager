@@ -79,7 +79,7 @@ class TwoDevicesContractTest {
 
     @AfterTest fun clean() { root.deleteRecursively() }
 
-    private fun inTime(test: suspend () -> Unit) = runBlocking { withTimeout(150_000) { test() } }
+    private fun inTime(test: suspend () -> Unit) = runBlocking { withTimeout(450_000) { test() } }
 
     private fun begin() {
         Emulator.startSdk(File(root, "sdk")); Emulator.rtdbRelay.restore(); Emulator.firestoreRelay.restore(); Emulator.reset()
@@ -108,7 +108,8 @@ class TwoDevicesContractTest {
         database.stockMovementDao().getPending().map { "stock movement ${it.id}" } +
         database.productDao().getPendingProducts().map { "product ${it.id}" } + database.productDao().getPendingUnits().map { "unit ${it.id}" }
 
-    private suspend fun until(what: String, seconds: Int = 20, done: suspend () -> String?) {
+    /** After an outage the SDK pauses before it tries again: up to 30 seconds for the database and 60 for Firestore, longer after each failure. */
+    private suspend fun until(what: String, seconds: Int = 75, done: suspend () -> String?) {
         var left: String? = null
         repeat(seconds * 5) { left = done() ?: return; delay(200) }
         error("$what: $left")
