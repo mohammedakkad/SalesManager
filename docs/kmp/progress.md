@@ -352,7 +352,13 @@ time by the test (desktop, Android device, Firebase emulators with a connection 
   new queue could not be backed up or restored; now about 13,000, and beyond that a message instead of a closed application.
 
 **Numbers of this round.** Random shop: 13 seeds x 5,000 steps with the books compared after every step. Random clicks: seeds 1 to 8,
-up to 700 actions on each of three window sizes. Two devices: 26 contract tests, and 6 rounds of the breaking connection.
+then 15 more runs with windows that shrink to nothing, 24,300 actions on three window sizes. 1,570 automatic tests (1,420 Android and shared,
+124 desktop, 26 against the Firebase emulators), 0 failed.
+
+On GitHub, commit `80e6834`: the minified Android application on Android 7 and 16, 6 rounds of 2,500 random events each, prints and saves an
+invoice, and the books add up; the installed Windows program, 3 rounds of 700 random actions that showed 49 to 60 different pictures, the
+books add up; 1,500 changed settings beside 25.6 million reads on Windows, none refused. Not verified: a phone in the hand, a merchant's
+computer, the live server.
 
 **Hardening.** Backups, server data, subscription requests and names with damaged or hostile content are refused or ignored
 instead of failing the application. Releases are built only for version tags; the job with the signing key does not publish, the
