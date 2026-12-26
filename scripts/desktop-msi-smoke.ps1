@@ -1,6 +1,7 @@
 # Installs the MSI for the current user, starts the application, and removes it again. Used by CI on Windows.
 # With -Signed the installer and the program must carry a signature that Windows accepts, with a time stamp.
-param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Reports, [switch]$Signed)
+# With -RandomClicks it is also used at random for some minutes (desktop-random-clicks.ps1).
+param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Reports, [switch]$Signed, [switch]$RandomClicks)
 $ErrorActionPreference = 'Stop'
 $name = 'مدير المبيعات'
 $program = Join-Path $env:LOCALAPPDATA 'SalesManager\SalesManager.exe'
@@ -62,6 +63,8 @@ Assert ($window.WaitForExit(30000)) 'closed by itself'
 $lines = Get-Content $log
 Assert ([bool]($lines -match 'INFO Ended')) 'the log says that it ended normally'
 Assert (-not ($lines -match 'SEVERE')) 'no error in the log'
+
+if ($RandomClicks) { & (Join-Path $PSScriptRoot 'desktop-random-clicks.ps1') -Program $program -Data $data -Reports $Reports }
 
 Invoke-Msi '/x' 'uninstall.log'
 Assert (-not (Test-Path $program)) 'the program was removed'

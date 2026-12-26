@@ -1,10 +1,12 @@
 package com.trader.salesmanager.desktop
 
+import com.trader.salesmanager.util.pdf.core.DesktopPdfPrinter
 import java.awt.Desktop
 import java.awt.EventQueue
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import javax.swing.filechooser.FileSystemView
@@ -12,6 +14,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** What the pages ask of the computer. The tests answer themselves, instead of opening windows that wait for a person. */
+class Computer(
+    val whereToSave: suspend (title: String, suggestedName: String) -> File? = ::askWhereToSave,
+    val whatToOpen: suspend (title: String) -> File? = ::askWhatToOpen,
+    val showFolder: (File) -> Unit = ::showInFolder,
+    val print: (File, String) -> Boolean = DesktopPdfPrinter::print,
+    val browse: (URI) -> Unit = { Desktop.getDesktop().browse(it) },
+    val openFile: (File) -> Unit = { Desktop.getDesktop().open(it) }
+) {
+    internal fun saver(title: String, extension: String) = FileSaver(title, extension, { whereToSave(title, it) }, showFolder)
+}
 
 /** Asks for a place, writes a file there as a whole or not at all, and opens its folder. */
 class FileSaver(

@@ -32,6 +32,27 @@ page, the debt by age and the value of the stock in the reports. Money may diffe
 | `:desktopApp:test` `RandomShopTest` | 4 seeds × 1500 steps without a server |
 | `:shared:core-remote:firebaseContractTest` `TwoDevicesContractTest` | 2 seeds × 125 steps against the Firebase emulators with a connection that breaks. Everything has to reach the server, and a second device that signs in has to show the same shop |
 | `:salesmanager:connectedDebugAndroidTest` `RandomShopDeviceTest` | the same shop on an Android device, with Android's own SQLite |
+| `:desktopApp:test` `LargeShopTest` | 20,000 sales, 2,000 products and 3,000 customers: how long a sale, a backup and every page take, with a limit for each |
+
+## The whole application, used at random
+
+The shop above calls the data layer. These use the pages, and afterwards the books of the shop still have to add up.
+
+| Test | What it does |
+|---|---|
+| `:desktopApp:test` `RandomClicksTest` | clicks, texts, shortcuts and scans on all pages in a window, on a phone and on a phone held sideways; 250 for each (`RANDOM_CLICKS`, `RANDOM_CLICKS_SEED`) |
+| `scripts/device-random-taps.sh` | 4 × 2,500 events of Android's own `monkey` on the release build, on the emulators of "Seller R8 smoke" |
+| `scripts/desktop-random-clicks.ps1` | 3 × 700 mouse and keyboard actions in the program that the MSI installed, on Windows |
+
+The last two have no connection to the server: the script switches the network of the emulator off, and a firewall rule
+blocks the program on Windows. They open `testing/random-shop/shop.db.gz`, a shop that `RandomShopTest` made:
+
+```bash
+RANDOM_SHOP_SAVE=/tmp/shop.db RANDOM_SHOP_STEPS=200 RANDOM_SHOP_SEEDS=33 ./gradlew :desktopApp:test --tests '*RandomShopTest*' --no-configuration-cache --rerun
+```
+
+`scripts/random-shop-app-data.py make DIR` turns it into the files of a signed-in application, and `check DB` adds the
+books up again. When the database gets a new version, the file may stay: the application migrates it like a merchant's.
 
 More of it on the computer:
 
@@ -45,4 +66,6 @@ and the step, and the same seed gives the same shop again.
 ## What it does not cover
 
 - Two devices that change the same account at the same time. See "Two devices" in `progress.md`.
+- The amount of data that a queued sale moves. The sale is sent as a transaction on the whole shop in the Realtime
+  Database; with 10,000 sales the emulator sent 3.7 MB to the device for each new one. See "Two devices" as well.
 - The list of old stock movements, which stays on the device that made them.

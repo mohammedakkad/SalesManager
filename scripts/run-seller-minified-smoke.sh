@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # R8 smoke lane: runs MinifiedSmokeTest against the minified staging build (real Application,
-# offline Firebase fixture). Release keys are never needed: the build is debug-signed in this lane.
+# offline Firebase fixture), then thousands of random taps on the same APK. Release keys are never needed: the build is debug-signed in this lane.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 api="$(adb shell getprop ro.build.version.sdk | tr -d '\r\n')"
@@ -12,3 +12,6 @@ echo "::notice title=Seller minified smoke [API $api]::connectedStagingAndroidTe
 gradle --configure-on-demand --no-configuration-cache --no-daemon --max-workers=2 -PsellerTestBuildType=staging \
   -Pandroid.testInstrumentationRunnerArguments.class=com.trader.salesmanager.qa.MinifiedSmokeTest \
   :salesmanager:connectedStagingAndroidTest -x :salesmanager:uploadCrashlyticsMappingFileStaging
+
+echo "::notice title=Seller random taps [API $api]::Android's monkey in the minified application"
+scripts/device-random-taps.sh salesmanager/build/outputs/apk/staging/salesmanager-staging.apk com.trader.salesmanager.test

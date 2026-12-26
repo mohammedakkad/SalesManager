@@ -63,6 +63,7 @@ import com.trader.salesmanager.ui.returns.ReturnProcessScreen
 import com.trader.salesmanager.ui.returns.ReturnViewModel
 import com.trader.salesmanager.ui.settings.SettingItem
 import com.trader.salesmanager.ui.settings.SettingsContent
+import com.trader.salesmanager.ui.settings.backup.BACKUP_FILE_EXTENSION
 import com.trader.salesmanager.ui.settings.backup.BackupContent
 import com.trader.salesmanager.ui.settings.backup.BackupLedger
 import com.trader.salesmanager.ui.settings.backup.ExportPasswordDialog
@@ -91,11 +92,15 @@ internal inline fun <reified T : ViewModel> Koin.screenModel(noinline create: Ko
 internal class DesktopSellerScreens(private val koin: Koin, private val show: (Message) -> Unit) : SellerScreens {
     private val say: (String) -> Unit = { show(Message(it)) }
     private val storeSettings = StoreSettingsImpl(koin.get())
+    private val computer = koin.getOrNull<Computer>() ?: Computer()
 
     @Composable
     private fun actions(): DesktopActions {
         val scope = rememberCoroutineScope()
-        return remember(scope) { DesktopActions(scope, show) }
+        return remember(scope) {
+            val pdf = PdfSaver({ computer.whereToSave("حفظ PDF", it) }, computer.showFolder)
+            DesktopActions(scope, show, pdf, computer.saver("حفظ Excel", ".xlsx"), computer.print, computer.browse, computer.openFile)
+        }
     }
 
     @Composable
@@ -295,7 +300,8 @@ internal class DesktopSellerScreens(private val koin: Koin, private val show: (M
     override fun Backup(onNavigateUp: () -> Unit) {
         val viewModel = koin.screenModel {
             val activation = get<ActivationRepository>()
-            DesktopBackupViewModel(BackupLedger(get(), "", currentMerchant = { activation.getMerchantCode() }), get())
+            DesktopBackupViewModel(BackupLedger(get(), "", currentMerchant = { activation.getMerchantCode() }), get(),
+                computer.saver("حفظ النسخة الاحتياطية", ".$BACKUP_FILE_EXTENSION"), { computer.whatToOpen("اختيار نسخة احتياطية") })
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         val lastBackupAt by storeSettings.lastBackupAt.collectAsState(null)

@@ -86,40 +86,29 @@ class TransactionRepositoryImpl(
         } ?: ""
     )
 
-    override fun getAllTransactions(): Flow<List<Transaction>> =
-    transactionDao.getAllTransactions().map {
-        it.map {
-            e -> e.enrich()
-        }
+    /** The names of a list are read together: a query for each sale makes years of sales wait. */
+    private suspend fun List<TransactionEntity>.enrichAll(): List<Transaction> {
+        val ids = mapTo(HashSet()) { it.customerId }
+        val customers = if (ids.size > 50) customerDao.getAllOnce().associate { it.id to it.name }
+        else ids.associateWith { customerDao.getCustomerById(it)?.name }
+        val methods = mapNotNullTo(HashSet()) { it.paymentMethodId }.associateWith { paymentMethodDao.getPaymentMethodById(it)?.name }
+        return map { it.toDomain(customerName = customers[it.customerId] ?: "", paymentMethodName = methods[it.paymentMethodId] ?: "") }
     }
+
+    override fun getAllTransactions(): Flow<List<Transaction>> =
+    transactionDao.getAllTransactions().map { it.enrichAll() }
 
     override fun observeRecentTransactions(limit: Int): Flow<List<Transaction>> =
-    transactionDao.observeRecentTransactions(limit).map {
-        it.map {
-            e -> e.enrich()
-        }
-    }
+    transactionDao.observeRecentTransactions(limit).map { it.enrichAll() }
 
     override fun getTransactionsByCustomer(cid: Long) =
-    transactionDao.getTransactionsByCustomer(cid).map {
-        it.map {
-            e -> e.enrich()
-        }
-    }
+    transactionDao.getTransactionsByCustomer(cid).map { it.enrichAll() }
 
     override fun getTransactionsByDate(s: Long, e: Long) =
-    transactionDao.getTransactionsByDate(s, e).map {
-        it.map {
-            en -> en.enrich()
-        }
-    }
+    transactionDao.getTransactionsByDate(s, e).map { it.enrichAll() }
 
     override fun getUnpaidTransactions() =
-    transactionDao.getUnpaidTransactions().map {
-        it.map {
-            e -> e.enrich()
-        }
-    }
+    transactionDao.getUnpaidTransactions().map { it.enrichAll() }
 
     override suspend fun getTransactionById(id: Long) = transactionDao.getTransactionById(id)?.enrich()
 
