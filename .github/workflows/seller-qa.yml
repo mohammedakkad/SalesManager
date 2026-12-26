@@ -236,6 +236,19 @@ jobs:
           restore-keys: |
             gradle-downloads-${{ runner.os }}-msi-
             gradle-downloads-${{ runner.os }}-
+      # Proves the signing. The certificate lives as long as this runner, and nobody else trusts it.
+      - name: Make a certificate for this run
+        shell: pwsh
+        run: |
+          $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=SalesManager test' -KeyLength 3072 `
+            -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(2)
+          $password = [guid]::NewGuid().ToString()
+          Write-Output "::add-mask::$password"
+          $file = Join-Path $env:RUNNER_TEMP 'test'
+          Export-PfxCertificate $certificate "$file.pfx" -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          Export-Certificate $certificate "$file.cer" | Out-Null
+          Import-Certificate "$file.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          "WINDOWS_SIGN_STORETYPE=PKCS12", "WINDOWS_SIGN_KEYSTORE=$file.pfx", "WINDOWS_SIGN_STOREPASS=$password" >> $env:GITHUB_ENV
       - name: Package
         shell: bash
         env:
@@ -247,7 +260,7 @@ jobs:
         run: ./gradlew --configure-on-demand --no-configuration-cache --no-daemon :desktopApp:windowsInstaller
       - name: Install, start and remove it
         shell: pwsh
-        run: ./scripts/desktop-msi-smoke.ps1 -Msi (Get-Item desktopApp/build/installer/*.msi).FullName -Reports desktopApp/build/msi-smoke
+        run: ./scripts/desktop-msi-smoke.ps1 -Signed -Msi (Get-Item desktopApp/build/installer/*.msi).FullName -Reports desktopApp/build/msi-smoke
       - uses: actions/upload-artifact@v4
         if: always()
         with:

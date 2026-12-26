@@ -94,11 +94,16 @@ abstract class WindowsInstaller @Inject constructor(private val processes: ExecO
     @get:Internal abstract val javaHome: Property<String>
     @get:Input abstract val version: Property<String>
     @get:Input abstract val upgradeCode: Property<String>
+    @get:Classpath abstract val signer: ConfigurableFileCollection
     @get:OutputDirectory abstract val output: DirectoryProperty
 
     @TaskAction
     fun build() {
         files.delete { delete(output) }
+        // A copy, because signing changes the program and the application image belongs to another task.
+        val image = temporaryDir.resolve("SalesManager")
+        files.sync { from(application.dir("SalesManager")); into(image) }
+        sign(image.resolve("SalesManager.exe"))
         val jpackage = listOf("jpackage.exe", "jpackage").map { File(javaHome.get()).resolve("bin/$it") }.firstOrNull { it.isFile }
             ?: throw GradleException("No jpackage in ${javaHome.get()}")
         val path = System.getenv().keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH" // "Path" on Windows
@@ -106,14 +111,39 @@ abstract class WindowsInstaller @Inject constructor(private val processes: ExecO
             environment(path, wix.get().asFile.path + File.pathSeparator + System.getenv(path).orEmpty())
             commandLine(
                 jpackage.path, "--type", "msi", "--verbose",
-                "--app-image", application.get().asFile.resolve("SalesManager").path,
+                "--app-image", image.path,
                 "--resource-dir", templates.get().asFile.path, "--dest", output.get().asFile.path,
                 "--name", "SalesManager", "--description", "SalesManager", "--vendor", "SalesManager", "--app-version", version.get(),
                 "--win-per-user-install", "--win-upgrade-uuid", upgradeCode.get()
             )
         }
+        output.get().asFile.listFiles().orEmpty().filter { it.extension == "msi" }.forEach(::sign)
+    }
+
+    /**
+     * Signs with the certificate that the environment names (docs/kmp/windows-release.md); without one the file stays unsigned.
+     * The passwords go to the signing process by the name of their variable, never as an argument.
+     */
+    private fun sign(file: File) {
+        val given = listOf("STORETYPE", "KEYSTORE", "ALIAS", "CERTFILE", "STOREPASS", "KEYPASS").filter { !System.getenv("WINDOWS_SIGN_$it").isNullOrEmpty() }
+        if ("STORETYPE" !in given) return logger.lifecycle("${file.name} is not signed: WINDOWS_SIGN_STORETYPE is not set")
+        val values = given.flatMap {
+            val variable = "WINDOWS_SIGN_$it"
+            listOf("--${it.lowercase()}", if (it.endsWith("PASS")) "env:$variable" else System.getenv(variable))
+        }
+        processes.javaexec {
+            classpath(signer)
+            mainClass.set("net.jsign.JsignCLI")
+            args(values)
+            // The time stamp keeps the signature valid after the certificate has expired.
+            args("--alg", "SHA-256", "--tsaurl", System.getenv("WINDOWS_SIGN_TSAURL") ?: "http://timestamp.digicert.com", "--tsmode", "RFC3161")
+            args("--tsretries", "5", "--tsretrywait", "10", "--name", "SalesManager", file.path)
+        }
     }
 }
+
+val windowsSigner by configurations.creating
+dependencies { windowsSigner(libs.jsign) }
 
 tasks.register<WindowsInstaller>("windowsInstaller") {
     dependsOn("createDistributable", rootProject.tasks.matching { it.name == "unzipWix" })
@@ -125,5 +155,8 @@ tasks.register<WindowsInstaller>("windowsInstaller") {
     version = libs.versions.desktopApp
     // Windows recognizes updates by this value: it must never change.
     upgradeCode = "3f0d2f4e-6c0b-4e0c-9a55-2d1b7c9e8a40"
+    signer.from(windowsSigner)
     output = layout.buildDirectory.dir("installer")
+    // The certificate comes from the environment, which Gradle does not compare with the last run.
+    outputs.upToDateWhen { false }
 }

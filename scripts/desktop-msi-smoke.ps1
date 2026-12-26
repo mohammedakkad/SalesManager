@@ -1,5 +1,6 @@
 # Installs the MSI for the current user, starts the application, and removes it again. Used by CI on Windows.
-param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Reports)
+# With -Signed the installer and the program must carry a signature that Windows accepts, with a time stamp.
+param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Reports, [switch]$Signed)
 $ErrorActionPreference = 'Stop'
 $name = 'مدير المبيعات'
 $program = Join-Path $env:LOCALAPPDATA 'SalesManager\SalesManager.exe'
@@ -19,8 +20,16 @@ function Get-Installed {
 }
 function Assert([bool]$Condition, [string]$What) { if (-not $Condition) { throw "Failed: $What" }; Write-Host "OK: $What" }
 
+function Assert-Signature([string]$File) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $File
+    Assert ($signature.Status -eq 'Valid') "$(Split-Path $File -Leaf) is signed by $($signature.SignerCertificate.Subject) ($($signature.StatusMessage))"
+    Assert ($null -ne $signature.TimeStamperCertificate) "$(Split-Path $File -Leaf) has a time stamp"
+}
+
+if ($Signed) { Assert-Signature $Msi }
 Invoke-Msi '/i' 'install.log'
 Assert (Test-Path $program) "installed at $program"
+if ($Signed) { Assert-Signature $program }
 Assert ($null -ne (Get-Installed)) 'listed in Windows with its Arabic name'
 foreach ($shortcut in $shortcuts) { Assert (Test-Path -LiteralPath $shortcut) "shortcut $shortcut" }
 $size = (Get-ChildItem (Split-Path $program) -Recurse -File | Measure-Object Length -Sum).Sum
