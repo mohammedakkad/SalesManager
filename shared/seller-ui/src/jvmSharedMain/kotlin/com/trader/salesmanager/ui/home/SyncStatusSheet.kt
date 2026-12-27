@@ -1,5 +1,7 @@
 package com.trader.salesmanager.ui.home
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.OutlinedButton
 import com.trader.salesmanager.sharedui.resources.*
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -153,7 +155,8 @@ fun SyncStatusBottomSheet(
     syncState: GlobalSyncState,
     unsyncedItems: List<UnsyncedItem>,
     onDismiss: () -> Unit,
-    onRetrySync: () -> Unit
+    onRetrySync: () -> Unit,
+    onReviewed: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -189,6 +192,12 @@ fun SyncStatusBottomSheet(
                     }
                 }
             )
+
+            if (unsyncedItems.any { it.note != null }) OutlinedButton(
+                onClick = onReviewed,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text(stringResource(Res.string.sync_sheet_reviewed_button), fontWeight = FontWeight.SemiBold) }
 
             Spacer(Modifier.height(8.dp))
 
@@ -315,7 +324,7 @@ private fun RetryButton(
 private fun UnsyncedItemRow(item: UnsyncedItem) {
     val statusColor = when (item.syncStatus) {
         SyncStatus.FAILED -> appColors.owed
-        SyncStatus.PENDING -> appColors.warning
+        SyncStatus.PENDING, SyncStatus.CONFLICT -> appColors.warning
         else -> appColors.brand
     }
     val typeIcon = when (item.type) {
@@ -327,6 +336,7 @@ private fun UnsyncedItemRow(item: UnsyncedItem) {
     val statusLabel = when (item.syncStatus) {
         SyncStatus.FAILED -> stringResource(Res.string.sync_status_failed_label)
         SyncStatus.PENDING -> stringResource(Res.string.sync_status_pending_label)
+        SyncStatus.CONFLICT -> stringResource(Res.string.sync_status_review_label)
         else -> stringResource(Res.string.sync_status_synced_label)
     }
 
@@ -351,13 +361,15 @@ private fun UnsyncedItemRow(item: UnsyncedItem) {
             ) {
                 Icon(typeIcon, null, tint = statusColor, modifier = Modifier.size(20.dp))
             }
-            Text(
-                item.label,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    item.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                item.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = statusColor.copy(0.12f)

@@ -84,6 +84,8 @@ class AddEditProductViewModel(
     private var initialBarcode: String? = null
     private var barcodeValidationRevision = 0L
     private var persistedUnitIds: Set<String> = emptySet()
+    /** The stock as the form showed it. It may be sold from while the form is open, here or on another device. */
+    private var shownQuantities: Map<String, String> = emptyMap()
 
     fun initWithBarcode(barcode: String) {
         if (barcode == initialBarcode) return
@@ -101,6 +103,7 @@ class AddEditProductViewModel(
             barcodeCheckJob?.cancel()
             barcodeValidationRevision += 1
             persistedUnitIds = p.units.map { it.id }.toSet()
+            shownQuantities = p.units.associate { it.id to it.quantityInStock.toString() }
             _state.update {
                 state ->
                 state.copy(
@@ -275,15 +278,18 @@ class AddEditProductViewModel(
                     name = s.name.trim(),
                     category = s.category.trim()
                 )
+                val now = s.productId?.let { productRepo.getProductById(it) }?.units.orEmpty().associate { it.id to it.quantityInStock }
                 val units = s.units.map {
                     draft ->
+                    // Only a quantity that was typed is a new one.
+                    val untouched = if (draft.quantityInStock == shownQuantities[draft.id]) now[draft.id] else null
                     ProductUnit(
                         id = draft.id,
                         unitType = draft.unitType,
                         unitLabel = draft.unitLabel.trim(),
                         price = (draft.price.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
                         costPrice = (draft.costPrice.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
-                        quantityInStock = (draft.quantityInStock.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
+                        quantityInStock = untouched ?: (draft.quantityInStock.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
                         itemsPerCarton = draft.itemsPerCarton.toIntOrNull(),
                         lowStockThreshold = (draft.lowStockThreshold.toDoubleOrNull() ?: 5.0).coerceAtLeast(0.0),
                         isDefault = draft.isDefault,

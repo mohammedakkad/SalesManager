@@ -83,7 +83,8 @@ fun HomeScreen(
             syncState = syncState,
             unsyncedItems = unsyncedItems,
             onDismiss = { showSyncSheet = false },
-            onRetrySync = { syncViewModel.retrySync() }
+            onRetrySync = { syncViewModel.retrySync() },
+            onReviewed = { syncViewModel.markReviewed() }
         )
     }
 

@@ -22,6 +22,10 @@ class SyncStatusViewModel(
     val unsyncedItems: StateFlow<List<UnsyncedItem>> = observer.unsyncedItems
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    fun markReviewed() {
+        viewModelScope.launch { observer.markReviewed() }
+    }
+
     fun retrySync() {
         viewModelScope.launch {
             syncCoordinator.syncAll()

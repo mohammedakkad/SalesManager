@@ -7,6 +7,7 @@ import com.trader.core.sync.*
 import com.trader.salesmanager.ui.home.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -37,5 +38,15 @@ class SyncStatusUiTest:OfflineSellerUiTest() {
         show { SyncStatusBottomSheet(GlobalSyncState.AllSynced,emptyList(),{}, {}) }
         ui.onNodeWithText("كل البيانات محفوظة").assertExists()
         ui.onNodeWithText("لا يوجد شيء معلق").assertExists()
+    }
+    /** Another device changed the sale first. The merchant learns what did not count, and says when it was read. */
+    @Test fun aChangeThatGaveWayIsExplainedUntilItIsReviewed() {
+        var reviewed=0
+        val items=mutableStateOf(listOf(UnsyncedItem("superseded:a",UnsyncedItemType.TRANSACTION,"عملية #41",SyncStatus.CONFLICT,"لم يُحفظ تعديلك (50.00): غيّر جهاز آخر هذه العملية قبلك")))
+        show { SyncStatusBottomSheet(GlobalSyncState.Failed(1),items.value,{}, {}, {reviewed++;items.value=emptyList()}) }
+        ui.onNodeWithText("عملية #41").assertExists();ui.onNodeWithText("لم يُحفظ تعديلك (50.00): غيّر جهاز آخر هذه العملية قبلك").assertExists()
+        ui.onNodeWithText("راجعها").assertExists()
+        ui.onNodeWithText("راجعت التغييرات").performClick();assertEquals(1,reviewed)
+        ui.onNodeWithText("راجعت التغييرات").assertDoesNotExist()
     }
 }
