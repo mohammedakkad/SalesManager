@@ -1,13 +1,26 @@
 // Report every compiled production Kotlin class; no coverage exclusions.
+// Code that moved from :app to :shared:* (KMP migration) stays in :app's reports, with the execution data of
+// the shared modules' own Android host tests. Each shared module has one owner, so no class is counted twice.
+// The view models and the PDF engine that moved out of :salesmanager stay in its reports.
+def sharedModules = project.path == ':app' ? ['core-model', 'core-domain', 'core-data', 'core-remote'] :
+        project.path == ':salesmanager' ? ['seller-ui', 'core-pdf'] : []
+// Configure them now: with --configure-on-demand, configuring them later (while task dependencies are
+// resolved) fails with "ClassLoaderScope must be locked".
+sharedModules.each { evaluationDependsOn(":shared:$it") }
+def sharedClasses = sharedModules.collect { rootProject.file("shared/$it/build/classes/kotlin/android/main") }
+def sharedSources = sharedModules.collectMany { m -> ['commonMain', 'jvmSharedMain', 'androidMain'].collect { rootProject.file("shared/$m/src/$it/kotlin") } }
+def sharedData = sharedModules ? rootProject.fileTree('shared') { sharedModules.each { include "$it/build/jacoco/testAndroidHostTest.exec" } } : files()
+def sharedTasks = sharedModules.collectMany { [":shared:$it:compileAndroidMain", ":shared:$it:testAndroidHostTest"] }
+
 jacoco { toolVersion = '0.8.12' }
 tasks.withType(Test).configureEach {
     jacoco { includeNoLocationClasses = true; excludes = ['jdk.internal.*'] }
 }
 tasks.register('qaCoverage', JacocoReport) {
-    dependsOn 'testDebugUnitTest'
-    executionData.from(file("$buildDir/jacoco/testDebugUnitTest.exec"))
-    classDirectories.from(files("$buildDir/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes", "$buildDir/intermediates/javac/debug/compileDebugJavaWithJavac/classes"))
-    sourceDirectories.from(files('src/main/java', 'src/main/kotlin'))
+    dependsOn 'testDebugUnitTest', sharedTasks
+    executionData.from(file("$buildDir/jacoco/testDebugUnitTest.exec"), sharedData)
+    classDirectories.from(files("$buildDir/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes", "$buildDir/intermediates/javac/debug/compileDebugJavaWithJavac/classes", sharedClasses))
+    sourceDirectories.from(files('src/main/java', 'src/main/kotlin', sharedSources))
     reports { xml.required = true; html.required = true }
 }
 tasks.withType(Test).configureEach {
@@ -47,10 +60,10 @@ tasks.withType(JacocoReport).configureEach {
 }
 def deviceExecutionData = rootProject.fileTree('salesmanager/build/outputs/code_coverage') { include '**/*.ec' }
 tasks.register('qaCombinedCoverage', JacocoReport) {
-    dependsOn 'testDebugUnitTest'
-    executionData.from(file("$buildDir/jacoco/testDebugUnitTest.exec"), deviceExecutionData)
-    classDirectories.from(files("$buildDir/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes", "$buildDir/intermediates/javac/debug/compileDebugJavaWithJavac/classes"))
-    sourceDirectories.from(files('src/main/java', 'src/main/kotlin'))
+    dependsOn 'testDebugUnitTest', sharedTasks
+    executionData.from(file("$buildDir/jacoco/testDebugUnitTest.exec"), deviceExecutionData, sharedData)
+    classDirectories.from(files("$buildDir/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes", "$buildDir/intermediates/javac/debug/compileDebugJavaWithJavac/classes", sharedClasses))
+    sourceDirectories.from(files('src/main/java', 'src/main/kotlin', sharedSources))
     doFirst {
         if (!deviceExecutionData.files.any { it.length() > 0 }) throw new GradleException('No actual Android execution data; refusing a combined coverage claim')
     }
@@ -63,11 +76,11 @@ def allSellerJvmData = rootProject.files('app/build/jacoco/testDebugUnitTest.exe
         'salesmanager/build/jacoco/testDebugUnitTest.exec')
 ['qaAllJvmCoverage', 'qaAllCombinedCoverage'].each { reportName ->
     tasks.register(reportName, JacocoReport) {
-        dependsOn ':app:testDebugUnitTest', ':salesmanager:testDebugUnitTest'
-        executionData.from(allSellerJvmData)
+        dependsOn ':app:testDebugUnitTest', ':salesmanager:testDebugUnitTest', sharedTasks
+        executionData.from(allSellerJvmData, sharedData)
         if (reportName == 'qaAllCombinedCoverage') executionData.from(deviceExecutionData)
-        classDirectories.from(files("$buildDir/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes", "$buildDir/intermediates/javac/debug/compileDebugJavaWithJavac/classes"))
-        sourceDirectories.from(files('src/main/java', 'src/main/kotlin'))
+        classDirectories.from(files("$buildDir/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes", "$buildDir/intermediates/javac/debug/compileDebugJavaWithJavac/classes", sharedClasses))
+        sourceDirectories.from(files('src/main/java', 'src/main/kotlin', sharedSources))
         doFirst {
             if (allSellerJvmData.files.any { !it.isFile() || it.length() == 0 }) {
                 throw new GradleException('Missing actual JVM execution data from app or Seller')

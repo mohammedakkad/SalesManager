@@ -185,4 +185,14 @@ class ReturnRepositoryTest {
         assertEquals(3.3,db.productDao().getQuantity("u")!!,0.000000001)
         assertEquals(2,db.returnDao().getAllInvoicesOnce().size)
     }
+    @Test fun theLastTenthOfAWeightCanBeReturnedAfterTheRest()=runTest {
+        seedSale();val repo=repo();runCurrent()
+        db.invoiceItemDao().insertInvoiceItem(InvoiceItem(id="line",transactionId=8,productId="p",unitId="u",quantity=10.0,pricePerUnit=10.0,totalPrice=100.0).toEntity())
+        fun part(id:String,quantity:Double)=ReturnItem(id="item-$id",returnInvoiceId=id,productId="p",unitId="u",originalQuantity=10.0,returnedQuantity=quantity,pricePerUnit=10.0)
+        repo.processReturn(invoice(amount=99.0),listOf(part("r",9.9)))
+        repo.processReturn(invoice("r2",1.0),listOf(part("r2",0.1)))
+        assertEquals(0.0,db.transactionDao().getTransactionById(8)!!.amount,0.000001)
+        assertEquals(13.0,db.productDao().getQuantity("u")!!,0.000001)
+        try { repo.processReturn(invoice("r3",0.0),listOf(part("r3",0.001).copy(pricePerUnit=0.0)));fail("More than sold accepted") } catch(expected:IllegalArgumentException) { }
+    }
 }

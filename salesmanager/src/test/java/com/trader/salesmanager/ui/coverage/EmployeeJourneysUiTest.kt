@@ -20,7 +20,7 @@ class EmployeeJourneysUiTest:OfflineSellerUiTest() {
     @Test fun employeeSheetForwardsNamePinRoleAndSubmit() {
         show { EmployeeManagementScreen({},vm) }
         ui.onNodeWithText("مدير المتجر").assertExists();ui.onNodeWithText("بائع").assertExists()
-        ui.onNodeWithText("إضافة موظف",useUnmergedTree=true).performClick()
+        ui.onNodeWithContentDescription("إضافة موظف").performClick()
         ui.onNodeWithText("اسم الموظف").performTextInput("سارة");verify { vm.onNameChange("سارة") }
         ui.onNodeWithText("رمز PIN (4 أرقام)").performTextInput("6789");verify { vm.onPinChange("6789") }
         ui.onAllNodesWithText("مدير").onLast().performClick();verify { vm.onRoleChange(EmployeeRole.ADMIN) }

@@ -56,7 +56,7 @@ class ProductDraftRefreshUiTest:AppThemeUiFixture(){
     @Test fun pendingSaveCannotBeResubmittedAfterThemeChangeAndCompletesOnlyOnce(){
         val pending=CompletableDeferred<String>();coEvery{repo.saveProduct(any(),any(),any())} coAnswers {pending.await()}
         vm.setName("صنف مؤجل");vm.updateUnitPrice(0,"17");render()
-        ui.onNodeWithText("إضافة الصنف").performScrollTo().performClick()
+        ui.onNodeWithText("إضافة الصنف").assertIsDisplayed().performClick()
         ui.waitUntil(5000){ui.waitForIdle();vm.uiState.value.isSaving};dark(true);dark(false)
         coVerify(exactly=1){repo.saveProduct(any(),any(),any())}
         ui.runOnIdle{pending.complete("saved")};ui.waitUntil(5000){ui.waitForIdle();vm.uiState.value.savedSuccessfully}

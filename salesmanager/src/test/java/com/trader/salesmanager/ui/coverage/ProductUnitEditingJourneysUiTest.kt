@@ -26,7 +26,7 @@ class ProductUnitEditingJourneysUiTest:OfflineSellerUiTest() {
         field("سعر الشراء ₪").performScrollTo().performTextReplacement("20")
         field("الكمية").performScrollTo().performTextReplacement("3")
         field("تنبيه عند نقص الكمية إلى").performScrollTo().performTextReplacement("0")
-        ui.onNodeWithText("إضافة الصنف").performScrollTo().assertIsEnabled().performClick()
+        ui.onNodeWithText("إضافة الصنف").assertIsDisplayed().assertIsEnabled().performClick()
         ui.waitUntil(5000){vm.uiState.value.savedSuccessfully}
         coVerify(exactly=1){repo.saveProduct(match{it.name=="كرتون جديد"},match{it.single().let{u->u.unitType==UnitType.CARTON&&u.itemsPerCarton==12&&u.price==25.0&&u.costPrice==20.0&&u.quantityInStock==3.0&&u.lowStockThreshold==0.0}},any())}
     }
@@ -53,7 +53,7 @@ class ProductUnitEditingJourneysUiTest:OfflineSellerUiTest() {
         vm.loadProduct("p");screen();ui.waitUntil(5000){vm.uiState.value.isEditing}
         ui.onNodeWithContentDescription("حذف الوحدة 2").performScrollTo().performClick()
         ui.runOnIdle{assertEquals(listOf("u1"),vm.uiState.value.units.map{it.id});assertEquals(setOf("u2"),vm.uiState.value.deletedUnitIds)}
-        ui.onNodeWithText("حفظ التعديلات").performScrollTo().performClick()
+        ui.onNodeWithText("حفظ التعديلات").assertIsDisplayed().performClick()
         ui.waitUntil(5000){vm.uiState.value.savedSuccessfully}
         coVerify(exactly=1){repo.saveProduct(match{it.id=="p"},match{it.single().id=="u1"},setOf("u2"))}
     }
@@ -70,15 +70,15 @@ class ProductUnitEditingJourneysUiTest:OfflineSellerUiTest() {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1,java.util.concurrent.TimeUnit.SECONDS)
         ui.waitUntil(5000){vm.uiState.value.barcodeConflict!=null}
         ui.onNodeWithText("صنف متعارض",substring=true).assertExists()
-        ui.onNodeWithText("إضافة الصنف").performScrollTo().assertIsNotEnabled();coVerify(exactly=0){repo.saveProduct(any(),any(),any())}
+        ui.onNodeWithText("إضافة الصنف").assertIsDisplayed().assertIsNotEnabled();coVerify(exactly=0){repo.saveProduct(any(),any(),any())}
     }
     @Test fun failedSaveRetainsEditedFieldsAndAllowsAnExplicitSuccessfulRetry(){
         coEvery{repo.saveProduct(any(),any(),any())} throws IOException("تعذر حفظ الاختبار") andThen "saved"
         vm.setName("صنف إعادة المحاولة");vm.updateUnitPrice(0,"15");vm.updateUnitQty(0,"2.5");screen()
-        ui.onNodeWithText("إضافة الصنف").performScrollTo().performClick();ui.waitUntil(5000){vm.uiState.value.error!=null}
+        ui.onNodeWithText("إضافة الصنف").assertIsDisplayed().performClick();ui.waitUntil(5000){vm.uiState.value.error!=null}
         ui.onNodeWithText("تعذر حفظ الاختبار",substring=true).performScrollTo().assertExists()
         ui.runOnIdle{assertEquals("صنف إعادة المحاولة",vm.uiState.value.name);assertEquals("15",vm.uiState.value.units.single().price);assertEquals("2.5",vm.uiState.value.units.single().quantityInStock)}
-        ui.onNodeWithText("إضافة الصنف").performScrollTo().assertIsEnabled().performClick();ui.waitUntil(5000){vm.uiState.value.savedSuccessfully}
+        ui.onNodeWithText("إضافة الصنف").assertIsDisplayed().assertIsEnabled().performClick();ui.waitUntil(5000){vm.uiState.value.savedSuccessfully}
         coVerify(exactly=2){repo.saveProduct(any(),match{it.single().price==15.0&&it.single().quantityInStock==2.5},any())}
     }
 }

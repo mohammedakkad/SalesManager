@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read before jpackage's English texts, so its code page counts. An Id that jpackage has too would be an error. -->
+<WixLocalization Culture="ar-sa" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1256">
+  <String Id="ArabicFeatureTitle">البرنامج</String>
+  <String Id="ArabicDowngradeError">يوجد إصدار أحدث من [ProductName] على هذا الجهاز. لن يتم التثبيت.</String>
+  <String Id="ArabicUpgradeError">يوجد إصدار أقدم من [ProductName] على هذا الجهاز. لن يتم التثبيت.</String>
+</WixLocalization>

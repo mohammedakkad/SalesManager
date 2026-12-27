@@ -37,7 +37,7 @@ class ChatCancellationRoomTest {
         db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(),AppDatabase::class.java).allowMainThreadQueries().build()
         coEvery { activation.getMerchantCode() } returns "tenant"
         every { repo.getMessages("tenant") } returns messages
-        vm=ChatViewModel(repo,activation,db.pendingMessageDao())
+        vm=ChatViewModel(repo,activation,com.trader.core.data.repository.PendingMessageRepositoryImpl(db.pendingMessageDao()))
         withTimeout(10000) { vm.uiState.first { !it.isLoading && it.merchantId=="tenant" } }
         Unit
     }
@@ -123,7 +123,7 @@ class ChatCancellationRoomTest {
     @Test fun remotelyDeletedSelectionCannotEnterEditorFromAStaleUiCallback()=runBlocking {
         val own=ChatMessage("a","old","tenant");messages.value=listOf(own)
         withTimeout(10000) { vm.uiState.first { it.messages.size==1 } };vm.onLongPress(own)
-        messages.value=listOf(own.copy(deletedAt=com.google.firebase.Timestamp(1,0)))
+        messages.value=listOf(own.copy(deletedAt=1000L))
         withTimeout(10000) { vm.uiState.first { it.messages.single().isDeleted } }
         assertFalse(vm.uiState.value.canEdit);vm.startEditSelected();assertNull(vm.uiState.value.editingMessage)
     }

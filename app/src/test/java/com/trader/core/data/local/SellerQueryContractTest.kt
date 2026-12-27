@@ -72,6 +72,17 @@ class SellerQueryContractTest {
         d.recalculateHasItems();assertFalse(d.getTransactionById(14)!!.hasItems)
         d.deleteAll();assertTrue(d.getAllOnce().isEmpty())
     }
+    @Test fun onlyPendingAndFailedSalesWaitAndTheSalesOfARemovedCustomerJoinThem()=runTest {
+        val rows=sales();val d=db.transactionDao();rows.forEach { d.markSynced(it.id) }
+        assertTrue(d.getWaitingOnce().isEmpty())
+        d.markFailed(11);d.markConflicting(12)
+        assertEquals(listOf(11L),d.getWaitingOnce().map{it.id})
+        d.markSynced(11);d.markSynced(12)
+        val customer=rows.first().customerId;val moved=rows.filter { it.customerId==customer }.map { it.id }.toSet()
+        db.customerDao().insertCustomer(CustomerEntity(-1,"visitor"))
+        d.reassignToVisitor(customer)
+        assertEquals(moved,d.getWaitingOnce().map{it.id}.toSet());assertTrue(d.getWaitingOnce().all { it.customerId==-1L })
+    }
     @Test fun productRelationsSearchBarcodeAndValuationKeepUnitIdentity()=runTest {
         val d=db.productDao()
         val p=Product(id="p",name="أرز",barcode="111",merchantId="fixture").toEntity()

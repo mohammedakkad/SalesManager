@@ -21,9 +21,9 @@ class TransactionsUiFlowTest:OfflineSellerUiTest() {
         every { repo.getUnpaidTransactions() } returns MutableStateFlow(listOf(unpaid))
         val vm=owned(TransactionsViewModel(repo,mockk<SaleCommands>(),mockk<ActivationRepository>()));var selected=0L
         show { TransactionsScreen({}, {selected=it},{},viewModel=vm) }
-        ui.onNode(hasText("مدفوع") and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role,androidx.compose.ui.semantics.Role.Checkbox)).performClick()
+        ui.onNode(hasText("مدفوع") and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role,androidx.compose.ui.semantics.Role.RadioButton)).performClick()
         ui.onNodeWithText("مدفوع الاختبار").assertExists();ui.onNodeWithText("دين الاختبار").assertDoesNotExist()
-        ui.onNode(hasText("غير مدفوع") and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role,androidx.compose.ui.semantics.Role.Checkbox)).performClick()
+        ui.onNode(hasText("غير مدفوع") and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role,androidx.compose.ui.semantics.Role.RadioButton)).performClick()
         ui.onNodeWithText("دين الاختبار").performClick();Assert.assertEquals(2L,selected)
     }
     @Test fun emptyTransactionsRemainVisibleWithoutInventingARecord() {

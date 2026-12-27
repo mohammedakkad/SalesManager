@@ -21,7 +21,7 @@ class InventoryCompletionUiTest:OfflineSellerUiTest() {
     @Test fun finishingWarnsAboutUncountedItemsAndRequiresExplicitApply() {
         show{InventorySessionScreen({},vm)}
         ui.onNodeWithText("إنهاء الجرد وتطبيق التعديلات").performClick()
-        ui.onNodeWithText("⚠️ الأصناف غير المعدودة لن يتم تعديل كمياتها.").assertExists()
+        ui.onNodeWithText("الأصناف غير المعدودة لن يتم تعديل كمياتها.").assertExists()
         verify(exactly=0){vm.finishSession()};ui.onNodeWithText("تطبيق وإنهاء").performClick();verify(exactly=1){vm.finishSession()}
     }
     @Test fun countedItemCanBeClearedWithoutChangingOtherItem() {

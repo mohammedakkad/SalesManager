@@ -82,7 +82,7 @@ class SellerInjectionContractsTest {
     }
     @Test fun injectedSaleViewModelUsesTheRealAggregateCommandInsteadOfIndependentRepositoryWrites()=runBlocking {
         db.customerDao().upsertCustomer(CustomerEntity(id=1,name="offline fixture",createdAt=0))
-        db.cashBoxDao().upsert(CashBoxEntity("1",1,"cash",currentBalance=100.0,merchantId="m1",updatedAt=0))
+        db.cashBoxDao().upsert(CashBoxEntity("1",1,"cash",currentBalance=100.0,merchantId="m1",updatedAt=0,syncStatus="SYNCED"))
         val vm=app.koin.get<AddEditTransactionViewModel>();store.put("sale",vm)
         vm.selectCustomer(customer);vm.updateAmount("50");vm.selectPaymentMethod(PaymentMethod(1,"cash",PaymentType.CASH));vm.save()
         val state=withTimeout(10000){vm.uiState.first{it.isSaved||it.error!=null}}

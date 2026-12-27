@@ -8,6 +8,8 @@ import com.trader.admin.ui.auth.AuthViewModel
 import com.trader.admin.ui.auth.LoginScreen
 import com.trader.admin.ui.dashboard.DashboardScreen
 import com.trader.admin.ui.dashboard.DashboardViewModel
+import com.trader.admin.ui.freeusers.FreeUsersScreen
+import com.trader.admin.ui.freeusers.FreeUsersViewModel
 import com.trader.admin.ui.merchants.detail.MerchantDetailScreen
 import com.trader.admin.ui.merchants.detail.MerchantDetailViewModel
 import com.trader.admin.ui.merchants.list.MerchantsScreen
@@ -38,7 +40,8 @@ class AdminAccessibilityTest {
     }
 
     @Test fun login() { val (vm, _) = fake<AuthViewModel>(); check("login") { LoginScreen({}, vm) } }
-    @Test fun dashboard() { val (vm, _) = fake<DashboardViewModel>(); check("dashboard") { DashboardScreen({}, {}, {}, {}, {}, {}, vm) } }
+    @Test fun dashboard() { val (vm, _) = fake<DashboardViewModel>(); check("dashboard") { DashboardScreen({}, {}, {}, {}, {}, {}, {}, vm) } }
     @Test fun merchants() { val (vm, _) = fake<MerchantsViewModel>(); check("merchants") { MerchantsScreen({}, {}, {}, vm) } }
+    @Test fun freeUsers() { val (vm, _) = fake<FreeUsersViewModel>(); check("free-users") { FreeUsersScreen({}, vm) } }
     @Test fun merchantDetail() { val (vm, _) = fake<MerchantDetailViewModel>(); check("merchant-detail") { MerchantDetailScreen("m", {}, vm) } }
 }

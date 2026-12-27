@@ -20,9 +20,9 @@ class InvoiceAdvancedUiTest:OfflineSellerUiTest() {
     @Test fun searchAddsChosenUnitAndCustomPriceIsIncludedInConfirmation() {
         var total=0.0
         show{InvoiceItemsScreen("زبون",{},onConfirm={_,amount->total=amount},viewModel=vm)}
-        ui.onAllNodes(hasClickAction())[2].performClick();ui.onNode(hasSetTextAction()).performTextInput("أرز")
+        ui.onNodeWithContentDescription("البحث عن صنف").performClick();ui.onNode(hasSetTextAction()).performTextInput("أرز")
         ui.onNodeWithText("حبة").performClick()
-        ui.onAllNodes(hasClickAction()).let{it[it.fetchSemanticsNodes().size-2].performClick()}
+        ui.onNodeWithContentDescription("تعديل أرز موزون (حبة)").performClick()
         ui.onAllNodes(hasSetTextAction())[0].performTextReplacement("2")
         ui.onAllNodes(hasSetTextAction())[1].performTextReplacement("7.5")
         ui.onNodeWithText("تطبيق").performClick();ui.onNodeWithText("تأكيد  ₪15.00").performClick();assertEquals(15.0,total,0.0)
@@ -30,10 +30,10 @@ class InvoiceAdvancedUiTest:OfflineSellerUiTest() {
     @Test fun weightEditorConvertsGramsAndRemovingLineRestoresEmptyInvoice() {
         show{InvoiceItemsScreen("زبون",{},onConfirm={_,_->},viewModel=vm)}
         ui.runOnIdle{vm.addProduct(product)}
-        ui.onAllNodes(hasClickAction()).let{it[it.fetchSemanticsNodes().size-2].performClick()}
+        ui.onNodeWithContentDescription("تعديل أرز موزون (كيلو)").performClick()
         ui.onNodeWithText("غرام").performClick();ui.onAllNodes(hasSetTextAction())[0].performTextReplacement("500")
         ui.onNodeWithText("تطبيق").performClick();ui.onNodeWithText("تأكيد  ₪10.00").assertIsEnabled()
-        ui.onAllNodes(hasClickAction()).let{it[it.fetchSemanticsNodes().size-2].performClick()};ui.onNodeWithText("حذف").performClick()
+        ui.onNodeWithContentDescription("تعديل أرز موزون (كيلو)").performClick();ui.onNodeWithText("حذف").performClick()
         ui.onNodeWithText("أضف أصناف أولاً").assertIsNotEnabled();ui.runOnIdle{assertTrue(vm.uiState.value.lines.isEmpty())}
     }
 }

@@ -1,6 +1,5 @@
 package com.trader.core.data.repository
 
-import com.google.firebase.Timestamp
 import com.trader.core.data.remote.MerchantAdminService
 import com.trader.core.domain.model.Merchant
 import com.trader.core.domain.model.MerchantStatus
@@ -27,7 +26,7 @@ class MerchantAdminRepositoryImpl(private val service: MerchantAdminService) :
     override suspend fun setSubscriptionType(
         id: String,
         isPermanent: Boolean,
-        expiryDate: Timestamp?
+        expiryDate: Long?
     ) {
         // تمرير النص الذي يوثق حالة التحويل القسري
         val newPlanName =

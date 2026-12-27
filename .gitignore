@@ -71,6 +71,8 @@ gradle.properties.user
 .vscode/
 
 schemas/
+# Exported Room schemas are the input of the migration tests and must be committed.
+!shared/core-data/schemas/
 /app/google-services.json
 /admin/google-services.json
 /salesmanager/google-services.json

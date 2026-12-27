@@ -57,7 +57,7 @@ class AdminRecompositionAuditTest {
     }
 
     @Test fun login() { val (vm, _) = fake<AuthViewModel>(); audit("admin-login") { LoginScreen({}, vm) } }
-    @Test fun dashboard() { val (vm, _) = fake<DashboardViewModel>(); audit("admin-dashboard") { DashboardScreen({}, {}, {}, {}, {}, {}, vm) } }
+    @Test fun dashboard() { val (vm, _) = fake<DashboardViewModel>(); audit("admin-dashboard") { DashboardScreen({}, {}, {}, {}, {}, {}, {}, vm) } }
     @Test fun merchants() { val (vm, _) = fake<MerchantsViewModel>(); audit("admin-merchants") { MerchantsScreen({}, {}, {}, vm) } }
     @Test fun merchantDetail() { val (vm, _) = fake<MerchantDetailViewModel>(); audit("admin-merchant-detail") { MerchantDetailScreen("m", {}, vm) } }
     @Test fun addMerchant() { val (vm, _) = fake<AddMerchantViewModel>(); audit("admin-add-merchant") { AddMerchantScreen({}, vm) } }

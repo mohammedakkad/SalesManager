@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.coverage
 
+import androidx.compose.ui.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.*
 import com.trader.core.domain.model.DailySales
 import com.trader.salesmanager.ui.home.SalesChartCard
 import com.trader.salesmanager.ui.theme.Emerald500
+import com.trader.salesmanager.ui.theme.Emerald400
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -33,23 +35,23 @@ class DashboardChartNativeUiTest:AppThemeUiFixture() {
     }
     private fun series(values:List<Double>)=values.mapIndexed{i,v->DailySales(day(i),v)}
     private data class CurveSample(val pixels:Int,val hasValley:Boolean)
-    private fun greenPixels(description:String,expectValley:Boolean=false):Int {
+    private fun greenPixels(description:String,expectValley:Boolean=false,target:Color=Emerald500):Int {
         // Vico publishes its model from a worker coroutine. Advancing the Compose clock
         // before that publication does not settle its subsequent initial animation.
         ui.waitUntil(5000) {
             ui.mainClock.advanceTimeBy(500)
-            val sample=sampleGreenPixels(description, save=false)
+            val sample=sampleGreenPixels(description,target,save=false)
             sample.pixels>20&&(!expectValley||sample.hasValley)
         }
-        val sample=sampleGreenPixels(description, save=true)
+        val sample=sampleGreenPixels(description,target,save=true)
         if(expectValley)assertTrue("The replacement series must render its central zero between two positive endpoints",sample.hasValley)
         return sample.pixels
     }
-    private fun sampleGreenPixels(description:String,save:Boolean):CurveSample {
+    private fun sampleGreenPixels(description:String,target:Color,save:Boolean):CurveSample {
         val b=ui.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot
         lateinit var bitmap:Bitmap
         ui.runOnIdle{val v=activity.findViewById<View>(android.R.id.content);bitmap=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888);v.draw(Canvas(bitmap))}
-        val target=Emerald500;var count=0
+        var count=0
         val left=mutableListOf<Int>();val middle=mutableListOf<Int>();val right=mutableListOf<Int>()
         for(x in floor(b.left).toInt().coerceAtLeast(0) until ceil(b.right).toInt().coerceAtMost(bitmap.width))
             for(y in floor(b.top).toInt().coerceAtLeast(0) until ceil(b.bottom).toInt().coerceAtMost(bitmap.height)){
@@ -98,6 +100,6 @@ class DashboardChartNativeUiTest:AppThemeUiFixture() {
         showApp{SalesChartCard(series(values))};ui.mainClock.advanceTimeBy(6000)
         assertTrue(greenPixels(description(values))>20)
         dark(true);ui.mainClock.advanceTimeBy(6000)
-        assertTrue(greenPixels(description(values))>20)
+        assertTrue(greenPixels(description(values),target=Emerald400)>20)
     }
 }

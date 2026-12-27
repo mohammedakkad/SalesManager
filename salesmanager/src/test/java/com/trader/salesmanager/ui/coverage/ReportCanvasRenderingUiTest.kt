@@ -25,7 +25,7 @@ class ReportCanvasRenderingUiTest:OfflineSellerUiTest() {
     private var fixtureName=""
     private fun chart(profit:Double){
         fixtureName=if(profit>=0)"positive" else "loss"
-        val vm=mockk<ReportsViewModel>(relaxed=true);every{vm.uiState} returns MutableStateFlow(ReportsUiState(isLoading=false,
+        val vm=mockk<ReportsViewModel>(relaxed=true);every{vm.uiState} returns MutableStateFlow(ReportsUiState(isLoading=false,period=ReportPeriod.TODAY,
             salesProfitLast7Days=listOf(SalesProfitDayEntry("01/01",100.0,profit))))
         show{ReportsScreen({},viewModel=vm)}
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("المبيعات مقابل الربح - آخر 7 أيام"))

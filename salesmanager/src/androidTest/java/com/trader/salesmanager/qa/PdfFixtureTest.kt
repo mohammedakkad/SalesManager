@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trader.core.domain.model.*
 import com.trader.salesmanager.util.pdf.InvoicePdfGenerator
 import com.trader.salesmanager.util.pdf.ReportPdfGenerator
+import com.trader.salesmanager.util.pdf.generate
 import com.trader.salesmanager.util.export.ExportManager
 import java.util.Calendar
 import java.util.TimeZone

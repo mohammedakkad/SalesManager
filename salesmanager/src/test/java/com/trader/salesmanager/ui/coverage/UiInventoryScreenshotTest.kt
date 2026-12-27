@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -22,7 +21,7 @@ import com.trader.core.sync.GlobalSyncState
 import com.trader.core.sync.UnsyncedItem
 import com.trader.salesmanager.ui.components.EmptyState
 import com.trader.salesmanager.ui.components.ModernSearchBar
-import com.trader.salesmanager.ui.components.StatCard
+import com.trader.salesmanager.ui.components.MoneySplitBar
 import com.trader.salesmanager.ui.components.StatusChip
 import com.trader.salesmanager.ui.home.DashboardUiState
 import com.trader.salesmanager.ui.home.HomeScreen
@@ -32,11 +31,11 @@ import com.trader.salesmanager.ui.home.SyncStatusViewModel
 import com.trader.salesmanager.ui.reports.DayTransactionsScreen
 import com.trader.salesmanager.ui.reports.DayTransactionsViewModel
 import com.trader.salesmanager.ui.reports.DayTxUiState
-import com.trader.salesmanager.ui.reports.DaySalesEntry
 import com.trader.salesmanager.ui.reports.PaymentShare
 import com.trader.salesmanager.ui.reports.ReportsScreen
 import com.trader.salesmanager.ui.reports.ReportsUiState
 import com.trader.salesmanager.ui.reports.ReportsViewModel
+import com.trader.salesmanager.ui.reports.SalesBar
 import com.trader.salesmanager.ui.reports.SalesProfitDayEntry
 import io.mockk.every
 import io.mockk.mockk
@@ -107,7 +106,7 @@ class UiInventoryScreenshotTest : AppThemeUiFixture() {
         every { vm.uiState } returns MutableStateFlow(
             ReportsUiState(
                 isLoading = false, totalAmount = 5400.0, paidAmount = 4100.0, unpaidAmount = 1300.0, txCount = 48, netProfit = 980.75,
-                dailySales = listOf(DaySalesEntry("01/01", 300.0, 200.0), DaySalesEntry("02/01", 120.0, 120.0), DaySalesEntry("03/01", 420.0, 260.0)),
+                bars = listOf(SalesBar("1", "1 يناير", 300.0, 200.0, 60.0, 9), SalesBar("2", "2 يناير", 120.0, 120.0, -15.0, 4), SalesBar("3", "3 يناير", 420.0, 260.0, 80.0, 12)),
                 paymentShares = listOf(PaymentShare("نقد", 70.0), PaymentShare("دين", 30.0)),
                 salesProfitLast7Days = listOf(SalesProfitDayEntry("01/01", 300.0, 60.0), SalesProfitDayEntry("02/01", 120.0, -15.0))
             )
@@ -130,7 +129,7 @@ class UiInventoryScreenshotTest : AppThemeUiFixture() {
         Surface(color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ModernSearchBar(query = "", onQueryChange = {}, placeholder = "بحث بالاسم أو رقم الهاتف...")
-                StatCard(label = "مبيعات اليوم", value = 1250.5, icon = Icons.Rounded.Payments, color = MaterialTheme.colorScheme.primary)
+                MoneySplitBar(paid = 900.0, unpaid = 350.5)
                 StatusChip(isPaid = true); StatusChip(isPaid = false)
                 EmptyState(icon = Icons.Rounded.Inventory2, title = "لا توجد منتجات", subtitle = "أضف أول منتج للبدء")
             }

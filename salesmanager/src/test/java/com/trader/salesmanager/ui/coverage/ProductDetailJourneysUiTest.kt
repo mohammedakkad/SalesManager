@@ -45,7 +45,7 @@ class ProductDetailJourneysUiTest:OfflineSellerUiTest() {
         every{vm.getMovementsForUnit("u")} returns flowOf(movements)
         show{ProductDetailScreen("p",{},{},vm)};open()
         for(label in listOf("بيع","إرجاع","إضافة يدوية","خصم يدوي","تعديل جرد","+ 2 حركة أخرى")){
-            ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label));ui.onAllNodesWithText(label).onFirst().assertExists()
+            ui.onAllNodesWithText(label).onFirst().performScrollTo().assertIsDisplayed()
         }
         ui.onNodeWithText("حركة 10").assertDoesNotExist();ui.onNodeWithText("حركة 11").assertDoesNotExist()
     }
@@ -53,7 +53,7 @@ class ProductDetailJourneysUiTest:OfflineSellerUiTest() {
         state.value=state.value.copy(product=product.copy(units=listOf(unit.copy(unitType=UnitType.CARTON,itemsPerCarton=12,quantityInStock=0.0),
             unit.copy(id="w",unitLabel="وزن الاختبار",unitType=UnitType.WEIGHT,quantityInStock=1.25))))
         show{ProductDetailScreen("p",{},{},vm)}
-        ui.onNodeWithText("12 قطعة/كرتون").assertExists();ui.onNodeWithText("1.250 كجم").assertExists()
+        ui.onNodeWithText("12 قطعة/كرتون",substring=true).assertExists();ui.onNodeWithText("1.250 كجم").assertExists()
     }
     @Test fun nonFiniteQuantityCannotEnableTheAdjustmentCommand(){
         state.value=state.value.copy(adjustState=ManualAdjustState(show=true,unitId="u",unitLabel=unit.unitLabel,quantity="Infinity"))

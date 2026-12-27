@@ -21,7 +21,7 @@ class BoxesUiFlowTest:OfflineSellerUiTest() {
         every { methods.getAllPaymentMethods() } returns MutableStateFlow(listOf(PaymentMethod(1,"نقد",PaymentType.CASH),PaymentMethod(2,"بنك",PaymentType.BANK)))
     }
     @Test fun initialBalanceDialogPassesArabicAmountToCorrectBox() {
-        val vm=owned(BoxesViewModel(repo,methods,activity))
+        val vm=owned(BoxesViewModel(repo,methods))
         show { BoxesScreen({},viewModel=vm) }
         ui.onNodeWithText("حدد الرصيد الابتدائي").performScrollTo().performClick()
         ui.onAllNodes(hasSetTextAction())[0].performTextReplacement("٢٠٠")
@@ -29,7 +29,7 @@ class BoxesUiFlowTest:OfflineSellerUiTest() {
         coVerify { repo.setInitialBalance("bank",200.0) }
     }
     @Test fun initializedBalanceAndMovementDetailsCanBeExpanded() {
-        val vm=owned(BoxesViewModel(repo,methods,activity))
+        val vm=owned(BoxesViewModel(repo,methods))
         show { BoxesScreen({},viewModel=vm) }
         ui.onAllNodesWithText("نقد الاختبار").onFirst().performClick()
         ui.onNodeWithText("حركات هذا الصندوق").assertExists()

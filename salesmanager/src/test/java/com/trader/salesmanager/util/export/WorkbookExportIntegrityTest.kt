@@ -46,6 +46,12 @@ class WorkbookExportIntegrityTest {
         writer.addRow("لاحق" to style);writer.write(file)
         assertEquals("لاحق",rows(file).last().first())
     }
+    @Test fun charactersThatXmlCannotHoldDoNotDamageTheWorkbook() {
+        val writer=XlsxWriter();val style=XlsxWriter.CellStyle()
+        writer.addRow("زبون\u0000\u0001\u0008\u000B\u001F\uFFFE\uFFFF" to style,"سطر\nثانٍ\tهنا" to style,"😀" to style)
+        val file=File(dir,"control.xlsx");writer.write(file)
+        assertEquals(listOf("زبون","سطر\nثانٍ\tهنا","😀"),rows(file).single())
+    }
     @Test fun styleCountsAndFillReferencesMatchActualXmlElements() {
         val writer=XlsxWriter();val color="FF10B981"
         writer.addRow("أ" to XlsxWriter.CellStyle(bold=true,bgColor=color),"ب" to XlsxWriter.CellStyle(bgColor=color))

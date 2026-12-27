@@ -98,6 +98,19 @@ class TransactionDetailsContractsTest {
         coVerify(exactly=1) { commands.delete(match { java.util.UUID.fromString(it).toString()==it },"merchant",sale) }
         confirmVerified(stock)
     }
+    @Test fun aRefusedDeletionIsExplainedAndCanBeTriedAgain()=runTest {
+        for((refusal,said) in listOf(CashBoxMissing() to "طريقة الدفع",IllegalStateException("Sale changed; reload before deleting") to "حاول مرة أخرى")) {
+            coEvery { commands.delete(any(),any(),any()) } throws refusal
+            runCurrent();vm.delete();runCurrent()
+            assertFalse(vm.uiState.value.isDeleted)
+            assertTrue(vm.uiState.value.deleteProblem!!.contains(said))
+            vm.dismissDeleteProblem()
+            assertNull(vm.uiState.value.deleteProblem)
+        }
+        coEvery { commands.delete(any(),any(),any()) } returns 7
+        vm.delete();runCurrent()
+        assertTrue(vm.uiState.value.isDeleted)
+    }
     @Test fun cancellationWhileDeletingDoesNotSetSuccessFlag()=runTest {
         val gate=CompletableDeferred<Long>()
         coEvery { commands.delete(any(),any(),any()) } coAnswers { gate.await() }

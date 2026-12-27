@@ -93,6 +93,13 @@ class SellerFirebaseWireContractsTest {
         every{timeoutRef.get()} returns TaskCompletionSource<DataSnapshot>().task
         assertEquals(ValidationResult.NetworkError,service.validateCodeDetailed("timeout"))
     }
+    @Test fun codeThatTheAdminMadeByHandIsActive()=runTest {
+        val service=FirebaseSyncService()
+        reads["activation_codes/code"]=true
+        assertEquals(ValidationResult.Active,service.validateCodeDetailed("code"));assertEquals("ACTIVE",service.getCodeStatus("code"))
+        reads["activation_codes/code"]=false
+        assertEquals(ValidationResult.NotFound,service.validateCodeDetailed("code"));assertEquals("DELETED",service.getCodeStatus("code"))
+    }
     @Test fun currentSessionListenerClosesOnPermissionFailureAndUnregisters()=runTest {
         val service=FirebaseSyncService();val errors=mutableListOf<Throwable>()
         val collection=service.observeCurrentSession("m1","s").catch{errors+=it}.launchIn(backgroundScope);runCurrent()

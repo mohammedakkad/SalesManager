@@ -1,0 +1,18 @@
+package com.trader.core.domain.model
+
+data class StockMovement(
+    val id: String = "",
+    val productId: String = "",
+    val productName: String = "",       // snapshot
+    val unitId: String = "",
+    val unitLabel: String = "",         // snapshot
+    val movementType: MovementType = MovementType.SALE_OUT,
+    val quantity: Double = 0.0,         // موجب = دخول، سالب = خروج
+    val quantityBefore: Double = 0.0,
+    val quantityAfter: Double = 0.0,
+    val relatedTransactionId: Long? = null,
+    val note: String = "",
+    val merchantId: String = "",
+    val createdAt: Long = currentTimeMillis(),
+    val syncStatus: SyncStatus = SyncStatus.PENDING
+)

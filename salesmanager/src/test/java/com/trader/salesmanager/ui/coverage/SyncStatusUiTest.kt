@@ -7,6 +7,7 @@ import com.trader.core.sync.*
 import com.trader.salesmanager.ui.home.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -33,9 +34,26 @@ class SyncStatusUiTest:OfflineSellerUiTest() {
         ui.onNodeWithText("فاتورة #41").assertExists();assertEquals(0,retries)
         ui.onNodeWithText("إعادة المزامنة الآن").performClick();assertEquals(1,retries)
     }
+    /** The first sale of a shop and its first cash box are both number 1, and both wait when there is no connection. */
+    @Test fun aSaleAndABoxWithTheSameNumberAreBothShown() {
+        val items=listOf(UnsyncedItem("1",UnsyncedItemType.TRANSACTION,"عملية أولى",SyncStatus.PENDING),
+            UnsyncedItem("1",UnsyncedItemType.CASH_BOX,"صندوق أول",SyncStatus.PENDING))
+        show { SyncStatusBottomSheet(GlobalSyncState.Pending(2),items,{}, {}) }
+        ui.onNodeWithText("عملية أولى").assertExists();ui.onNodeWithText("صندوق أول").assertExists()
+    }
     @Test fun syncedSheetShowsNoPendingRecords() {
         show { SyncStatusBottomSheet(GlobalSyncState.AllSynced,emptyList(),{}, {}) }
         ui.onNodeWithText("كل البيانات محفوظة").assertExists()
         ui.onNodeWithText("لا يوجد شيء معلق").assertExists()
+    }
+    /** Another device changed the sale first. The merchant learns what did not count, and says when it was read. */
+    @Test fun aChangeThatGaveWayIsExplainedUntilItIsReviewed() {
+        var reviewed=0
+        val items=mutableStateOf(listOf(UnsyncedItem("superseded:a",UnsyncedItemType.TRANSACTION,"عملية #41",SyncStatus.CONFLICT,"لم يُحفظ تعديلك (50.00): غيّر جهاز آخر هذه العملية قبلك")))
+        show { SyncStatusBottomSheet(GlobalSyncState.Failed(1),items.value,{}, {}, {reviewed++;items.value=emptyList()}) }
+        ui.onNodeWithText("عملية #41").assertExists();ui.onNodeWithText("لم يُحفظ تعديلك (50.00): غيّر جهاز آخر هذه العملية قبلك").assertExists()
+        ui.onNodeWithText("راجعها").assertExists()
+        ui.onNodeWithText("راجعت التغييرات").performClick();assertEquals(1,reviewed)
+        ui.onNodeWithText("راجعت التغييرات").assertDoesNotExist()
     }
 }

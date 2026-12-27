@@ -1,7 +1,6 @@
 package com.trader.salesmanager.ui.qualification
 
 import androidx.lifecycle.ViewModelStore
-import com.google.firebase.Timestamp
 import com.trader.core.data.local.dao.PendingMessageDao
 import com.trader.core.data.local.entity.PendingMessageEntity
 import com.trader.core.domain.model.*
@@ -24,7 +23,7 @@ class ChatCommandsTest {
         coEvery { activation.getMerchantCode() } returns "m1";every { repo.getMessages("m1") } returns messages;every { pending.getAll("m1") } returns queued
     }
     @After fun cleanup() { store.clear();Dispatchers.resetMain() }
-    private fun model()=ChatViewModel(repo,activation,pending).also{store.put("chat",it)}
+    private fun model()=ChatViewModel(repo,activation,com.trader.core.data.repository.PendingMessageRepositoryImpl(pending)).also{store.put("chat",it)}
     @Test fun sendingPersistsBeforeDispatchAndDeletesOnlySameStableId()=runTest {
         val vm=model();runCurrent();val order=mutableListOf<String>();var saved:PendingMessageEntity?=null
         coEvery { pending.insert(any()) } coAnswers {saved=firstArg();order+="persist"}
@@ -49,7 +48,7 @@ class ChatCommandsTest {
         assertFalse(vm.uiState.value.isLoading)
     }
     @Test fun selectionCopiesChronologicallyAndNeverCopiesDeletedContent()=runTest {
-        val a=ChatMessage("a","أول","m1",timestamp=Timestamp(1,0));val b=ChatMessage("b","ثان","admin",timestamp=Timestamp(2,0));val c=ChatMessage("c","محذوف","admin",deletedAt=Timestamp(3,0))
+        val a=ChatMessage("a","أول","m1",timestamp=1000L);val b=ChatMessage("b","ثان","admin",timestamp=2000L);val c=ChatMessage("c","محذوف","admin",deletedAt=3000L)
         messages.value=listOf(b,c,a);val vm=model();runCurrent();vm.onTap(a);assertFalse(vm.uiState.value.isSelectionMode)
         vm.onLongPress(a);vm.onTap(b);vm.onLongPress(c);assertEquals("أول\nثان",vm.buildCopyText());assertFalse(vm.uiState.value.canEdit)
         vm.toggleSelection("c");vm.toggleSelection("b");assertTrue(vm.uiState.value.canEdit);vm.cancelSelection();assertTrue(vm.uiState.value.selectedIds.isEmpty())

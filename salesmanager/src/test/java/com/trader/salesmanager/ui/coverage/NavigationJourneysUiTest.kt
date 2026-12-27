@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.coverage
 
+import com.trader.core.domain.free.FreeQuota
 import androidx.compose.ui.test.*
 import com.trader.core.sync.GlobalSyncState
 import com.trader.salesmanager.ui.activation.*
@@ -36,6 +37,7 @@ class NavigationJourneysUiTest:OfflineSellerUiTest() {
         val debts=mockk<DebtsViewModel>(relaxed=true);every{debts.uiState} returns MutableStateFlow(DebtsUiState(isLoading=false))
         val reports=mockk<ReportsViewModel>(relaxed=true);every{reports.uiState} returns MutableStateFlow(ReportsUiState(isLoading=false))
         loadKoinModules(module {
+            single<FreeQuota> {mockk()}
             viewModel {activation};viewModel {watcher};viewModel {home};viewModel {sync};viewModel {customers};viewModel {stock};viewModel {debts};viewModel {reports}
         })
     }

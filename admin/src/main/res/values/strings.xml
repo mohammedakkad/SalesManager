@@ -16,4 +16,5 @@
     <string name="cd_add_merchant">إضافة تاجر</string>
     <string name="cd_save_edit">حفظ التعديل</string>
     <string name="cd_send">إرسال</string>
+    <string name="request_without_receipt">بلا إيصال</string>
 </resources>

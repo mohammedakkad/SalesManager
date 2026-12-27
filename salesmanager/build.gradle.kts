@@ -69,13 +69,28 @@ android {
     testBuildType = sellerTestBuildType
     // Test-only helpers shared with :admin (never part of an APK).
     sourceSets.getByName("test").kotlin.directories.add("../testing/recomposition")
+    // PDF layout tests shared with the desktop (:shared:core-pdf).
+    sourceSets.getByName("test").kotlin.directories.add("../testing/pdf")
+    // The random shop of the desktop, on a device (docs/kmp/random-shop.md).
+    sourceSets.getByName("androidTest").kotlin.directories.add("../testing/random-shop")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_11; targetCompatibility = JavaVersion.VERSION_11 }
     buildFeatures {
         compose = true
         buildConfig = true
         resValues = true
     }
-    packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+    // The app is always shown in Arabic; English is the libraries' default. The other ~80 languages are the libraries' own.
+    androidResources { localeFilters += listOf("ar", "en") }
+    packaging {
+        // The barcode library is there for four processor types and was two thirds of the APK. Compressed, a device
+        // unpacks only its own one while installing.
+        jniLibs { useLegacyPackaging = true }
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // Sources and messages of libraries that nothing reads at run time.
+            excludes += listOf("**/*.proto", "/org/bouncycastle/x509/CertPathReviewerMessages*.properties", "/META-INF/*.version", "/DebugProbesKt.bin")
+        }
+    }
     // AppLocale forces the app language at runtime; keep every language in the base APK of an
     // App Bundle so a device-language split can never drop the resources it needs.
     bundle { language { enableSplit = false } }
@@ -101,6 +116,8 @@ dependencies {
     testImplementation(libs.test.mockwebserver)
     testImplementation(libs.test.koin)
     implementation(project(":app"))
+    implementation(project(":shared:seller-ui"))
+    implementation(project(":shared:core-pdf"))
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.activity.compose)
     // ── ML Kit Barcode ────────────────────────────────────────
@@ -109,8 +126,6 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
-    implementation(libs.vico.compose)
-    implementation(libs.vico.compose.m3)
     debugImplementation(libs.compose.ui.tooling)
 }
 

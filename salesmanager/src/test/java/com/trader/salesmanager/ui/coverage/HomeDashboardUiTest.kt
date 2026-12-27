@@ -33,7 +33,7 @@ class HomeDashboardUiTest:OfflineSellerUiTest() {
         ui.onNode(hasScrollAction()).performScrollToNode(hasText("قهوة"));ui.onNodeWithText("قهوة").assertExists()
         ui.onNode(hasScrollAction()).performScrollToNode(hasText("عميل مدين"));ui.onNodeWithText("عميل مدين").performClick();assertEquals(7,customer)
         ui.onNode(hasScrollAction()).performScrollToNode(hasText("فاتورة حديثة"));ui.onNodeWithText("فاتورة حديثة").performClick();assertEquals(41,tx)
-        ui.onNodeWithText("عرض الكل").performClick();assertEquals(1,all)
+        ui.onNodeWithText("عرض الكل").performScrollTo().performClick();assertEquals(1,all)
     }
     @Test fun emptyDashboardDoesNotInventRankingsOrRecentSales() {
         show { HomeScreen({},{},{},{},{},{},vm,sync) }

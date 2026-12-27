@@ -1,0 +1,16 @@
+# Compiled when the app is installed instead of being interpreted on the first starts: start-up, navigation, the main
+# pages and what they read. Compose and the other libraries bring their own profiles.
+HSPLcom/trader/salesmanager/SalesManagerApp;->**(**)**
+HSPLcom/trader/salesmanager/MainActivity;->**(**)**
+HSPLcom/trader/salesmanager/di/**->**(**)**
+HSPLcom/trader/salesmanager/ui/navigation/**->**(**)**
+HSPLcom/trader/salesmanager/ui/theme/**->**(**)**
+HSPLcom/trader/salesmanager/ui/home/**->**(**)**
+HSPLcom/trader/salesmanager/ui/transactions/**->**(**)**
+HSPLcom/trader/salesmanager/ui/customers/**->**(**)**
+HSPLcom/trader/salesmanager/ui/inventory/**->**(**)**
+HSPLcom/trader/core/data/local/**->**(**)**
+HSPLcom/trader/core/data/repository/**->**(**)**
+HSPLcom/trader/core/util/**->**(**)**
+Lcom/trader/salesmanager/**;
+Lcom/trader/core/**;

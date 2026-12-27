@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The launch screen of Android 12 and later: the application's mark comes out of the printer and its columns rise.
+    The system plays it before the application's process is ready. The same movement as ReceiptMark in
+    shared/seller-ui, which older versions and Windows show.
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+            <group
+                android:scaleX="2.4"
+                android:scaleY="2.4"
+                android:translateX="93.6"
+                android:translateY="84">
+                <clip-path android:pathData="M0,0 H42 V50 H0 Z" />
+                <group
+                    android:name="paper"
+                    android:translateY="50">
+                    <path
+                        android:fillColor="#FFFFFF"
+                        android:pathData="M6,0 L36,0 Q42,0 42,6 L42,46 Q36.75,54 31.5,46 Q26.25,54 21,46 Q15.75,54 10.5,46 Q5.25,54 0,46 L0,6 Q0,0 6,0 Z" />
+                    <group
+                        android:name="column0"
+                        android:pivotY="38"
+                        android:scaleY="0">
+                        <path
+                            android:fillColor="#0C6350"
+                            android:pathData="M7,38 L7,29 Q7,27 9,27 L13,27 Q15,27 15,29 L15,38 Z" />
+                    </group>
+                    <group
+                        android:name="column1"
+                        android:pivotY="38"
+                        android:scaleY="0">
+                        <path
+                            android:fillColor="#0C6350"
+                            android:pathData="M17,38 L17,19.5 Q17,17.5 19,17.5 L23,17.5 Q25,17.5 25,19.5 L25,38 Z" />
+                    </group>
+                    <group
+                        android:name="column2"
+                        android:pivotY="38"
+                        android:scaleY="0">
+                        <path
+                            android:fillColor="#2DB892"
+                            android:pathData="M27,38 L27,10 Q27,8 29,8 L33,8 Q35,8 35,10 L35,38 Z" />
+                    </group>
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="paper">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="450"
+                android:interpolator="@android:interpolator/decelerate_cubic"
+                android:propertyName="translateY"
+                android:startOffset="0"
+                android:valueFrom="50"
+                android:valueTo="0"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="column0">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="351"
+                android:interpolator="@android:interpolator/decelerate_cubic"
+                android:propertyName="scaleY"
+                android:startOffset="315"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="column1">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="360"
+                android:interpolator="@android:interpolator/decelerate_cubic"
+                android:propertyName="scaleY"
+                android:startOffset="423"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="column2">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="369"
+                android:interpolator="@android:interpolator/decelerate_cubic"
+                android:propertyName="scaleY"
+                android:startOffset="531"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

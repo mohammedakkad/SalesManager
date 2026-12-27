@@ -27,17 +27,17 @@ class ThemedReportRefreshUiTest:AppThemeUiFixture() {
         ui.onNode(selector).assert(hasContentDescription(value,substring=true))
     }
     @Test fun financialRefreshReplacesRankingsAndUpdatesAllAccessibleSeriesAfterThemeChange(){
-        state.value=state.value.copy(topSpenders=listOf(CustomerRank("زبون قديم",100.0)),topDebtors=listOf(CustomerRank("مدين قديم",50.0)))
+        state.value=state.value.copy(period=ReportPeriod.TODAY,topSpenders=listOf(CustomerRank("زبون قديم",100.0)),topDebtors=listOf(CustomerRank("مدين قديم",50.0)))
         showApp{ReportsScreen({},viewModel=vm)}
         reveal("زبون قديم");ui.onNodeWithText("زبون قديم").assertExists();dark(true)
         ui.runOnIdle{state.value=state.value.copy(totalAmount=200.75,paidAmount=75.25,unpaidAmount=125.5,txCount=2,
             netProfit=35.0,inventoryCostValue=500.0,inventorySaleValue=800.0,
-            dailySales=listOf(DaySalesEntry("01/01",75.25,25.0),DaySalesEntry("02/01",125.5,50.25)),
+            bars=listOf(SalesBar("1","01/01",75.25,25.0,-25.0,1),SalesBar("2","02/01",125.5,50.25,60.0,1)),
             paymentShares=listOf(PaymentShare("نقد جديد",75.25),PaymentShare("دين جديد",125.5)),
             topSpenders=listOf(CustomerRank("زبون محدّث",200.75)),topDebtors=listOf(CustomerRank("مدين محدّث",125.5)),
             salesProfitLast7Days=listOf(SalesProfitDayEntry("01/01",75.25,-25.0),SalesProfitDayEntry("02/01",125.5,60.0)))}
-        chart("المبيعات اليومية:","125.50")
-        chart("المدفوع وغير المدفوع:","50.25")
+        chart("المبيعات: ","01/01: مدفوع 25.00، غير مدفوع 50.25، ربح -25.00")
+        chart("المبيعات: ","02/01: مدفوع 50.25، غير مدفوع 75.25، ربح 60.00")
         chart("المبيعات والربح:","-25.00")
         chart("طرق الدفع:","نقد جديد")
         reveal("زبون محدّث");ui.onNodeWithText("زبون محدّث").assertExists();ui.onNodeWithText("زبون قديم").assertDoesNotExist()
@@ -47,6 +47,7 @@ class ThemedReportRefreshUiTest:AppThemeUiFixture() {
     }
     @Test fun monthlyExportReadinessFollowsTheDisplayedMonthAcrossThemeAndDelayedTotals(){
         showApp{ReportsScreen({},viewModel=vm)}
+        reveal("مشاركة PDF")
         ui.onNodeWithText("مشاركة PDF").assertIsEnabled();ui.onNodeWithText("طباعة").assertIsEnabled()
         dark(true)
         ui.runOnIdle{state.value=state.value.copy(calendarMonth=1,isMonthlyReportLoading=true)}

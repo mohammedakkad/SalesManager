@@ -21,12 +21,11 @@ class ThemedDraftUiTest:AppThemeUiFixture() {
     @Test fun customerDraftSurvivesTwoThemeChangesAndOnlyExplicitSavePersistsIt(){
         val repo=mockk<CustomerRepository>(relaxed=true);coEvery{repo.getPhoneConflict(any(),any())} returns null
         val vm=owned(AddEditCustomerViewModel(repo));var back=0
-        showApp{AddEditCustomerScreen(null,{back++},vm)}
+        showApp{CustomerFormSheet(null,{back++},vm)}
         ui.onNodeWithText("اسم الزبون *").performTextInput("  زبون المظهر  ")
         dark(true);ui.onNodeWithText("  زبون المظهر  ").assertExists();coVerify(exactly=0){repo.insertCustomer(any())}
         dark(false)
-        ui.onNode(hasScrollAction()).performScrollToNode(hasText("إضافة الزبون"))
-        ui.onNodeWithText("إضافة الزبون").assertIsEnabled().performClick()
+        ui.onNodeWithText("إضافة الزبون").assertIsDisplayed().assertIsEnabled().performClick()
         ui.waitUntil(3000){back==1};coVerify(exactly=1){repo.insertCustomer(match{it.name=="زبون المظهر"})}
     }
     @Test fun productDraftKeepsUnitCostsAndStockWithoutSavingOnThemeChange(){
@@ -37,7 +36,7 @@ class ThemedDraftUiTest:AppThemeUiFixture() {
         ui.runOnIdle{vm.setCategory("غذاء");vm.updateUnitPrice(0,"25.5");vm.updateUnitCostPrice(0,"15.25");vm.updateUnitQty(0,"4.5")}
         dark(true);dark(false)
         coVerify(exactly=0){repo.saveProduct(any(),any(),any())}
-        ui.onNodeWithText("إضافة الصنف").performScrollTo().performClick()
+        ui.onNodeWithText("إضافة الصنف").assertIsDisplayed().performClick()
         coVerify(exactly=1){repo.saveProduct(match{it.name=="قهوة المظهر"},match{it.single().price==25.5&&it.single().costPrice==15.25&&it.single().quantityInStock==4.5},any())}
         ui.waitUntil(3000){back==1}
     }
@@ -60,6 +59,7 @@ class ThemedDraftUiTest:AppThemeUiFixture() {
             calendarYear=2026,calendarMonth=0,monthlyReportYear=2026,monthlyReportMonth=0,isMonthlyReportLoading=false,monthlyReportTotals=FinancialReportTotals(300.0,50.0),selectedDay=3))
         every{vm.uiState} returns state
         showApp{ReportsScreen({},viewModel=vm)}
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("مشاركة PDF"))
         ui.onNodeWithText("مشاركة PDF").assertIsEnabled()
         dark(true);ui.onNodeWithText("مشاركة PDF").assertIsEnabled()
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("لا توجد عمليات في هذا اليوم"))

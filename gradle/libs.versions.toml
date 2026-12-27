@@ -1,4 +1,8 @@
 [versions]
+# The Windows application's own version (three numbers, as an MSI needs); the release tag is desktop-v<version>.
+desktopApp = "1.0.0"
+# Desktop only, pinned exactly (ADR-0002): upgrade only when the contract tests pass.
+firebaseJavaSdk       = "0.8.6"
 agp                   = "9.5.2"
 kotlin                = "2.4.21"
 ksp                   = "2.3.14"
@@ -21,14 +25,26 @@ camera2 = "1.7.0"
 okhttp = "5.4.0"
 gson = "2.15.0"
 coil = "3.5.0"
-vico = "1.15.0"
 startup = "1.2.0"
 bouncycastle = "1.87"
 espresso = "3.7.0"
+# Kotlin Multiplatform (docs/kmp/adr/0001-module-layout-and-plugins.md).
+# Compose Multiplatform 1.12+ needs compileSdk 37 on Android; stay on 1.11.x while compileSdk is 36.
+composeMultiplatform = "1.11.1"
+composeMultiplatformMaterial3 = "1.9.0"
+jetbrainsNavigation = "2.9.2"
+jetbrainsLifecycle = "2.10.0"
+# Must match the androidx.sqlite version required by Room.
+sqlite = "2.6.2"
 
 
 [libraries]
+# The version Compose Multiplatform already resolves on desktop.
+androidx-savedstate           = { group = "androidx.savedstate",       name = "savedstate",                  version = "1.4.0" }
+coroutines-swing              = { group = "org.jetbrains.kotlinx",     name = "kotlinx-coroutines-swing",    version.ref = "coroutines" }
+firebase-java-sdk             = { group = "dev.gitlive",                  name = "firebase-java-sdk",             version.ref = "firebaseJavaSdk" }
 test-workmanager = { module = "androidx.work:work-testing", version.ref = "workmanager" }
+test-kotlin = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 test-junit = { module = "junit:junit", version = "4.13.2" }
 test-mockk = { module = "io.mockk:mockk", version = "1.14.12" }
 test-coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -41,12 +57,21 @@ test-compose-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 test-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 test-espresso-intents = { module = "androidx.test.espresso:espresso-intents", version.ref = "espresso" }
 test-koin = { module = "io.insert-koin:koin-test", version.ref = "koin" }
-test-pdfbox = { module = "org.apache.pdfbox:pdfbox", version = "3.0.8" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version = "3.0.8" }
+jsign = { module = "net.jsign:jsign", version = "7.7" } # signs the Windows program and its installer
+# The version that Compose Multiplatform uses; it holds the ICU rules that Android breaks lines with.
+skiko-awt = { module = "org.jetbrains.skiko:skiko-awt", version = "0.144.6" }
+jbr-api = { module = "org.jetbrains.runtime:jbr-api", version = "1.9.0" }
+skiko-linux = { module = "org.jetbrains.skiko:skiko-awt-runtime-linux-x64", version = "0.144.6" }
+skiko-windows = { module = "org.jetbrains.skiko:skiko-awt-runtime-windows-x64", version = "0.144.6" }
 
 androidx-core-ktx             = { group = "androidx.core",            name = "core-ktx",                    version.ref = "coreKtx" }
 androidx-lifecycle-runtime    = { group = "androidx.lifecycle",       name = "lifecycle-runtime-ktx",        version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-core = { group = "androidx.lifecycle", name = "lifecycle-viewmodel",         version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-savedstate = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-savedstate", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel  = { group = "androidx.lifecycle",       name = "lifecycle-viewmodel-compose",  version.ref = "lifecycle" }
 androidx-activity-compose     = { group = "androidx.activity",        name = "activity-compose",             version.ref = "activityCompose" }
+androidx-datastore-core       = { group = "androidx.datastore",       name = "datastore-preferences-core",   version.ref = "datastore" }
 androidx-datastore            = { group = "androidx.datastore",       name = "datastore-preferences",        version.ref = "datastore" }
 compose-bom                   = { group = "androidx.compose",         name = "compose-bom",                  version.ref = "composeBom" }
 compose-ui                    = { group = "androidx.compose.ui",      name = "ui" }
@@ -59,8 +84,10 @@ navigation-compose            = { group = "androidx.navigation",       name = "n
 room-runtime                  = { group = "androidx.room",             name = "room-runtime",                 version.ref = "room" }
 room-ktx                      = { group = "androidx.room",             name = "room-ktx",                     version.ref = "room" }
 room-compiler                 = { group = "androidx.room",             name = "room-compiler",                version.ref = "room" }
+koin-core                     = { group = "io.insert-koin",            name = "koin-core",                    version.ref = "koin" }
 koin-android                  = { group = "io.insert-koin",            name = "koin-android",                 version.ref = "koin" }
 koin-compose                  = { group = "io.insert-koin",            name = "koin-androidx-compose",        version.ref = "koinCompose" }
+coroutines-core               = { group = "org.jetbrains.kotlinx",     name = "kotlinx-coroutines-core",      version.ref = "coroutines" }
 coroutines-android            = { group = "org.jetbrains.kotlinx",     name = "kotlinx-coroutines-android",   version.ref = "coroutines" }
 coroutines-play               = { group = "org.jetbrains.kotlinx",     name = "kotlinx-coroutines-play-services", version.ref = "coroutines" }
 firebase-bom                  = { group = "com.google.firebase",       name = "firebase-bom",                 version.ref = "firebaseBom" }
@@ -82,10 +109,22 @@ okhttp3 = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okht
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
-vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version.ref = "vico" }
 androidx-startup = { group = "androidx.startup", name = "startup-runtime", version.ref = "startup" }
 bouncycastle-bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
-vico-compose-m3 = { group = "com.patrykandpatrick.vico", name = "compose-m3", version.ref = "vico" }
+
+cmp-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
+cmp-ui-test-junit4 = { module = "org.jetbrains.compose.ui:ui-test-junit4", version.ref = "composeMultiplatform" }
+cmp-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
+cmp-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
+cmp-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+cmp-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatformMaterial3" }
+# The last multiplatform release of the icons; on Android the Compose BOM decides the version.
+cmp-material-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version = "1.7.3" }
+cmp-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "jetbrainsNavigation" }
+cmp-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "jetbrainsLifecycle" }
+cmp-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "jetbrainsLifecycle" }
+androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+androidx-annotation = { module = "androidx.annotation:annotation", version = "1.10.0" }
 
 [plugins]
 android-application   = { id = "com.android.application", version.ref = "agp" }
@@ -94,3 +133,8 @@ kotlin-compose        = { id = "org.jetbrains.kotlin.plugin.compose", version.re
 ksp                   = { id = "com.google.devtools.ksp",  version.ref = "ksp" }
 google-services       = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 firebase-crashlytics  = { id = "com.google.firebase.crashlytics", version.ref = "crashlyticsPlugin" }
+kotlin-multiplatform  = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-jvm            = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+android-kmp-library   = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+androidx-room         = { id = "androidx.room", version.ref = "room" }

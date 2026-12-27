@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.entity.*
 import com.trader.core.domain.model.*
+import com.trader.core.domain.repository.CashBoxMissing
 import kotlinx.coroutines.runBlocking
 import org.junit.*
 import org.junit.Assert.*
@@ -75,6 +76,13 @@ class SaleCommandInputBoundaryRoomTest {
     @Test fun missingCashProvisioningRollsBackSaleInvoiceAndStockDeduction()=runBlocking {
         db.cashBoxDao().deleteAll()
         rejects(IllegalStateException::class.java){commands.create("new",merchant,sale,listOf(line))}
+    }
+    /** Deleting a payment method takes its box away; what was sold with it stays. */
+    @Test fun aSaleWhoseBoxWasDeletedIsRefusedAsAWholeAndSaysWhy()=runBlocking {
+        val old=original()
+        db.cashBoxDao().deleteAll()
+        rejects(CashBoxMissing::class.java){commands.delete("delete",merchant,old)}
+        rejects(CashBoxMissing::class.java){commands.edit("edit",merchant,old,old.copy(amount=old.amount+1),null)}
     }
     @Test fun anotherMerchantsCashBoxCannotReceiveTheSaleProceeds()=runBlocking {
         val box=db.cashBoxDao().getById("1")!!

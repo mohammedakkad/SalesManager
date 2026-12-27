@@ -25,11 +25,7 @@ class FirebaseSubscriptionRepositoryImpl(private val db: FirebaseDatabase) : Sub
         val ref = db.getReference("subscription_requests")
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val requests = snapshot.children.flatMap { merchant ->
-                    merchant.children.mapNotNull { it.getValue(SubscriptionRequest::class.java) }
-                }.filter { it.status == SubscriptionStatus.PENDING.name }
-
-                trySend(requests.sortedByDescending { it.requestedAt })
+                trySend(pendingRequests(snapshot))
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -85,6 +81,15 @@ class FirebaseSubscriptionRepositoryImpl(private val db: FirebaseDatabase) : Sub
             .setValue(SubscriptionStatus.REJECTED.name)
             .await()
     }
+
+    /**
+     * The applications write these rows without signing in, so a row may hold anything. One that cannot be read must not
+     * hide the others, and a request counts only for the merchant it is stored under.
+     */
+    internal fun pendingRequests(all: DataSnapshot): List<SubscriptionRequest> = all.children.flatMap { merchant ->
+        merchant.children.mapNotNull { row -> runCatching { row.getValue(SubscriptionRequest::class.java) }.getOrNull() }
+            .filter { it.merchantCode == merchant.key }
+    }.filter { it.status == SubscriptionStatus.PENDING.name }.sortedByDescending { it.requestedAt }
 
     private suspend fun resolveFirestoreDocId(merchantCode: String): String {
         val querySnapshot = firestore.collection("merchants")

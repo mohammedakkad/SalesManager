@@ -33,7 +33,7 @@ class ActivationImportIntegrityTest {
         every { FirebaseDatabase.getInstance() } returns mockk(relaxed=true)
         db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(),AppDatabase::class.java).allowMainThreadQueries()
             .setQueryCallback({ sql, _ -> queryHook?.invoke(sql) },java.util.concurrent.Executor { it.run() }).build()
-        repo=ActivationRepositoryImpl(ApplicationProvider.getApplicationContext(),sync,db.customerDao(),db.transactionDao(),
+        repo=ActivationRepositoryImpl(ApplicationProvider.getApplicationContext<android.content.Context>(),sync,db.customerDao(),db.transactionDao(),
             db.paymentMethodDao(),db.productDao(),products,db.returnDao(),db.invoiceItemDao(),db.cashBoxDao(),db.cashBoxMovementDao(),db)
         repo.deactivate()
         db.customerDao().insertCustomer(CustomerEntity(id=1,name="local",createdAt=1))

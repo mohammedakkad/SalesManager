@@ -1,6 +1,5 @@
 package com.trader.salesmanager.ui.qualification
 
-import android.content.Context
 import androidx.lifecycle.ViewModelStore
 import com.trader.core.domain.model.*
 import com.trader.core.domain.repository.*
@@ -16,17 +15,14 @@ import org.junit.Assert.*
 class CashFormContractsTest {
     private val cash=mockk<CashBoxRepository>(relaxed=true)
     private val methods=mockk<PaymentMethodRepository>()
-    private val context=mockk<Context>(relaxed=true)
     private val store=ViewModelStore()
     @Before fun setup() {
         Dispatchers.setMain(StandardTestDispatcher())
-        every{context.applicationContext} returns context
-        every{context.getString(any())} answers {"label:${firstArg<Int>()}"}
         every{cash.getAllBoxes()} returns flowOf(emptyList());every{cash.getAllMovements()} returns flowOf(emptyList())
         every{methods.getAllPaymentMethods()} returns flowOf(emptyList())
     }
     @After fun cleanup(){store.clear();Dispatchers.resetMain()}
-    private fun model()=BoxesViewModel(cash,methods,context).also{store.put("cash",it)}
+    private fun model()=BoxesViewModel(cash,methods){"label:$it"}.also{store.put("cash",it)}
     private fun TestScope.assertRejected(text:String,initial:Boolean) {
         val vm=model();runCurrent()
         if(initial)vm.setInitialBalance("1",text) else vm.adjustBalance("1",text,"fixture",AdjustmentReason.COUNT)
@@ -51,7 +47,7 @@ class CashFormContractsTest {
         val vm=model();runCurrent();vm.setInitialBalance("1","١٢.٥٠");runCurrent()
         coVerify{cash.setInitialBalance("1",12.5)}
         for(reason in AdjustmentReason.entries){vm.adjustBalance("1","۲۵.۷۵","  fixture note  ",reason);runCurrent()
-            coVerify{cash.adjustBalance("1",25.75,match{it?.endsWith(": fixture note")==true},reason)}}
+            coVerify{cash.adjustBalance("1",25.75,"label:$reason: fixture note",reason)}}
         assertNull(vm.uiState.value.error)
     }
     @Test fun zeroRemainsValidAndInvalidBlankOrNegativeTextCannotCreateMutations()=runTest {

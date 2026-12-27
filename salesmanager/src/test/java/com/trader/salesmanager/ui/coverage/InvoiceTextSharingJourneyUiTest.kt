@@ -21,8 +21,7 @@ class InvoiceTextSharingJourneyUiTest:OfflineSellerUiTest() {
             returnSummary=ReturnSummary(returnStatus=TransactionReturnStatus.PARTIALLY_RETURNED,totalRefunded=40.0,returnedByUnit=mapOf("u" to 1.0)),
             invoiceItems=listOf(InvoiceItem("i",transactionId=42,productId="p",productName="صنف النص",unitId="u",unitLabel="حبة",quantity=2.0,pricePerUnit=50.0,totalPrice=100.0))))
         show{TransactionDetailsScreen(42,{},{},{},vm)}
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("مشاركة نصية سريعة"))
-        ui.onNodeWithText("مشاركة نصية سريعة").performScrollTo().performClick()
+        ui.onNodeWithText("مشاركة نصية سريعة").assertIsDisplayed().performClick()
         val intent=shadowOf(activity).nextStartedActivity!!;assertEquals(Intent.ACTION_SEND,intent.action);assertEquals("com.whatsapp",intent.`package`)
         val text=intent.getStringExtra(Intent.EXTRA_TEXT)!!;assertTrue(text.contains("*رقم الفاتورة:* 42"));assertTrue(text.contains("*المبلغ الأصلي:* ₪100.00"));assertTrue(text.contains("*المرتجع:* ₪40.00"));assertTrue(text.contains("*الإجمالي الصافي:* ₪60.00"))
         verify(exactly=0){vm.delete()}

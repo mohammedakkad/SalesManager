@@ -367,7 +367,7 @@ verticalAlignment = Alignment.CenterVertically) {
 if (msg.isEdited && !msg.isDeleted) {
 Text("معدّل", style = MaterialTheme.typography.labelSmall, color = Slate600, fontSize = 9.sp)
 }
-msg.timestamp?.toDate()?.let {
+msg.timestamp?.let { java.util.Date(it) }?.let {
 Text(AppNumberFormat.formatDate("hh:mm a", it),
 style = MaterialTheme.typography.labelSmall, color = Slate600, fontSize = 10.sp)
 }
@@ -459,7 +459,7 @@ AppNumberFormat.formatDate("dd/MM/yyyy", it)
 }
 return messages.groupBy {
 msg ->
-val d = msg.timestamp?.toDate() ?: return@groupBy "—"
+val d = msg.timestamp?.let { java.util.Date(it) } ?: return@groupBy "—"
 when (val k = AppNumberFormat.formatDate("dd/MM/yyyy", d)) {
 today -> "اليوم"; yesterday -> "أمس"; else -> k
 }

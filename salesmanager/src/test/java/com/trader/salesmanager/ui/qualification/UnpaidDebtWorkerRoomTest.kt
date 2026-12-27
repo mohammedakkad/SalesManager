@@ -1,5 +1,6 @@
 package com.trader.salesmanager.ui.qualification
 
+import com.trader.core.data.local.db.build
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
@@ -24,6 +25,8 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[28],manifest=Config.NONE,application=Application::class)
 class UnpaidDebtWorkerRoomTest {
+    // `AppDatabase.build` is an extension function declared in this file of :shared:core-data.
+    private val DATABASE_FACTORY="com.trader.core.data.local.db.AppDatabaseAndroidKt"
     @get:org.junit.Rule(order=-10) val westernDigits=com.trader.salesmanager.testing.WesternDigitsRule()
     private val context:Context=ApplicationProvider.getApplicationContext()
     private lateinit var db:AppDatabase
@@ -31,12 +34,12 @@ class UnpaidDebtWorkerRoomTest {
     @Before fun setup()=runBlocking {
         db=Room.inMemoryDatabaseBuilder(context,AppDatabase::class.java).allowMainThreadQueries().build()
         // Only select the worker's database instance. All queries and rows use real SQLite.
-        mockkObject(AppDatabase.Companion);every { AppDatabase.build(any()) } returns db
+        mockkStatic(DATABASE_FACTORY);every { AppDatabase.build(any()) } returns db
         db.customerDao().upsertCustomer(CustomerEntity(id=1,name="FIRST",createdAt=0))
         db.customerDao().upsertCustomer(CustomerEntity(id=2,name="SECOND",createdAt=0))
         manager.cancelAll()
     }
-    @After fun cleanup(){unmockkObject(AppDatabase.Companion);db.close();manager.cancelAll()}
+    @After fun cleanup(){unmockkStatic(DATABASE_FACTORY);db.close();manager.cancelAll()}
     private fun worker()=TestListenableWorkerBuilder<UnpaidDebtWorker>(context).build()
     private fun transaction(id:Long,customer:Long=1,amount:Double=12.0,paid:Boolean=false,ageHours:Long=9)=
         TransactionEntity(id=id,customerId=customer,amount=amount,isPaid=paid,date=System.currentTimeMillis()-TimeUnit.HOURS.toMillis(ageHours))

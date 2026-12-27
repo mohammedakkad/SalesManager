@@ -112,7 +112,7 @@ class ChatSellerWireContractsTest {
         every{doc.getTimestamp(any())} returns stamp;every{doc.getBoolean("isRead")} returns true;every{doc.getLong("readAt")} returns 321L
         val snapshot=mockk<QuerySnapshot>();every{snapshot.documents} returns listOf(doc)
         val result=async{ChatService().getMessages("seller-fixture").first()};runCurrent();listener!!.onEvent(snapshot,null);runCurrent()
-        assertEquals(ChatMessage("one","رسالة","support","الدعم",stamp,true,321L,stamp,stamp),result.await().single());assertEquals(1,removals)
+        assertEquals(ChatMessage("one","رسالة","support","الدعم",123_000L,true,321L,123_000L,123_000L),result.await().single());assertEquals(1,removals)
     }
     @Test fun cancellingAnActiveMessagesSubscriptionAlwaysUnregisters()=runTest{
         val job=ChatService().getMessages("seller-fixture").launchIn(backgroundScope);runCurrent();assertEquals(0,removals)

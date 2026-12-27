@@ -73,13 +73,13 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
 
     @Test fun reports() {
         val s = ReportsUiState(isLoading = false, totalAmount = 5400.0, paidAmount = 4100.0, unpaidAmount = 1300.0, txCount = 48, netProfit = 980.75,
-            dailySales = listOf(DaySalesEntry("01/01", 300.0, 200.0), DaySalesEntry("02/01", 120.0, 120.0)),
+            bars = listOf(SalesBar("1", "1 يناير", 300.0, 200.0, 60.0, 9), SalesBar("2", "2 يناير", 120.0, 120.0, 20.0, 4)),
             paymentShares = listOf(PaymentShare("نقد", 70.0), PaymentShare("دين", 30.0)), salesProfitLast7Days = listOf(SalesProfitDayEntry("01/01", 300.0, 60.0)))
         val (vm, flows) = fake<ReportsViewModel>(mapOf("uiState" to s))
         open { ReportsScreen({}, viewModel = vm) }
         val idle = idle()
         val change = after { flows.getValue("uiState").value = s.copy(netProfit = 990.75) }
-        guard("reports", idle, change, maxApp = 8, allowedNamed = setOf("MetricCard"))
+        guard("reports", idle, change, maxApp = 8, allowedNamed = setOf("Figures", "FactRow")) // the panel with the profit that changed
     }
 
     @Test fun transactionAdd() {
@@ -88,7 +88,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
         open { AddEditTransactionScreen(null, null, {}, viewModel = vm) }
         val idle = idle()
         val change = after { flows.getValue("uiState").value = s.copy(amount = "1250") }
-        guard("transaction-add", idle, change, maxApp = 15, allowedNamed = setOf("AddEditTransactionScreen"))
+        guard("transaction-add", idle, change, maxApp = 15, allowedNamed = setOf("AddEditTransactionContent"))
     }
 
     @Test fun transactionEdit() {
@@ -97,7 +97,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
         open { AddEditTransactionScreen(41, null, {}, viewModel = vm) }
         val idle = idle()
         val change = after { flows.getValue("uiState").value = s.copy(note = "ملاحظة ٢") }
-        guard("transaction-edit", idle, change, maxApp = 15, allowedNamed = setOf("AddEditTransactionScreen"))
+        guard("transaction-edit", idle, change, maxApp = 15, allowedNamed = setOf("AddEditTransactionContent"))
     }
 
     @Test fun customers() {
@@ -106,7 +106,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
         open { CustomersScreen({}, {}, {}, viewModel = vm) }
         val idle = idle()
         val change = after { flows.getValue("uiState").value = s.copy(pendingSyncCount = 1) }
-        guard("customers", idle, change, maxApp = 4)
+        guard("customers", idle, change, maxApp = 4, allowedNamed = setOf("PendingTag", "Tag")) // they show the number that changed
     }
 
     @Test fun invoice() {
@@ -131,7 +131,7 @@ class RecompositionGuardTest : RecompositionAuditFixture() {
     }
     @Test fun pendingChatBubbleDoesNotRecomposeWhileIdle() {
         val (vm, _) = fake<com.trader.salesmanager.ui.chat.ChatViewModel>(mapOf("uiState" to com.trader.salesmanager.ui.chat.ChatUiState(
-            isLoading = false, merchantId = "m", pendingMessages = listOf(com.trader.core.data.local.entity.PendingMessageEntity("t", "m", "رسالة", "التاجر")))))
+            isLoading = false, merchantId = "m", pendingMessages = listOf(com.trader.core.domain.model.PendingMessage("t", "m", "رسالة", "التاجر")))))
         idleOnly("chat-pending") { com.trader.salesmanager.ui.chat.ChatScreen({}, vm) }
     }
     @Test fun exportProgressDoesNotRecomposeWhileIdle() = idleOnly("export-loading") {

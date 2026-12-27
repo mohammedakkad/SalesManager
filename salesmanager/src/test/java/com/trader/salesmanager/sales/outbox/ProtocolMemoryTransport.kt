@@ -23,7 +23,7 @@ internal class ProtocolMemoryTransport(seed:SaleOutboxEntity):OutboxTransport {
                     changes,changes.associate { it.path to values[backend to it.path] })
                 if(decision==ConditionalProtocol.Decision.CONFLICT) return@withLock RemoteDelivery.Conflict("${backend}_PREIMAGE_OR_REVISION")
                 if(decision==ConditionalProtocol.Decision.APPLY) {
-                    changes.forEach { c->if(c.after==null) values.remove(backend to c.path) else values[backend to c.path]=values[backend to c.path].orEmpty()+c.after;writes++ }
+                    changes.forEach { c->if(c.after==null) values.remove(backend to c.path) else values[backend to c.path]=values[backend to c.path].orEmpty()+c.after!!;writes++ }
                     heads[backend to event.aggregateId]=event.aggregateRevision
                     receipts[backend to event.eventId]=ConditionalProtocol.receipt(event)
                 }

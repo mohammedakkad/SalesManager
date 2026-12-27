@@ -2,6 +2,7 @@ package com.trader.admin.di
 
 import com.google.firebase.database.FirebaseDatabase
 import com.trader.core.data.remote.ChatService
+import com.trader.core.data.remote.FreeUserService
 import com.trader.core.data.remote.MerchantAdminService
 import com.trader.core.data.repository.ChatRepositoryImpl
 import com.trader.core.data.repository.MerchantAdminRepositoryImpl
@@ -9,6 +10,7 @@ import com.trader.core.domain.repository.ChatRepository
 import com.trader.core.domain.repository.MerchantAdminRepository
 import com.trader.admin.ui.auth.AuthViewModel
 import com.trader.admin.ui.dashboard.DashboardViewModel
+import com.trader.admin.ui.freeusers.FreeUsersViewModel
 import com.trader.admin.ui.merchants.list.MerchantsViewModel
 import com.trader.admin.ui.merchants.add.AddMerchantViewModel
 import com.trader.admin.ui.merchants.detail.MerchantDetailViewModel
@@ -28,6 +30,7 @@ val adminModule = module {
     // Services
     single { MerchantAdminService() }
     single { ChatService() }
+    single { FreeUserService() }
 
     // Repositories
     single<MerchantAdminRepository> { MerchantAdminRepositoryImpl(get()) }
@@ -39,6 +42,7 @@ val adminModule = module {
     viewModel { DashboardViewModel(get()) }
     viewModel { MerchantsViewModel(get()) }
     viewModel { AddMerchantViewModel(get()) }
+    viewModel { FreeUsersViewModel(get<FreeUserService>()) }
     viewModel { params -> MerchantDetailViewModel(get(), params.get()) }
     viewModel { ChatListViewModel(get(), get()) }
     viewModel { params -> ChatDetailViewModel(get(), params.get()) }

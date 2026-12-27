@@ -1,5 +1,7 @@
 """Named runtime requirements; shared by XML validation and public evidence summaries."""
 INSTRUMENTATION = {
+    ('com.trader.salesmanager.qa.DownloadsDeviceTest', 'anExportedFileReachesTheDownloads'),
+    ('com.trader.salesmanager.qa.RandomShopDeviceTest', 'aThousandRandomStepsKeepTheBooksRightOnTheDevice'),
     ('com.trader.salesmanager.qa.LongCustomerStatementTest', 'generateSixtyRowCustomerStatementForActualHostHistoryVerification'),
     ('com.trader.salesmanager.qa.FinancialPdfBoundaryTest', 'generatePaidManualBankInvoiceWithoutItemsForActualHostVerification'),
     ('com.trader.salesmanager.qa.FinancialPdfBoundaryTest', 'generateFullyReturnedCashInvoiceWithZeroNetForActualHostVerification'),
@@ -34,6 +36,7 @@ PDFBOX |= {('com.trader.qa.FinancialPdfBoundaryContentTest', name) for name in (
     'fractionalReturnPreservesNetWeightRefundRoundingAndActualLogoImage',
     'emptyMonthKeepsZeroTotalsAndExplicitNoSalesMessage',
 )}
+PDFBOX |= {('com.trader.qa.ReferencePageCountTest', 'everyFileHasThePagesOfTheReference')}
 
 
 def failure_details(case):

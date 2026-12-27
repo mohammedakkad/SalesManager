@@ -220,7 +220,7 @@ fun MerchantDetailScreen(
 
                         DetailCard(
                             label = "تاريخ التسجيل",
-                            value = m.createdAt?.toDate()?.let {
+                            value = m.createdAt?.let { Date(it) }?.let {
                                 AppNumberFormat.formatDate("yyyy/MM/dd", it)
                             } ?: "غير معروف",
                             icon = Icons.Rounded.History,
@@ -395,7 +395,7 @@ private fun ActivationCodeCard(code: String, onCopy: () -> Unit) {
 // ── Expiry card with time remaining + adjust button ───────────────────────────
 @Composable
 private fun ExpiryCard(merchant: Merchant, onAdjust: () -> Unit) {
-    val expiryDate  = merchant.expiryDate?.toDate()
+    val expiryDate  = merchant.expiryDate?.let { Date(it) }
     val now         = Date()
     val diffMs      = (expiryDate?.time ?: 0L) - now.time
     val daysLeft    = TimeUnit.MILLISECONDS.toDays(diffMs)
@@ -584,7 +584,7 @@ private fun AdjustExpiryDialog(
 @Composable
 private fun ConvertSubscriptionDialog(
     currentIsPermanent: Boolean,
-    onConvert: (isPermanent: Boolean, expiryDate: com.google.firebase.Timestamp?) -> Unit,
+    onConvert: (isPermanent: Boolean, expiryDate: Long?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var customDays by remember { mutableStateOf("30") }
@@ -672,7 +672,7 @@ private fun ConvertSubscriptionDialog(
                         val cal = java.util.Calendar.getInstance().apply {
                             add(java.util.Calendar.DAY_OF_YEAR, days)
                         }
-                        onConvert(false, com.google.firebase.Timestamp(cal.time))
+                        onConvert(false, cal.timeInMillis)
                     } else {
                         onConvert(true, null)
                     }

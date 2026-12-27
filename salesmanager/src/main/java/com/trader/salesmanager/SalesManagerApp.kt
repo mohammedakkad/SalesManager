@@ -45,6 +45,7 @@ class SalesManagerApp : Application(), KoinComponent {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { appDataStore.data.collect { DigitSystemPreference.apply(it) } }
         }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { getKoin().get<com.trader.core.domain.free.FreeRegistration>().run() }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
                 val lowStockSettingsRepository: LowStockSettingsRepository by inject()

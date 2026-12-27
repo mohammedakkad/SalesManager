@@ -75,7 +75,9 @@ class TransactionSyncTest {
         }
         fun repo()=TransactionRepositoryImpl(dao,mockk(relaxed=true),mockk(relaxed=true),sync,activation,mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),scope)
         fun queue() {
-            coEvery { dao.getAllOnce() } returns SyncStatus.entries.mapIndexed { i,s -> TransactionEntity(id=i+1L,customerId=7,amount=10.0,isPaid=false,syncStatus=s.name) }
+            // SellerQueryContractTest checks on a real database that the query leaves out sent and conflicting sales.
+            coEvery { dao.getWaitingOnce() } returns SyncStatus.entries.mapIndexed { i,s -> TransactionEntity(id=i+1L,customerId=7,amount=10.0,isPaid=false,syncStatus=s.name) }
+                .filter { it.syncStatus in setOf("PENDING","FAILED") }
         }
     }
     @Test fun reconnectRetriesFailedAndPendingButNeverConflicts()=runTest {
@@ -98,7 +100,7 @@ class TransactionSyncTest {
     }
     @Test fun failedFirstUploadDoesNotPreventLaterPendingUpload()=runTest {
         val f=Fixture(backgroundScope)
-        coEvery { f.dao.getAllOnce() } returns listOf(1L,2L).map { TransactionEntity(id=it,customerId=7,amount=10.0,isPaid=false,syncStatus="PENDING") }
+        coEvery { f.dao.getWaitingOnce() } returns listOf(1L,2L).map { TransactionEntity(id=it,customerId=7,amount=10.0,isPaid=false,syncStatus="PENDING") }
         coEvery { f.sync.pushTransaction(any(),match { it.id==1L }) } throws java.io.IOException("offline fixture")
         f.repo().syncPendingTransactions()
         coVerify { f.dao.finishUpload(match { it.id==1L },false) };coVerify { f.dao.finishUpload(match { it.id==2L },true) }

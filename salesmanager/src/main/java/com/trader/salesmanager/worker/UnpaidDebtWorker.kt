@@ -1,6 +1,9 @@
 package com.trader.salesmanager.worker
 
-import com.trader.core.util.format.AppNumberFormat
+import com.trader.core.data.local.db.build
+import com.trader.core.data.background.DEBT_REMINDER_HOURS
+import com.trader.core.data.background.DebtReminder
+import com.trader.core.data.background.debtReminders
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -39,30 +42,11 @@ class UnpaidDebtWorker(
     private val db by lazy { AppDatabase.build(applicationContext) }
 
     override suspend fun doWork(): Result {
-        val thresholdMs = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(HOURS_THRESHOLD)
-        val unpaid = db.transactionDao().getUnpaidOlderThan(thresholdMs)
-
-        if (unpaid.isEmpty()) return Result.success()
+        val reminders = debtReminders(db, System.currentTimeMillis())
+        if (reminders.isEmpty()) return Result.success()
 
         ensureChannel()
-
-        // Group by customerId — one notification per customer
-        val byCustomer = unpaid.groupBy { it.customerId }
-
-        byCustomer.entries.forEachIndexed { index, (customerId, txList) ->
-            val customerName = db.customerDao().getCustomerById(customerId)?.name ?: "زبون"
-            val totalDebt    = txList.sumOf { it.amount }
-            val txCount      = txList.size
-
-            showDebtNotification(
-                notifId      = DEBT_NOTIF_BASE_ID + index,
-                customerId   = customerId,
-                customerName = customerName,
-                totalDebt    = totalDebt,
-                txCount      = txCount
-            )
-        }
-
+        reminders.forEachIndexed { index, reminder -> showDebtNotification(DEBT_NOTIF_BASE_ID + index, reminder) }
         return Result.success()
     }
 
@@ -84,15 +68,12 @@ class UnpaidDebtWorker(
 
     private fun showDebtNotification(
         notifId: Int,
-        customerId: Long,
-        customerName: String,
-        totalDebt: Double,
-        txCount: Int
+        reminder: DebtReminder
     ) {
         val intent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("navigate_to", "customer_details")
-            putExtra("customer_id", customerId)
+            putExtra("customer_id", reminder.customerId)
         }
         val pendingIntent = PendingIntent.getActivity(
             applicationContext,
@@ -101,16 +82,11 @@ class UnpaidDebtWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val body = if (txCount == 1)
-            "لم يسدد فاتورة بقيمة ₪${AppNumberFormat.number(totalDebt, "%,.0f")} حتى الآن"
-        else
-            "لديه $txCount فواتير غير مسددة بإجمالي ₪${AppNumberFormat.number(totalDebt, "%,.0f")}"
-
         val notif = NotificationCompat.Builder(applicationContext, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("💰 تذكير: $customerName")
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentTitle(reminder.title)
+            .setContentText(reminder.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.body))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
@@ -126,7 +102,7 @@ class UnpaidDebtWorker(
     }
 
     companion object {
-        const val HOURS_THRESHOLD     = 8L
+        const val HOURS_THRESHOLD     = DEBT_REMINDER_HOURS
         const val WORK_NAME           = "unpaid_debt_reminder"
         const val DEBT_NOTIF_BASE_ID  = 4000
 

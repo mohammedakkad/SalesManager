@@ -46,7 +46,7 @@ class InvoiceReturnRefreshUiTest:AppThemeUiFixture(){
     @Test fun exportControlsFollowDelayedItemReadinessAcrossThemeWithoutCreatingAFile(){
         state.value=state.value.copy(isItemsLoaded=false)
         showApp{TransactionDetailsScreen(41,{},{},{},vm)}
-        reveal("مشاركة PDF");ui.onNodeWithText("مشاركة PDF").assertIsNotEnabled();ui.onNodeWithText("طباعة").assertIsNotEnabled()
+        ui.onNodeWithText("مشاركة PDF").assertIsDisplayed().assertIsNotEnabled();ui.onNodeWithText("طباعة").assertIsNotEnabled()
         dark(true);ui.runOnIdle{state.value=state.value.copy(isItemsLoaded=true)}
         ui.onNodeWithText("مشاركة PDF").assertIsEnabled();ui.onNodeWithText("طباعة").assertIsEnabled()
         dark(false);ui.runOnIdle{state.value=state.value.copy(isItemsLoaded=false)}
@@ -66,11 +66,11 @@ class InvoiceReturnRefreshUiTest:AppThemeUiFixture(){
         state.value=state.value.copy(transaction=tx.copy(note="ملاحظة قديمة",paymentMethodName="طريقة قديمة",paymentType=PaymentType.CASH))
         showApp{TransactionDetailsScreen(41,{},{},{},vm)}
         reveal("ملاحظة قديمة");dark(true)
-        for((type,label) in listOf(PaymentType.DEBT to "دين 📋",PaymentType.BANK to "بنك 🏦",PaymentType.WALLET to "محفظة 💳",PaymentType.OTHER to "أخرى 💰")){
+        for((type,label) in listOf(PaymentType.DEBT to "دين",PaymentType.BANK to "بنك",PaymentType.WALLET to "محفظة",PaymentType.OTHER to "أخرى")){
             ui.runOnIdle{state.value=state.value.copy(transaction=state.value.transaction!!.copy(paymentType=type,paymentMethodName="طريقة محدثة",note=""))}
             reveal(label);ui.onNodeWithText(label).assertExists()
             ui.onNodeWithText("طريقة قديمة").assertDoesNotExist();ui.onNodeWithText("ملاحظة قديمة").assertDoesNotExist()
         }
-        dark(false);ui.onNodeWithText("أخرى 💰").assertExists()
+        dark(false);ui.onNodeWithText("أخرى").assertExists()
     }
 }

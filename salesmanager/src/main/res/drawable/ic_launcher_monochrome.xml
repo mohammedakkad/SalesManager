@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For the themed icons of Android 13: one shape, the columns are cut out of the receipt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M39,28 L69,28 Q75,28 75,34 L75,74 Q69.75,82 64.5,74 Q59.25,82 54,74 Q48.75,82 43.5,74 Q38.25,82 33,74 L33,34 Q33,28 39,28 Z M40,66 L40,57 Q40,55 42,55 L46,55 Q48,55 48,57 L48,66 Z M50,66 L50,47.5 Q50,45.5 52,45.5 L56,45.5 Q58,45.5 58,47.5 L58,66 Z M60,66 L60,38 Q60,36 62,36 L66,36 Q68,36 68,38 L68,66 Z" />
+</vector>

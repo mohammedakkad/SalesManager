@@ -59,7 +59,7 @@ class SellerReadModelsTest {
     @Test fun merchantWatcherUnsubscribesWhenInactiveAndEmitsExactBlockedReason()=runTest {
         val repo=mockk<ActivationRepository>(relaxed=true);val merchant=MutableStateFlow("");val status=MutableStateFlow<MerchantStatus?>(MerchantStatus.ACTIVE)
         every{repo.observeMerchantCode()} returns merchant;every{repo.observeMerchantStatus()} returns status
-        val vm=own(MerchantWatcherViewModel(repo,mockk<Application>()));val events=mutableListOf<MerchantEvent>();backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)){vm.event.collect{events+=it}}
+        val vm=own(MerchantWatcherViewModel(repo));val events=mutableListOf<MerchantEvent>();backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)){vm.event.collect{events+=it}}
         runCurrent();verify(exactly=0){repo.observeMerchantStatus()};merchant.value="m1";runCurrent();assertTrue(events.isEmpty())
         status.value=MerchantStatus.DISABLED;runCurrent();assertEquals(MerchantEvent.Disabled,events.last());status.value=MerchantStatus.EXPIRED;runCurrent();assertEquals(MerchantEvent.Expired,events.last())
         status.value=null;runCurrent();assertEquals(MerchantEvent.Deleted,events.last());coVerify(exactly=3){repo.deactivate()}

@@ -135,3 +135,7 @@ search keystroke (`AnimatedContent` target includes the query); that is existing
 `admin/src/test/.../ui/AdminRecompositionAuditTest.kt` asserts idle = 0 for all ten admin screens.
 
 Raising a cap needs a reason recorded here.
+
+Seller redesign, December 2026: no cap was raised. Two allowed names follow the new composables that show the value that
+changed: `Figures` and `FactRow` instead of `MetricCard` (reports), `PendingTag` and `Tag` (customers).
+Measured now: home 3, reports 8, customers 4.

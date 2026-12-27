@@ -6,6 +6,28 @@
 
 The implementation uses Firebase SDK transactions, not independent blind uploads, for outbox-managed sale effects. No production Firebase requests, rules changes or deployments were performed during this task. SDK callback tests are deterministic fakes; Firebase Emulator Suite and deployed-rule acceptance are NOT TESTED.
 
+## Version 2: several devices in one shop (December 2026)
+
+Everything below this section describes version 1 of the event. Events that an earlier application left in the queue are rewritten to version 2 at the first start. The paths and the fields on the server are the same in both, but for one that version 1.2.5 of the Android application ignores ("What a box remembers"), so it reads what version 2 writes. Code: `SharedShopDelivery.kt`, `Corrections.kt`, `SaleNumbers.kt`, `Waiting.kt`.
+
+| | Version 1 | Version 2 |
+| --- | --- | --- |
+| Stock and boxes | the number after the sale, only if the server still has the number before it | the difference, added to whatever the server has |
+| Counted stock, a corrected box, a quantity typed in the product form | written outside the queue, as a number | an event of its own (`ADJUST`, negative `aggregateId`), as a difference |
+| Realtime Database | one transaction on `merchants/{merchantId}` | a small transaction for each box, then one update of the rows of this sale |
+| A sale that another device changed first | `CONFLICTING`, and the queue stands still | the event is given up: its stock and money are taken back on this device, the sale of the other device arrives, the queue goes on, and the merchant is told in the synchronization sheet |
+| Numbers | every device counts from 1 | a device leaves for a range of 100,000 numbers of its own as soon as another device counts in the same range; a number that is taken nevertheless is replaced before the sale is sent |
+
+**What decides.** The Firestore transaction reads the receipt of the event and the head of the sale, changes the stock and writes both. Whoever stands in the head there is the winner and may finish in the Realtime Database; its head is written last, and everyone else is refused until it is there. Every step can be repeated.
+
+**What is changed by whom.** `amount`, `originalAmount`, `isPaid`, `paymentMethodId`, `returnStatus` and the lines of a sale count as one thing: only one of two changes can win. Of any other field only what this device changed is sent. A sale, its lines and its returns arrive on a device one after the other; a change that was made before all of them were there is given up as well.
+
+**What a box remembers.** `cash_boxes/{id}/_applied/{device}` holds the `eventId` of the last event of each device, written in the same transaction as the money (approved by the owner on 2026-12-27; the only new field of version 2). When the answer to that transaction is lost and the event is sent again, it is found there, whatever other devices have done to the box since. One entry for each device is enough because a device sends an event only after the answer to the one before. `{device}` is a random name that the application gives itself (`Installation.kt`, in its settings); it says nothing about the device. Version 1.2.5 ignores the field: it compares and reads only the fields it knows. The stock needs nothing like it, because its receipt is in the same transaction.
+
+**What is left of that gap.** The field is lost when an application of version 1.2.5 writes the whole box (a counted or corrected box), and two devices share one name if the settings of one were restored on the other from a backup of the phone and both stay in use. Then a lost answer *and* a change by the other device before the next attempt can still count one event twice.
+
+**Limits.** Old applications (1.2.5) keep writing whole numbers and do not take over stock, so all devices of a shop should be updated together. Two devices without a connection can sell the last piece twice; the stock is then negative, as it is in the shop. The removal of a product, a customer or a payment method does not reach the other devices. The list of old stock movements stays on the device that made them.
+
 ## Projection compatibility
 
 Within `merchants/{merchantId}`:

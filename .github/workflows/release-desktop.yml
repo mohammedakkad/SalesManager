@@ -1,0 +1,92 @@
+name: Release the Windows application
+
+on:
+  push:
+    tags: ['desktop-v*'] # desktop-v1.0.0, the version in gradle/libs.versions.toml
+
+permissions:
+  contents: read
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      # Identifies the Firebase project; what may be read is decided by the security rules (ADR-0002).
+      DESKTOP_FIREBASE_PROJECT_ID: ${{ secrets.DESKTOP_FIREBASE_PROJECT_ID }}
+      DESKTOP_FIREBASE_APPLICATION_ID: ${{ secrets.DESKTOP_FIREBASE_APPLICATION_ID }}
+      DESKTOP_FIREBASE_API_KEY: ${{ secrets.DESKTOP_FIREBASE_API_KEY }}
+      DESKTOP_FIREBASE_DATABASE_URL: ${{ secrets.DESKTOP_FIREBASE_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check the version, the Firebase values and the certificate
+        shell: bash
+        env:
+          STORETYPE: ${{ secrets.WINDOWS_SIGN_STORETYPE }}
+          OTHER_SIGN_SECRETS: ${{ secrets.WINDOWS_SIGN_KEYSTORE != '' || secrets.WINDOWS_SIGN_ALIAS != '' || secrets.WINDOWS_SIGN_STOREPASS != '' || secrets.WINDOWS_SIGN_KEYPASS != '' || '' }}
+        run: |
+          version=$(sed -n 's/^desktopApp = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          if [ "$GITHUB_REF_NAME" != "desktop-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but gradle/libs.versions.toml has version $version"; exit 1
+          fi
+          if [ -z "$STORETYPE" ] && [ -n "$OTHER_SIGN_SECRETS" ]; then
+            echo "::error::There is a certificate, but the repository secret WINDOWS_SIGN_STORETYPE is missing"; exit 1
+          fi
+          for name in PROJECT_ID APPLICATION_ID API_KEY DATABASE_URL; do
+            variable="DESKTOP_FIREBASE_$name"
+            if [ -z "${!variable}" ]; then echo "::error::The repository secret $variable is missing"; exit 1; fi
+          done
+      - name: Test
+        shell: bash
+        run: ./gradlew --configure-on-demand --no-configuration-cache --no-daemon :desktopApp:test
+      - name: Package and sign
+        id: package
+        shell: bash
+        env: # only for this step; which of them are needed depends on the certificate (docs/kmp/windows-release.md)
+          WINDOWS_SIGN_STORETYPE: ${{ secrets.WINDOWS_SIGN_STORETYPE }}
+          WINDOWS_SIGN_KEYSTORE: ${{ secrets.WINDOWS_SIGN_KEYSTORE }}
+          WINDOWS_SIGN_ALIAS: ${{ secrets.WINDOWS_SIGN_ALIAS }}
+          WINDOWS_SIGN_STOREPASS: ${{ secrets.WINDOWS_SIGN_STOREPASS }}
+          WINDOWS_SIGN_KEYPASS: ${{ secrets.WINDOWS_SIGN_KEYPASS }}
+        run: |
+          ./gradlew --configure-on-demand --no-configuration-cache --no-daemon :desktopApp:windowsInstaller
+          if [ -n "$WINDOWS_SIGN_STORETYPE" ]; then echo "SIGNED=true" >> "$GITHUB_ENV"; else
+            echo "note=هذه النسخة غير موقّعة: قد يعرض ويندوز تحذيرًا عند التثبيت." >> "$GITHUB_OUTPUT"
+            echo "::warning::The installer is not signed: there is no certificate in the repository secrets"
+          fi
+      - name: Install, start and remove it
+        shell: pwsh
+        run: ./scripts/desktop-msi-smoke.ps1 -Signed:($env:SIGNED -eq 'true') -Msi (Get-Item desktopApp/build/installer/*.msi).FullName -Reports desktopApp/build/msi-smoke
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          path: desktopApp/build/installer/*.msi
+          if-no-files-found: error
+          retention-days: 7
+    outputs:
+      note: ${{ steps.package.outputs.note }}
+
+  # Only this job may change the repository's releases, and it runs neither Gradle nor anything that Gradle downloads.
+  publish:
+    needs: msi
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # the files of the build
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTE: ${{ needs.msi.outputs.note }}
+        # The Android application looks for its update in the release that GitHub calls the latest.
+        run: scripts/publish-release.sh "مدير المبيعات لويندوز $GITHUB_REF_NAME" "$NOTE" --latest=false
