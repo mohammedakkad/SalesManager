@@ -26,6 +26,11 @@ show_standstill() {
   done
   sleep 5
   timeout 30s adb shell 'cat $(ls -t /data/anr/* | head -n 1)' | grep -A 45 '^"main"\|^"Instr' | head -n 160 || true
+  # Without any test in the log above, the device may never have finished installing the application.
+  echo "What the device was installing:"
+  timeout 30s adb shell ps 2>/dev/null | tr -d '\r' | grep -E 'dex2oat|installd|app_process|package' || true
+  timeout 30s adb logcat -d -v time -s PackageManager:I PackageInstaller:I installd:V dex2oat:V art:E | tail -n 40 || true
+  timeout 30s adb shell pm list packages 2>/dev/null | grep trader || true
 }
 finish_device_qa() {
   result=$?
@@ -55,6 +60,7 @@ PYAPK
         # Diagnostic only, after preserving the original failure. Installing an offline
         # QA APK is not a passing instrumentation result and never changes result/$?.
         timeout 45s adb install --no-streaming -r -t "$seller_probe_apk" > /tmp/seller-qa-pdf/install-probe.log 2>&1 || true
+        echo "The same file installed by hand:"; tail -n 5 /tmp/seller-qa-pdf/install-probe.log || true
       fi
     fi
   fi

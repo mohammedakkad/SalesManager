@@ -383,6 +383,11 @@ connection. How it works, what decides and the limits: "Version 2" in `docs/qa/s
 Tests: `SharedShopQueueTest` (the queue), `SharedShopContractTest` (two devices), `ManyDevicesContractTest` (three devices, random,
 connections that break, applications that are closed and started again); see `docs/kmp/random-shop.md`.
 
+Results on 2026-12-27: 1,596 automatic tests (1,432 Android and shared, 124 desktop, 40 against the Firebase emulators), 0 failed. The
+three devices also ran 8 cases of 60 steps. With connections that break in the middle of sending they need the field below;
+with a trial of it the last 18 cases in a row were right. On GitHub, commit `db5cfd6`: 10 of 11 jobs passed; on Android 7 no device
+test had started after 12 minutes, as once before (`951fcad`). Not verified: a phone and a merchant's computer on the live server.
+
 **Open: a cash box can count one sale twice** if the answer to it is lost *and* another device changes the same box *before* this one
 asks again. Closing it needs a new field in the boxes on the server, so it waits for the owner. Also open: **the queue keeps every
 event for ever**, also in the backup, where it is four fifths of the size.
