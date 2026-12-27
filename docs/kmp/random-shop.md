@@ -31,6 +31,7 @@ page, the debt by age and the value of the stock in the reports. Money may diffe
 |---|---|
 | `:desktopApp:test` `RandomShopTest` | 4 seeds × 1500 steps without a server |
 | `:shared:core-remote:firebaseContractTest` `TwoDevicesContractTest` | 2 seeds × 125 steps against the Firebase emulators with a connection that breaks. Everything has to reach the server, and a second device that signs in has to show the same shop |
+| `:shared:core-remote:firebaseContractTest` `ManyDevicesContractTest` | 2 seeds × 60 steps on three devices at the same time, with connections that break and applications that are closed and started again. In the end all show the same shop, the boxes and the stock follow from the sales in it, and every sale is one that a device wrote |
 | `:salesmanager:connectedDebugAndroidTest` `RandomShopDeviceTest` | the same shop on an Android device, with Android's own SQLite |
 | `:desktopApp:test` `LargeShopTest` | 20,000 sales, 2,000 products and 3,000 customers: how long a sale, a backup and every page take, with a limit for each |
 
@@ -63,9 +64,15 @@ RANDOM_SHOP_STEPS=5000 RANDOM_SHOP_SEEDS=11,12 ./gradlew :desktopApp:test --test
 `--no-configuration-cache` is needed because Gradle otherwise keeps the values of the first run. A failure names the seed
 and the step, and the same seed gives the same shop again.
 
+Three devices for longer, against the emulators. Here the same seed makes the same decisions, but which device comes first is
+different every time, so a failure may need several runs to appear again:
+
+```bash
+MANY_DEVICES_SEEDS=3,4,5 MANY_DEVICES_STEPS=80 firebase emulators:exec --project demo-contract --config shared/core-remote/emulator/firebase.json "./gradlew :shared:core-remote:firebaseContractTest --tests '*ManyDevicesContractTest*' --no-configuration-cache"
+```
+
 ## What it does not cover
 
-- Two devices that change the same account at the same time. See "Two devices" in `progress.md`.
-- The amount of data that a queued sale moves. The sale is sent as a transaction on the whole shop in the Realtime
-  Database; with 10,000 sales the emulator sent 3.7 MB to the device for each new one. See "Two devices" as well.
+- A connection that breaks while a sale is being sent from several devices. The test avoids it because a box can then count a sale
+  twice, see "Two devices" in `progress.md`. `MANY_DEVICES_BREAK=anywhere` breaks it there as well.
 - The list of old stock movements, which stays on the device that made them.

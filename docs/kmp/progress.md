@@ -367,21 +367,25 @@ reported to the owner directly.
 
 #### Two devices
 
-Checked against the emulators with two devices signed in to one account:
+Approved by the owner on 2026-12-27 and done: all devices of a shop can sell, correct and count at the same time, also without a
+connection. How it works, what decides and the limits: "Version 2" in `docs/qa/stage11-server-contract.md`.
 
-- Sales, returns, customers and boxes of one device arrive on the other. A device that signs in later shows the same shop.
-- **Not working: both devices selling at the same time.** The second device keeps its old stock (100 instead of 97), so its next
-  sale of that product no longer matches the server; it is marked as a conflict, and all later sales of that device wait
-  behind it. Nothing is lost on the device, but nothing more is sent either. Two devices without a connection can also give the
-  same number to different sales.
-- **Each sale moves the whole shop.** The Realtime Database part of a sale is one transaction on `merchants/{code}`: with 10,000
-  sales the emulator sent 3.7 MB to the device for each new sale. The real server may differ, not measured.
+- Stock and boxes travel as differences. A count, a corrected box and a quantity typed in the product form go through the queue too.
+- Two devices cannot give the same number to different sales. A shop with one device counts on as before; once a second device
+  sells, it gets a range of its own (for example 400001). A number both gave out before they heard of each other changes once.
+- If two devices change the same sale, the first one counts. The other device takes its change back, shows the sale as it is now and
+  says so in the synchronization sheet, until the merchant has read it. Nothing waits behind it.
+- What one device changes or deletes in a sale, a stock or a price arrives on the others, also after a long break.
+- A sale no longer moves the whole shop, only its own rows and one small transaction for each box.
+- What could not be sent is tried again after a minute at most while there is a connection, and at once when it returns (before:
+  a pause of up to 6 hours).
 
-- **The queue keeps every event for ever**, also in the backup, where it is four fifths of the size.
+Tests: `SharedShopQueueTest` (the queue), `SharedShopContractTest` (two devices), `ManyDevicesContractTest` (three devices, random,
+connections that break, applications that are closed and started again); see `docs/kmp/random-shop.md`.
 
-These come from the format of the queue (`docs/qa/stage11-outbox.md`, P1). Published Android versions up to 1.2.5 do not
-have it yet. Proposal, needs the owner's approval because it changes how amounts are merged: send stock and boxes as differences,
-sale numbers that cannot collide, one small transaction for each sale, and a visible way out of a real conflict.
+**Open: a cash box can count one sale twice** if the answer to it is lost *and* another device changes the same box *before* this one
+asks again. Closing it needs a new field in the boxes on the server, so it waits for the owner. Also open: **the queue keeps every
+event for ever**, also in the backup, where it is four fifths of the size.
 
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  

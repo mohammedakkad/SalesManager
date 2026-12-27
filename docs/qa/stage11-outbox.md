@@ -6,6 +6,8 @@
 
 # Stage 11 — durable Seller sale outbox
 
+> Since December 2026 the queue sends version 2 of the event, which several devices of one shop can use at the same time: differences instead of numbers, corrections of stock and money in the queue as well, and an event that lost against another device is given up instead of holding up the queue. See "Version 2" in [stage11-server-contract.md](stage11-server-contract.md). The table and the states in Room are the same.
+
 
 Historical qualification (2026-11-09):audited sourceef1c8999577518e14f1fc799328360eb38721874. [Hosted run42693672936](https://github.com/mohammedakkad/SalesManager/actions/runs/42693672936):workflow/seller/composeSUCCESS;7 actual Android and5 actual PDFBox casesPASS. Local app/Seller409 JVM and11 Python guardsPASS. JVM Seller74.5680%, weighted74.3424%; additional hosted Android+JVM Seller80.2009%, weighted77.9767%. Target100%NOT ACHIEVED; release readinessFAIL. Remaining69 defined work items:36NOT TESTED,32BLOCKED,1PARTIAL. [Detailed Arabic accounting](test-completion-status-ar.md), [structured evidence](evidence/continuation/coverage100/final/qualification.json). Historical stages below retain their original outcomes.
 
