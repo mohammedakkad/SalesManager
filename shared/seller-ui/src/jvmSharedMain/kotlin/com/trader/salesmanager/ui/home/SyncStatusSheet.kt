@@ -214,7 +214,7 @@ fun SyncStatusBottomSheet(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(unsyncedItems, key = { it.id }) { item ->
+                    items(unsyncedItems, key = { "${it.type}:${it.id}" }) { item ->
                         UnsyncedItemRow(item)
                     }
                     item { Spacer(Modifier.height(8.dp)) }

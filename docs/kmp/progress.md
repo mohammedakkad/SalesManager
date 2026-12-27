@@ -386,9 +386,12 @@ connections that break, applications that are closed and started again); see `do
 Each box on the server remembers the last event of each device (`_applied`), so that money whose answer was lost is not counted again.
 The owner approved this field on 2026-12-27: "What a box remembers" in `docs/qa/stage11-server-contract.md`.
 
-Results on 2026-12-27: 1,598 automatic tests (1,433 Android and shared, 124 desktop, 41 against the Firebase emulators), 0 failed. The
+Results on 2026-12-27: 1,599 automatic tests (1,434 Android and shared, 124 desktop, 41 against the Firebase emulators), 0 failed. The
 three devices now lose their connection at any moment, also in the middle of sending; 8 cases of 80 steps, 0 failed, among them the
 one that showed the money counted twice before. Not verified: a phone and a merchant's computer on the live server.
+
+The random taps on Android 16 then found an old crash, also in 1.2.5: the synchronization sheet stopped the application while sale 1
+and cash box 1 both waited, as after the first sale of a new shop without a connection. Fixed, with a test that showed it.
 
 **Open: the queue keeps every event for ever**, also in the backup, where it is four fifths of the size.
 

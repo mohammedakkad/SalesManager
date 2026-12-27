@@ -34,6 +34,13 @@ class SyncStatusUiTest:OfflineSellerUiTest() {
         ui.onNodeWithText("فاتورة #41").assertExists();assertEquals(0,retries)
         ui.onNodeWithText("إعادة المزامنة الآن").performClick();assertEquals(1,retries)
     }
+    /** The first sale of a shop and its first cash box are both number 1, and both wait when there is no connection. */
+    @Test fun aSaleAndABoxWithTheSameNumberAreBothShown() {
+        val items=listOf(UnsyncedItem("1",UnsyncedItemType.TRANSACTION,"عملية أولى",SyncStatus.PENDING),
+            UnsyncedItem("1",UnsyncedItemType.CASH_BOX,"صندوق أول",SyncStatus.PENDING))
+        show { SyncStatusBottomSheet(GlobalSyncState.Pending(2),items,{}, {}) }
+        ui.onNodeWithText("عملية أولى").assertExists();ui.onNodeWithText("صندوق أول").assertExists()
+    }
     @Test fun syncedSheetShowsNoPendingRecords() {
         show { SyncStatusBottomSheet(GlobalSyncState.AllSynced,emptyList(),{}, {}) }
         ui.onNodeWithText("كل البيانات محفوظة").assertExists()
