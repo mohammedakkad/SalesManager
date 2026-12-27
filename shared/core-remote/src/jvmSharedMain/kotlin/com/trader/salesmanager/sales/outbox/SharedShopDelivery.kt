@@ -29,7 +29,7 @@ import kotlinx.coroutines.tasks.await
  * a sale there may finish in the Realtime Database, and until its head stands there as well, the transaction refuses
  * everyone else. Every step can be repeated. The receipts tell which of them were done.
  */
-internal class SharedShopDelivery(private val firestore: FirebaseFirestore, private val realtime: FirebaseDatabase) {
+internal class SharedShopDelivery(private val firestore: FirebaseFirestore, private val realtime: FirebaseDatabase, private val device: suspend () -> String) {
 
     suspend fun deliver(event: SaleOutboxEntity, payload: SalePayload): RemoteDelivery {
         // A request of an attempt that was given up can still reach the server later, and then finds its transaction closed.
@@ -209,18 +209,22 @@ internal class SharedShopDelivery(private val firestore: FirebaseFirestore, priv
             shop.updateChildren(rows).await()
         }
 
+        /**
+         * Each box remembers the last event of each device in `_applied`. That is enough to recognize an event that is sent
+         * again: a device sends the next one only after the answer to this one.
+         */
         private suspend fun money(id: String, change: RemoteChange): Double? {
             val after = change.after ?: return null
             val before = change.before
             val stamp = (after["updatedAt"] as? Number)?.toLong()
+            val device = device()
             var refused = false
             val box = shop.child("cash_boxes/$id").change { data ->
                 refused = false
                 val row = data.value as? Map<*, *>
                 when {
+                    data.child("_applied").children.any { it.value == event.eventId } -> return@change
                     row == null || change.replaces -> data.value = after
-                    // Only a repeated event can have been here before.
-                    event.retryCount > 1 && (row["updatedAt"] as? Number)?.toLong() == stamp -> Unit
                     // Both counted the money at the beginning, and the first count is the one that stays.
                     before?.get("initialBalanceSetAt") == null && after["initialBalanceSetAt"] != null && row["initialBalanceSetAt"] != null -> refused = true
                     else -> {
@@ -229,6 +233,7 @@ internal class SharedShopDelivery(private val firestore: FirebaseFirestore, priv
                         listOf("initialBalance", "initialBalanceSetAt").filter { !ConditionalProtocol.matches(after[it], before?.get(it)) }.forEach { data.child(it).value = after[it] }
                     }
                 }
+                if (!refused) data.child("_applied/$device").value = event.eventId
             }
             if (refused) throw Refusal(RemoteDelivery.Superseded("INITIAL_BALANCE"))
             return (box.child("currentBalance").value as? Number)?.toDouble()

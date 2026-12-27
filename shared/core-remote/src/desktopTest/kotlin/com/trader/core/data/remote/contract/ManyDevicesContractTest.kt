@@ -19,7 +19,6 @@ import com.trader.core.domain.repository.ProductRepository
 import com.trader.core.domain.repository.ReturnRepository
 import com.trader.core.domain.repository.SaleActions
 import com.trader.core.domain.repository.StockRepository
-import com.trader.core.sync.SendingOrder
 import java.io.File
 import java.util.TreeMap
 import java.util.concurrent.ConcurrentHashMap
@@ -38,7 +37,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Three devices of one shop work at the same time at random, on connections that break at random, also in the middle of
@@ -168,12 +166,6 @@ class ManyDevicesContractTest {
             return "customer"
         }
 
-        /** Not in the middle of sending a sale, unless [anywhere]. False: a sale is being sent. */
-        private suspend fun cut(): Boolean {
-            if (anywhere) return true.also { device.connection.cut() }
-            return withTimeoutOrNull(500) { device.graph.get<SendingOrder>().alone { device.connection.cut(); true } } ?: false
-        }
-
         suspend fun work(steps: Int) = coroutineScope {
             var connected = true
             var sending = launch { }
@@ -181,14 +173,13 @@ class ManyDevicesContractTest {
                 act()
                 if (random.nextInt(4) == 0 && !sending.isActive) sending = launch(Dispatchers.IO) { device.sendNow() }
                 if (random.nextInt(9) == 0) {
-                    if (connected) connected = !cut() else { device.connection.restore(); connected = true }
+                    if (connected) device.connection.cut() else device.connection.restore()
+                    connected = !connected
                 }
                 if (random.nextInt(40) == 0) {
                     // The application is closed and started again.
-                    // Without a connection nothing gets to the server that could be sent once more.
-                    val whileSending = anywhere || !connected
-                    if (whileSending) sending.cancelAndJoin()
-                    device = device.restart(whileSending)
+                    sending.cancelAndJoin()
+                    device = device.restart()
                     book.did("application started again")
                 }
                 delay(random.nextLong(PAUSE))
@@ -283,11 +274,6 @@ class ManyDevicesContractTest {
         const val PAUSE = 300L
         val shops = AtomicInteger(700)
         val seeds = (System.getenv("MANY_DEVICES_SEEDS") ?: "1,2").split(",").map { it.trim().toInt() }
-        /**
-         * The boxes of the server do not say which sale they contain. If the answer to a sale is lost and another device changes
-         * the same box before this one asks again, the money is counted twice. This finds that, and everything else around it.
-         */
-        val anywhere = System.getenv("MANY_DEVICES_BREAK") == "anywhere"
         val steps = System.getenv("MANY_DEVICES_STEPS")?.toInt() ?: 60
     }
 }

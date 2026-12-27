@@ -142,6 +142,7 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
     single { SendingOrder() }
     single { Corrections(get(), get<DataStore<Preferences>>()) }
     single { SaleNumbers(get(), get<DataStore<Preferences>>()) }
+    single { com.trader.salesmanager.sales.outbox.Installation(get<DataStore<Preferences>>()) }
     single<ActivationRepository> {
         ActivationRepositoryImpl(
             get<DataStore<Preferences>>(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get(),
@@ -166,7 +167,7 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
         com.trader.salesmanager.sales.SaleCommands(get(), authorizedMerchant = { activation.getMerchantCode() },
             allowNewSale = { merchant -> if (FreeUse.isFree(merchant)) quota.requireRoom() }, numbers = get(), corrections = get()) }
     single<com.trader.core.domain.repository.SaleActions> { get<com.trader.salesmanager.sales.SaleCommands>() }
-    single<com.trader.salesmanager.sales.outbox.OutboxTransport> { com.trader.salesmanager.sales.outbox.FirebaseOutboxTransport() }
+    single<com.trader.salesmanager.sales.outbox.OutboxTransport> { com.trader.salesmanager.sales.outbox.FirebaseOutboxTransport(device = get<com.trader.salesmanager.sales.outbox.Installation>()::id) }
     single { val activation = get<ActivationRepository>()
         com.trader.salesmanager.sales.outbox.OutboxDispatcher(get(), get(), activation.observeMerchantCode(), { activation.getMerchantCode() }, order = get(),
             numbers = get(), corrections = get(), longestPauseMillis = LONGEST_PAUSE_MILLIS) }

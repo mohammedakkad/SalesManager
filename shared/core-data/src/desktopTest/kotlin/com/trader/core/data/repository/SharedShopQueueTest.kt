@@ -18,6 +18,7 @@ import com.trader.salesmanager.sales.SaleNumbers
 import com.trader.salesmanager.sales.outbox.ConditionalProtocol
 import com.trader.salesmanager.sales.outbox.Corrections
 import com.trader.salesmanager.sales.outbox.DrainResult
+import com.trader.salesmanager.sales.outbox.Installation
 import com.trader.salesmanager.sales.outbox.OutboxDispatcher
 import com.trader.salesmanager.sales.outbox.RemoteDelivery
 import com.trader.salesmanager.ui.settings.backup.BackupLedger
@@ -33,6 +34,8 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +75,13 @@ class SharedShopQueueTest {
     private suspend fun stock() = db.productDao().getUnit("tea")!!.quantityInStock
     private suspend fun money() = db.cashBoxDao().getById("1")!!.currentBalance
     private fun observer() = SyncStatusObserver(db.transactionDao(), db.cashBoxDao(), db.cashBoxMovementDao(), db.stockMovementDao(), db.invoiceItemDao(), db.saleOutboxDao())
+
+    @Test fun aDeviceKeepsItsNameAndNoOtherHasIt() = runBlocking {
+        val name = List(8) { async(Dispatchers.IO) { Installation(store).id() } }.awaitAll().toSet().single()
+        assertEquals(name, Installation(store).id())
+        assertTrue(name != Installation(createDesktopDataStore(File(root, "other.preferences_pb"), scope)).id())
+        assertTrue(name.none { it in ".$#[]/" }, "The server does not take $name as a name")
+    }
 
     @Test fun aChangeThatGaveWayIsTakenBackAndTheMerchantIsTold() = runBlocking {
         val id = sell("a"); dispatcher.drain("A")

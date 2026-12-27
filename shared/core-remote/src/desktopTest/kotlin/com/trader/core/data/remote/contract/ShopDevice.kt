@@ -31,6 +31,7 @@ import com.trader.core.sync.SyncCoordinator
 import com.trader.core.util.ConnectivityStatus
 import com.trader.salesmanager.di.sellerDataModule
 import com.trader.salesmanager.sales.outbox.FirebaseOutboxTransport
+import com.trader.salesmanager.sales.outbox.Installation
 import com.trader.salesmanager.sales.outbox.OutboxDispatcher
 import com.trader.salesmanager.sales.outbox.OutboxTransport
 import java.io.File
@@ -56,7 +57,7 @@ class ShopDevice(private val root: File, private val name: String, private val c
         single<ConnectivityStatus> { object : ConnectivityStatus { override val isOnlineFlow = MutableStateFlow(true) } }
         single { FirebaseSyncService(connection.database) }
         single { ProductFirestoreService(connection.firestore) }
-        single<OutboxTransport> { FirebaseOutboxTransport(connection.firestore, connection.database) }
+        single<OutboxTransport> { FirebaseOutboxTransport(connection.firestore, connection.database, get<Installation>()::id) }
         single<ActivationRepository> {
             val signedIn = ActivationRepositoryImpl(get<DataStore<Preferences>>(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get(), dataGate = get())
             object : ActivationRepository by signedIn {
@@ -91,16 +92,16 @@ class ShopDevice(private val root: File, private val name: String, private val c
     suspend fun sendNow() = graph.get<OutboxDispatcher>().hurry(code)
     suspend fun close() { scope.coroutineContext.job.cancelAndJoin(); graph.close(); database.close() }
 
-    /** Nothing works for the merchant any more. What is being sent is given up if [whileSending], and can still arrive. */
-    suspend fun stop(whileSending: Boolean = true) {
-        if (whileSending) running.value = false
-        graph.get<SendingOrder>().alone { running.value = false }
+    /** Nothing works for the merchant any more. What is being sent is given up, and can still arrive. */
+    suspend fun stop() {
+        running.value = false
+        graph.get<SendingOrder>().alone { }
         scope.coroutineContext.job.cancelAndJoin()
     }
 
     /** What was written to the disk of the device is all that is left. The old database stays open: its last readers cannot be waited for. */
-    suspend fun restart(whileSending: Boolean): ShopDevice {
-        stop(whileSending)
+    suspend fun restart(): ShopDevice {
+        stop()
         database.useWriterConnection { it.usePrepared("VACUUM INTO '${File(root, "$name-${start + 1}.db").path}'") { copy -> copy.step() } }
         return ShopDevice(root, name, code, connection, start + 1).also { it.start() }
     }

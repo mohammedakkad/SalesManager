@@ -1,5 +1,6 @@
 package com.trader.core.data.remote.contract
 
+import com.google.gson.JsonParser
 import com.trader.core.data.local.entity.toEntity
 import com.trader.core.domain.model.AdjustmentReason
 import com.trader.core.domain.model.Customer
@@ -16,6 +17,7 @@ import com.trader.core.domain.repository.ProductRepository
 import com.trader.core.domain.repository.ReturnRepository
 import com.trader.core.domain.repository.SaleActions
 import com.trader.core.domain.repository.StockRepository
+import com.trader.salesmanager.sales.outbox.OutboxTransport
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
@@ -122,6 +124,21 @@ class SharedShopContractTest {
             computer.sell("b", 2.0); computer.sell("c", 1.0)
         }
         assertEquals(true, "1: 510.000" in theSameShop().getValue("boxes"))
+    }
+
+    /** The connection breaks after the money of a sale has reached its box, and the other device sells before this one asks again. */
+    @Test fun aSaleSentAgainAfterTheOtherSoldIsCountedOnce() = shared {
+        phone.sell("a", 3.0); phone.send()
+        val event = phone.database.saleOutboxDao().all().last()
+        // The receipt is written after the boxes.
+        Emulator.rtdbPut("merchants/$code/_sale_events/${event.eventId}", "null")
+        computer.sell("b", 2.0); computer.send()
+        phone.graph.get<OutboxTransport>().deliver(event.copy(retryCount = 2))
+        assertEquals(true, "1: 50.000" in theSameShop(30).getValue("boxes"))
+        // One place for each device, however much it sells.
+        phone.sell("c", 1.0); phone.send()
+        assertEquals(true, "1: 60.000" in theSameShop(30).getValue("boxes"))
+        assertEquals(2, JsonParser.parseString(Emulator.rtdb("merchants/$code/cash_boxes/1/_applied")).asJsonObject.size())
     }
 
     @Test fun oneChangesTheSaleOfTheOther() = shared {

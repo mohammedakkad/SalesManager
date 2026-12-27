@@ -6,17 +6,22 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.trader.core.data.local.entity.SaleOutboxEntity
 import com.trader.core.domain.free.FreeUse
+import com.trader.core.domain.model.randomUuidString
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Two independently atomic conditional phases, for an event of version 1. A receipt in ONE backend is not full delivery. */
+/**
+ * Two independently atomic conditional phases, for an event of version 1. A receipt in ONE backend is not full delivery.
+ * [device] is a name that no other device has. It should stay the same: each name leaves an entry in the boxes.
+ */
 class FirebaseOutboxTransport(
     private val firestore:FirebaseFirestore=FirebaseFirestore.getInstance(),
-    private val realtime:FirebaseDatabase=FirebaseDatabase.getInstance()
+    private val realtime:FirebaseDatabase=FirebaseDatabase.getInstance(),
+    device:suspend ()->String=randomUuidString().let { name -> { name } }
 ):OutboxTransport {
-    private val shared=SharedShopDelivery(firestore,realtime)
+    private val shared=SharedShopDelivery(firestore,realtime,device)
     override suspend fun deliver(event:SaleOutboxEntity):RemoteDelivery {
         if (FreeUse.isFree(event.merchantId)) return RemoteDelivery.Applied("local") // there is nowhere to send it
         val payload=try { ConditionalProtocol.payload(event) } catch(invalid:Exception) {
