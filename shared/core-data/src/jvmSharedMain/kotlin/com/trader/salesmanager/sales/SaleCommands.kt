@@ -13,7 +13,10 @@ import java.util.UUID
 /** Seller aggregate writer. All collaborators here are local DAOs; no remote repository is used. */
 class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: (suspend () -> String)? = null,
     /** Asked in the transaction of a new sale, never for the repetition of one that is written already; it throws to refuse. */
-    private val allowNewSale: suspend (merchantId: String) -> Unit = {}, private val beforeCommit: suspend () -> Unit = {}) : com.trader.core.domain.repository.SaleActions {
+    private val allowNewSale: suspend (merchantId: String) -> Unit = {}, /** Without it the database counts on by itself. */
+    private val numbers: SaleNumbers? = null,
+    private val corrections: com.trader.salesmanager.sales.outbox.Corrections? = null,
+    private val beforeCommit: suspend () -> Unit = {}) : com.trader.core.domain.repository.SaleActions {
     override suspend fun create(operationId: String, merchantId: String, sale: Transaction, items: List<InvoiceItem>): Long {
         require(sale.id == 0L)
         val hash = hash(listOf(sale, items))
@@ -22,7 +25,7 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
             require(sale.amount.isFinite() && sale.amount > 0)
             validateLines(items, 0, sale.amount)
             val id = db.transactionDao().insertTransaction(TransactionEntity.fromDomain(
-                sale.copy(hasItems = items.isNotEmpty(), syncStatus = SyncStatus.PENDING)))
+                sale.copy(id = numbers?.next(merchantId) ?: 0, hasItems = items.isNotEmpty(), syncStatus = SyncStatus.PENDING)))
             val lines = items.map { it.copy(transactionId = id, merchantId = merchantId, syncStatus = SyncStatus.PENDING).toEntity() }
             db.invoiceItemDao().insertAll(lines)
             lines.forEach { stock(it, -it.quantity, id, merchantId) }
@@ -54,15 +57,16 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
             validateLines(items, old.id, sale.amount)
             val quantities = items.groupBy { it.unitId }.mapValues { (_, lines) -> lines.sumOf { it.quantity } }
             require(returned.all { (unit, qty) -> (quantities[unit] ?: 0.0) >= qty }) { "Cannot remove already returned quantities" }
+            val had = (oldItems.map { it.unitId } + items.map { it.unitId }).distinct().associateWith { db.productDao().getQuantity(it) ?: 0.0 }
             remaining(oldItems, returned).forEach { stock(it, it.quantity, old.id, merchant) }
             db.invoiceItemDao().deleteForTransaction(old.id)
             val replacements = items.map { it.copy(transactionId = old.id, merchantId = merchant, syncStatus = SyncStatus.PENDING).toEntity() }
             db.invoiceItemDao().insertAll(replacements)
-            remaining(replacements, returned).forEach { stock(it, -it.quantity, old.id, merchant) }
+            remaining(replacements, returned).forEach { stock(it, -it.quantity, old.id, merchant, minOf(0.0, had.getValue(it.unitId))) }
         }
         val status = returnStatusOf(items ?: oldItems.map { it.toDomain() }, returned)
         val new = sale.copy(amount = sale.amount - refunds, originalAmount = sale.amount,
-            returnStatus = status, hasItems = items?.isNotEmpty() ?: oldItems.isNotEmpty(),
+            returnStatus = status, hasItems = items?.isNotEmpty() ?: (old.hasItems || oldItems.isNotEmpty()),
             syncStatus = SyncStatus.PENDING)
         db.transactionDao().updateTransaction(TransactionEntity.fromDomain(new))
         cash(old, new, merchant)
@@ -70,7 +74,6 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
     }
 
     suspend fun journalReturn(invoice: ReturnInvoice, items: List<ReturnItem>, persist: suspend () -> ReturnInvoice): ReturnInvoice {
-        if (!db.saleOutboxDao().manages(invoice.originalTransactionId)) return persist()
         var result: ReturnInvoice? = null
         recordReturn("return:${invoice.id}", invoice.merchantId, invoice.originalTransactionId,
             listOf(invoice.toEntity(), items.map { it.toEntity() })) { result = persist() }
@@ -135,6 +138,7 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
 
     private suspend fun mutation(op: String, merchant: String, kind: String, hash: String, aggregateId: Long, items: List<InvoiceItem>, method: Long?, body: suspend () -> Long): Long {
         authorizedMerchant?.let { require(it() == merchant) { "Merchant session changed" } }
+        corrections?.adoptEarlierOnes(merchant)
         return db.inTransaction {
         require(op.isNotBlank() && merchant.isNotBlank())
         db.saleOperationDao().get(merchant, op)?.let {
@@ -147,11 +151,11 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
         val before = com.trader.salesmanager.sales.outbox.SaleProjection.capture(db, merchant, aggregateId, unitRefs, methods)
         val id = body()
         val after = com.trader.salesmanager.sales.outbox.SaleProjection.capture(db, merchant, id, unitRefs, methods)
-        val payload = com.trader.salesmanager.sales.outbox.SalePayload(changes = before.changesTo(after, db, merchant), local = after.local)
+        val payload = com.trader.salesmanager.sales.outbox.SalePayload(com.trader.salesmanager.sales.outbox.ConditionalProtocol.SHARED, before.changesTo(after, db, merchant), after.local)
         val now = System.currentTimeMillis()
         db.saleOutboxDao().insert(SaleOutboxEntity(eventId = UUID.randomUUID().toString(), operationId = op,
             merchantId = merchant, aggregateId = id, aggregateRevision = db.saleOutboxDao().revision(merchant, id) + 1,
-            eventType = kind, payloadVersion = 1, payload = Gson().toJson(payload), createdAt = now, updatedAt = now))
+            eventType = kind, payloadVersion = payload.version, payload = Gson().toJson(payload), createdAt = now, updatedAt = now))
         beforeCommit()
         currentCoroutineContext().ensureActive()
         db.saleOperationDao().insert(SaleOperationEntity(merchant, op, kind, hash, id))
@@ -159,13 +163,14 @@ class SaleCommands(private val db: AppDatabase, private val authorizedMerchant: 
     }
     }
 
-    private suspend fun stock(line: InvoiceItemEntity, delta: Double, id: Long, merchant: String) {
+    /** Two devices can sell the last piece at the same time. What is missing then must not keep a return or an edited price out. */
+    private suspend fun stock(line: InvoiceItemEntity, delta: Double, id: Long, merchant: String, least: Double = 0.0) {
         require(line.quantity.isFinite() && line.quantity > 0)
         val unit = db.productDao().getUnitsForProduct(line.productId).singleOrNull { it.id == line.unitId }
             ?: error("Invoice unit no longer exists")
         require(db.productDao().getById(line.productId)?.product?.merchantId == merchant) { "Wrong merchant" }
         val next = unit.quantityInStock + delta
-        require(next.isFinite() && next >= 0) { "Insufficient stock" }
+        require(next.isFinite() && (next >= least || delta > 0)) { "Insufficient stock" }
         db.productDao().updateQuantity(line.unitId, next)
         db.stockMovementDao().insert(StockMovementEntity(UUID.randomUUID().toString(), line.productId,
             line.productName, line.unitId, line.unitLabel,

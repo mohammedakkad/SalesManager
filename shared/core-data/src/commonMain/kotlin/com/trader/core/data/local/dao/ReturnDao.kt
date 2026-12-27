@@ -51,6 +51,12 @@ interface ReturnDao {
         if (local == null || local.syncStatus == "SYNCED") insertReturnWithItems(invoice, items)
     }
 
+    @Query("DELETE FROM return_invoices WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE return_invoices SET originalTransactionId = :new WHERE originalTransactionId = :old")
+    suspend fun renumber(old: Long, new: Long)
+
     @Query("DELETE FROM return_invoices WHERE originalTransactionId = :transactionId")
     suspend fun deleteForTransaction(transactionId: Long)
 

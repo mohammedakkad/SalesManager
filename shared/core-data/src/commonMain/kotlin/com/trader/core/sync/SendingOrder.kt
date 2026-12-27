@@ -1,5 +1,8 @@
 package com.trader.core.sync
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -13,4 +16,9 @@ import kotlinx.coroutines.sync.withLock
 class SendingOrder {
     private val mutex = Mutex()
     suspend fun <T> alone(send: suspend () -> T): T = mutex.withLock { send() }
+
+    private val takenBackEvents = MutableStateFlow(0)
+    /** Changes whenever a sale of this device was given up. The rows it had replaced are missing until the server's are read again. */
+    val takenBack: StateFlow<Int> = takenBackEvents
+    fun tookBack() = takenBackEvents.update { it + 1 }
 }

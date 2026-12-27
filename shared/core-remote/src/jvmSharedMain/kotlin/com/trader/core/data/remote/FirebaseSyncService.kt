@@ -1,5 +1,8 @@
 package com.trader.core.data.remote
 
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.channels.ProducerScope
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -34,8 +37,18 @@ import com.trader.core.domain.model.SyncStatus
 import com.trader.salesmanager.ui.settings.backup.BackupPayload
 import java.util.UUID
 
-class FirebaseSyncService : ActivationRemote, SyncRemote {
-    private val db = FirebaseDatabase.getInstance()
+class FirebaseSyncService(private val db: FirebaseDatabase = FirebaseDatabase.getInstance()) : ActivationRemote, SyncRemote {
+
+    /** What each listener heard last. */
+    private val newest = ConcurrentHashMap<ProducerScope<*>, List<*>>()
+
+    private fun <T> ProducerScope<List<T>>.sendNewest(list: List<T>) {
+        newest[this] = list
+        trySend(list)
+    }
+
+    /** The listener that sent [list] has heard something newer, which is on its way. */
+    fun isOutdated(list: List<*>): Boolean = newest.values.none { it === list }
 
     private fun Any?.asLong(): Long? = when (this) {
         is Long -> this; is Int -> toLong(); is Double -> toLong(); is String -> toLongOrNull(); else -> null
@@ -426,7 +439,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                     close(SellerRealtimeException(DatabaseError.OPERATION_FAILED, invalid))
                     return
                 }
-                trySend(snap.children.mapNotNull { child ->
+                sendNewest(snap.children.mapNotNull { child ->
                     runCatching { child.toCashBox(merchantCode) }.getOrNull()
                 })
             }
@@ -435,9 +448,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             }
         }
         ref.addValueEventListener(listener)
-        awaitClose {
-            ref.removeEventListener(listener)
-        }
+        awaitClose { ref.removeEventListener(listener); newest.remove(this) }
     }
 
     /** قراءة صندوق واحد — تُستخدم قبل الإنشاء التلقائي حتى لا نمسح رصيداً موجوداً عن بُعد */
@@ -453,6 +464,34 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         db.reference.child("merchants").child(merchantCode).child("cash_boxes")
             .child(box.id)
             .let { answered { it.setValue(box.toRemote()).await() } }
+    }
+
+    /**
+     * Adds a box that the server does not have. Of any other only the name is changed: its money belongs to every device of
+     * the shop, and arrives with the sales and corrections. Returns what the server has.
+     */
+    suspend fun uploadCashBox(merchantCode: String, box: CashBox): CashBox {
+        if (FreeUse.isFree(merchantCode)) return box
+        val row = db.reference.child("merchants").child(merchantCode).child("cash_boxes").child(box.id)
+        return answered {
+            row.change { data -> if (data.value == null) data.value = box.toRemote() else data.child("paymentMethodName").value = box.paymentMethodName }
+        }.toCashBox(merchantCode) ?: box
+    }
+
+    /** Another device deleted this sale. Without a trace of that nobody knows why the server does not have it. */
+    suspend fun isDeletedSale(merchantCode: String, id: Long): Boolean {
+        if (FreeUse.isFree(merchantCode)) return false
+        val shop = db.reference.child("merchants").child(merchantCode)
+        return answered { shop.child("_sale_heads").child(id.toString()).get().await() }.exists() &&
+            !answered { shop.child("transactions").child(id.toString()).get().await() }.exists()
+    }
+
+    /** Null: nobody knows, because the sale was sent before there was a queue, without a word about its lines. */
+    suspend fun isSaleWithoutLines(merchantCode: String, id: Long): Boolean? {
+        if (FreeUse.isFree(merchantCode)) return null
+        val shop = db.reference.child("merchants").child(merchantCode)
+        if (!answered { shop.child("_sale_heads").child(id.toString()).get().await() }.exists()) return null
+        return answered { shop.child("transactions").child(id.toString()).get().await() }.child("hasItems").value == false
     }
 
     override suspend fun deleteCashBox(merchantCode: String, boxId: String) {
@@ -471,7 +510,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                     close(SellerRealtimeException(DatabaseError.OPERATION_FAILED, invalid))
                     return
                 }
-                trySend(snap.children.mapNotNull { child ->
+                sendNewest(snap.children.mapNotNull { child ->
                     runCatching { child.toCashBoxMovement(merchantCode) }.getOrNull()
                 })
             }
@@ -480,9 +519,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             }
         }
         ref.addValueEventListener(listener)
-        awaitClose {
-            ref.removeEventListener(listener)
-        }
+        awaitClose { ref.removeEventListener(listener); newest.remove(this) }
     }
 
     override suspend fun pushCashBoxMovement(merchantCode: String, movement: CashBoxMovement) {
@@ -503,7 +540,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         val ref = db.reference.child("merchants").child(merchantCode).child("customers")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
-                trySend(snap.children.mapNotNull { child ->
+                sendNewest(snap.children.mapNotNull { child ->
                     val m = child.value as? Map<*, *> ?: return@mapNotNull null
                     runCatching {
                         Customer(
@@ -520,9 +557,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             }
         }
         ref.addValueEventListener(listener)
-        awaitClose {
-            ref.removeEventListener(listener)
-        }
+        awaitClose { ref.removeEventListener(listener); newest.remove(this) }
     }
 
     override fun observeTransactions(merchantCode: String): Flow<List<AppTransaction>> = listenTo(merchantCode) {
@@ -535,7 +570,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                     close(SellerRealtimeException(DatabaseError.OPERATION_FAILED, invalid))
                     return
                 }
-                trySend(snap.children.mapNotNull { child ->
+                sendNewest(snap.children.mapNotNull { child ->
                     val m = child.value as? Map<*, *> ?: return@mapNotNull null
                     runCatching {
                         AppTransaction(
@@ -564,16 +599,14 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             }
         }
         ref.addValueEventListener(listener)
-        awaitClose {
-            ref.removeEventListener(listener)
-        }
+        awaitClose { ref.removeEventListener(listener); newest.remove(this) }
     }
 
     override fun observePaymentMethods(merchantCode: String): Flow<List<PaymentMethod>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("payment_methods")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
-                trySend(snap.children.mapNotNull { child ->
+                sendNewest(snap.children.mapNotNull { child ->
                     val m = child.value as? Map<*, *> ?: return@mapNotNull null
                     runCatching {
                         PaymentMethod(
@@ -591,9 +624,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             }
         }
         ref.addValueEventListener(listener)
-        awaitClose {
-            ref.removeEventListener(listener)
-        }
+        awaitClose { ref.removeEventListener(listener); newest.remove(this) }
     }
 
     override fun observeInvoiceItems(merchantCode: String): Flow<List<InvoiceItem>> = listenTo(merchantCode) {
@@ -606,7 +637,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                     close(SellerRealtimeException(DatabaseError.OPERATION_FAILED, invalid))
                     return
                 }
-                trySend(snap.children.mapNotNull { child ->
+                sendNewest(snap.children.mapNotNull { child ->
                     val m = child.value as? Map<*, *> ?: return@mapNotNull null
                     runCatching {
                         InvoiceItem(
@@ -629,13 +660,12 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             }
         }
         ref.addValueEventListener(listener)
-        awaitClose {
-            ref.removeEventListener(listener)
-        }
+        awaitClose { ref.removeEventListener(listener); newest.remove(this) }
     }
 
     override fun observeReturnInvoices(merchantCode: String): Flow<List<Pair<ReturnInvoice, List<ReturnItem>>>> = listenTo(merchantCode) {
         val ref = db.reference.child("merchants").child(merchantCode).child("return_invoices")
+        val turns = AtomicInteger()
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
                 try {
@@ -644,6 +674,8 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                     close(SellerRealtimeException(DatabaseError.OPERATION_FAILED, invalid))
                     return
                 }
+                // The lines are read for each list, and a later answer may belong to an earlier list.
+                val turn = turns.incrementAndGet()
                 launch {
                     val invoiceItemsSnap = runCatching {
                         answered(LIST_MILLIS) { db.reference.child("merchants").child(merchantCode).child("invoice_items").get().await() }
@@ -671,6 +703,8 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                         )
                     } ?: emptyList()
 
+                    val linesOf = invoiceItems.groupBy { it.transactionId }
+
                     val returns = snap.children.mapNotNull { child ->
                         val m = child.value as? Map<*, *> ?: return@mapNotNull null
                         val invoiceId = m["id"] as? String ?: child.key ?: return@mapNotNull null
@@ -697,7 +731,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                             val im = itemRaw as? Map<*, *> ?: return@mapNotNull null
                             val pId = im["productId"] as? String ?: ""
 
-                            val matchedInvoiceItem = invoiceItems.firstOrNull { it.transactionId == originalTxId && it.productId == pId }
+                            val matchedInvoiceItem = linesOf[originalTxId]?.firstOrNull { it.productId == pId }
                             val finalUnitId = im["unitId"] as? String ?: matchedInvoiceItem?.unitId ?: ""
                             val finalOrigQty = im["originalQuantity"].asDouble() ?: matchedInvoiceItem?.quantity ?: 0.0
 
@@ -720,7 +754,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
                         }
                         Pair(invoice, items)
                     }
-                    trySend(returns)
+                    if (turn == turns.get()) sendNewest(returns)
                 }
             }
             override fun onCancelled(error: DatabaseError) {
@@ -728,7 +762,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             }
         }
         ref.addValueEventListener(listener)
-        awaitClose { ref.removeEventListener(listener) }
+        awaitClose { ref.removeEventListener(listener); newest.remove(this) }
     }
 
     override suspend fun pushCustomer(merchantCode: String, c: Customer) {
@@ -813,7 +847,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
         val ref = db.reference.child("merchants").child(merchantCode).child("employees")
         val listener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
-                trySend(snap.children.mapNotNull { child ->
+                sendNewest(snap.children.mapNotNull { child ->
                     val m = child.value as? Map<*, *> ?: return@mapNotNull null
                     runCatching {
                         Employee(
@@ -834,7 +868,7 @@ class FirebaseSyncService : ActivationRemote, SyncRemote {
             }
         }
         ref.addValueEventListener(listener)
-        awaitClose { ref.removeEventListener(listener) }
+        awaitClose { ref.removeEventListener(listener); newest.remove(this) }
     }
 
     override suspend fun pushEmployee(merchantCode: String, e: Employee) {

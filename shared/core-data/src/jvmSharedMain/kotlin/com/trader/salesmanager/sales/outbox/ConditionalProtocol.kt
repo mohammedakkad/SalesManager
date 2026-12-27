@@ -6,6 +6,10 @@ import java.security.MessageDigest
 
 /** Evaluated inside EACH backend's server-retried transaction. No blind monetary/quantity overwrite. */
 object ConditionalProtocol {
+    /** The version of an event for a shop with several devices, see [SalePayload]. */
+    const val SHARED=2
+    /** The type of an event without a sale: counted stock, a corrected cash box. Its aggregateId is a negative number of its own. */
+    const val CORRECTION="ADJUST"
     enum class Decision { APPLY, DUPLICATE, CONFLICT }
     fun digest(event:SaleOutboxEntity):String=MessageDigest.getInstance("SHA-256").digest(event.payload.toByteArray())
         .joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -28,11 +32,16 @@ object ConditionalProtocol {
     private val reader=com.google.gson.GsonBuilder().setObjectToNumberStrategy(com.google.gson.ToNumberPolicy.LONG_OR_DOUBLE).create()
     fun parse(payload:String):SalePayload=reader.fromJson(payload,SalePayload::class.java)
     fun payload(event:SaleOutboxEntity):SalePayload {
-        require(event.payloadVersion==1 && event.eventId.matches(Regex("[A-Za-z0-9_-]+")) && event.merchantId.matches(Regex("[A-Za-z0-9_-]+")) && event.aggregateId>0 && event.aggregateRevision>0)
+        val shared=event.payloadVersion==SHARED
+        require((event.payloadVersion==1 || shared) && event.eventId.matches(Regex("[A-Za-z0-9_-]+")) && event.merchantId.matches(Regex("[A-Za-z0-9_-]+")) &&
+            (event.aggregateId>0 || (shared && event.eventType==CORRECTION && event.aggregateId<0)) && event.aggregateRevision>0)
         val payload=parse(event.payload)
         requireNotNull(payload.local)
         requireNotNull(payload.changes)
-        require(payload.version==1 && payload.changes.size<=2000 && payload.changes.count { it.backend=="FIRESTORE" }<=450 && event.payload.toByteArray().size<=524288)
+        require(payload.version==event.payloadVersion && payload.changes.size<=2000)
+        // One transaction holds 500 writes. Only the stock itself has to be in it, what lists a shared event may follow.
+        if(shared) require(payload.changes.count { it.unitId()!=null }<=400 && event.payload.length<=2_000_000)
+        else require(payload.changes.count { it.backend=="FIRESTORE" }<=450 && event.payload.toByteArray().size<=524288)
         require(payload.local.invoices.all { it.merchantId==event.merchantId } && payload.local.stock.all { it.merchantId==event.merchantId }
             && payload.local.boxes.all { it.merchantId==event.merchantId } && payload.local.cash.all { it.merchantId==event.merchantId }
             && payload.local.returns.orEmpty().all { it.merchantId==event.merchantId })

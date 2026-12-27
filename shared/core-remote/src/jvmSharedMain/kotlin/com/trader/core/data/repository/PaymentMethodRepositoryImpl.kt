@@ -19,6 +19,8 @@ class PaymentMethodRepositoryImpl(
     private val cashBoxDao: CashBoxDao,
     private val cashBoxMovementDao: CashBoxMovementDao,
     private val journal: RemoteWriteJournal = RemoteWriteJournal(null),
+    /** The number of a new one; 0 lets the database count on, which only works with one device. */
+    private val newId: () -> Long = { 0 },
 ) : PaymentMethodRepository {
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -49,7 +51,7 @@ class PaymentMethodRepositoryImpl(
     override suspend fun getPaymentMethodById(id: Long) = dao.getPaymentMethodById(id)?.toDomain()
 
     override suspend fun insertPaymentMethod(m: PaymentMethod): Long {
-        val id = dao.insertPaymentMethod(PaymentMethodEntity.fromDomain(m))
+        val id = dao.insertPaymentMethod(PaymentMethodEntity.fromDomain(if (m.id == 0L) m.copy(id = newId()) else m))
         push(m.copy(id = id))
         return id
     }
@@ -77,7 +79,10 @@ class PaymentMethodRepositoryImpl(
 
     private suspend fun push(m: PaymentMethod) {
         val merchantId = code()
-        syncScope.launch { bestEffort { tracked(journal.begin(merchantId, KIND, m.id, fingerprint(m))) { send(it, m) } } }
+        // Written down before anything else: the application can be closed at any moment, and sales will name this row.
+        var entry: RemoteWriteJournal.Entry? = null
+        bestEffort { entry = journal.begin(merchantId, KIND, m.id, fingerprint(m)) }
+        entry?.let { syncScope.launch { bestEffort { tracked(it) { entry -> send(entry, m) } } } }
     }
 
     private suspend fun send(entry: RemoteWriteJournal.Entry, m: PaymentMethod) {

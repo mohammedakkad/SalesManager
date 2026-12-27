@@ -203,6 +203,16 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE syncStatus IN ('PENDING', 'FAILED')")
     suspend fun getWaitingOnce(): List<TransactionEntity>
 
+    @Query("SELECT MAX(id) FROM transactions WHERE id BETWEEN :from AND :to")
+    suspend fun highestIn(from: Long, to: Long): Long?
+
+    /** Which ranges of [size] numbers have a sale; the first is 1 to [size]. */
+    @Query("SELECT DISTINCT (id - 1) / :size FROM transactions WHERE id > 0")
+    suspend fun usedRanges(size: Long): List<Long>
+
+    @Query("UPDATE transactions SET id = :new WHERE id = :old")
+    suspend fun renumber(old: Long, new: Long)
+
     @Query("UPDATE transactions SET syncStatus = 'CONFLICT' WHERE id = :id")
     suspend fun markConflicting(id: Long)
 

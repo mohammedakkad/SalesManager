@@ -53,6 +53,16 @@ interface InvoiceItemDao {
     @Query("DELETE FROM invoice_items WHERE transactionId = :transactionId")
     suspend fun deleteForTransaction(transactionId: Long)
 
+    @Query("DELETE FROM invoice_items WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE invoice_items SET transactionId = :new WHERE transactionId = :old")
+    suspend fun renumber(old: Long, new: Long)
+
+    /** Sales that have no lines any more, according to the server, but still have some here. */
+    @Query("SELECT DISTINCT i.transactionId FROM invoice_items i JOIN transactions t ON t.id = i.transactionId WHERE t.hasItems = 0 AND t.syncStatus = 'SYNCED' AND i.syncStatus = 'SYNCED'")
+    fun observeSalesWithOldLines(): Flow<List<Long>>
+
     @Query("SELECT * FROM invoice_items WHERE syncStatus = 'PENDING'")
     suspend fun getPending(): List<InvoiceItemEntity>
 

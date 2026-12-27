@@ -19,6 +19,12 @@ interface StockMovementDao {
     @Query("SELECT * FROM stock_movements ORDER BY createdAt ASC")
     suspend fun getAllOnce(): List<StockMovementEntity>
 
+    @Query("DELETE FROM stock_movements WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE stock_movements SET relatedTransactionId = :new WHERE relatedTransactionId = :old")
+    suspend fun renumber(old: Long, new: Long)
+
     @Query("DELETE FROM stock_movements")
     suspend fun deleteAll()
 

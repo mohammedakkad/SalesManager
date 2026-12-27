@@ -4,6 +4,9 @@ import androidx.room.*
 import com.trader.core.data.local.entity.SaleOutboxEntity
 import kotlinx.coroutines.flow.Flow
 
+/** A queued event without its content. */
+data class QueuedEvent(val eventId: String, val aggregateId: Long, val eventType: String, val retryCount: Int, val lastError: String?)
+
 @Dao
 interface SaleOutboxDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -71,6 +74,36 @@ interface SaleOutboxDao {
     /** The time of every sale that [createdSince] counts. */
     @Query("SELECT createdAt FROM sale_outbox WHERE merchantId = :merchant AND eventType = 'CREATE' AND createdAt >= :since")
     suspend fun creationTimes(merchant: String, since: Long): List<Long>
+    @Query("""SELECT eventId, aggregateId, eventType, retryCount, lastError FROM sale_outbox
+        WHERE merchantId = :merchant AND state IN ('PENDING', 'PROCESSING', 'FAILED', 'CONFLICTING') ORDER BY sequence""")
+    suspend fun queued(merchant: String): List<QueuedEvent>
+    @Query("SELECT * FROM sale_outbox WHERE merchantId = :merchant AND payloadVersion < :version AND state IN ('PENDING', 'PROCESSING', 'FAILED', 'CONFLICTING') ORDER BY sequence")
+    suspend fun queuedBefore(merchant: String, version: Int): List<SaleOutboxEntity>
+    @Query("SELECT * FROM sale_outbox WHERE merchantId = :merchant AND aggregateId = :aggregateId ORDER BY aggregateRevision")
+    suspend fun forAggregate(merchant: String, aggregateId: Long): List<SaleOutboxEntity>
+    /** The connection is back, or the merchant asked for it: nothing waits for the end of its pause. */
+    @Query("UPDATE sale_outbox SET nextAttemptAt = 0 WHERE merchantId = :merchant AND state IN ('PENDING', 'FAILED') AND nextAttemptAt > 0")
+    suspend fun hurry(merchant: String): Int
+    @Query("UPDATE sale_outbox SET leaseExpiresAt = :expires WHERE eventId = :eventId AND leaseOwner = :owner AND state = 'PROCESSING'")
+    suspend fun extendLease(eventId: String, owner: String, expires: Long)
+    /** Its sale got another number before anything of it was sent. */
+    @Query("UPDATE sale_outbox SET aggregateId = :aggregateId, payload = :payload, state = 'PENDING', nextAttemptAt = 0, retryCount = 0, lastError = NULL, leaseOwner = NULL, leaseExpiresAt = NULL WHERE eventId = :eventId")
+    suspend fun rewrite(eventId: String, aggregateId: Long, payload: String)
+    /** A conflict of an earlier version is sent as a difference now. */
+    @Query("UPDATE sale_outbox SET payloadVersion = :version, payload = :payload, state = 'PENDING', nextAttemptAt = 0, leaseOwner = NULL, leaseExpiresAt = NULL WHERE eventId = :eventId AND state IN ('CONFLICTING', 'PENDING', 'PROCESSING', 'FAILED')")
+    suspend fun revive(eventId: String, version: Int, payload: String)
+    /**
+     * The change of another device came first. Until the merchant has seen it, the lease of the finished event is -1:
+     * that column has an index, and nobody has to read years of sales to find out that there is nothing to show.
+     */
+    @Query("UPDATE sale_outbox SET lastError = :reason, leaseExpiresAt = -1 WHERE eventId = :eventId AND state = 'ACKNOWLEDGED'")
+    suspend fun markSuperseded(eventId: String, reason: String)
+    @Query("SELECT * FROM sale_outbox WHERE leaseExpiresAt = -1 AND state = 'ACKNOWLEDGED' ORDER BY sequence DESC")
+    fun observeSuperseded(): Flow<List<SaleOutboxEntity>>
+    @Query("UPDATE sale_outbox SET leaseExpiresAt = NULL WHERE leaseExpiresAt = -1 AND state = 'ACKNOWLEDGED'")
+    suspend fun forgetSuperseded()
+    @Query("SELECT MAX(aggregateId) FROM sale_outbox WHERE aggregateId BETWEEN :from AND :to")
+    suspend fun highestAggregate(from: Long, to: Long): Long?
     @Query("DELETE FROM sale_outbox")
     suspend fun deleteAll()
 }

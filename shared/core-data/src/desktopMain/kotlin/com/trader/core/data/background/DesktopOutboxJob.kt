@@ -22,7 +22,7 @@ class DesktopOutboxJob(
     private val queued: Flow<Long>,
     private val periodMillis: Long = 15 * 60_000L,
     private val firstRetryMillis: Long = 30_000L,
-    private val longestRetryMillis: Long = 5 * 60 * 60_000L,
+    private val longestRetryMillis: Long = 5 * 60_000L,
 ) {
     suspend fun run(): Unit = merchant.distinctUntilChanged().collectLatest { code ->
         if (code.isBlank()) return@collectLatest

@@ -23,6 +23,8 @@ class CustomerRepositoryImpl(
     private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val journal: RemoteWriteJournal = RemoteWriteJournal(null),
     private val sendMovedSales: suspend () -> Unit = {},
+    /** The number of a new customer; 0 lets the database count on, which only works with one device. */
+    private val newId: () -> Long = { 0 },
 ) : CustomerRepository {
 
     private val removed = RemovedRows<Long>()
@@ -77,7 +79,7 @@ class CustomerRepositoryImpl(
     dao.getTransactionCount(customerId)
 
     override suspend fun insertCustomer(c: Customer): Long {
-        val entity = CustomerEntity.fromDomain(c.copy(syncStatus = SyncStatus.PENDING))
+        val entity = CustomerEntity.fromDomain(c.copy(id = if (c.id == 0L) newId() else c.id, syncStatus = SyncStatus.PENDING))
         val id = dao.insertCustomer(entity)
         push(c.copy(id = id))
         return id
@@ -101,7 +103,10 @@ class CustomerRepositoryImpl(
 
     private suspend fun push(c: Customer) {
         val merchantId = code()
-        syncScope.launch { bestEffort { tracked(journal.begin(merchantId, KIND, c.id, fingerprint(c))) { send(it, c) } } }
+        // Written down before anything else: the application can be closed at any moment, and sales will name this row.
+        var entry: RemoteWriteJournal.Entry? = null
+        bestEffort { entry = journal.begin(merchantId, KIND, c.id, fingerprint(c)) }
+        entry?.let { syncScope.launch { bestEffort { tracked(it) { entry -> send(entry, c) } } } }
     }
 
     /** The row counts as synced only when the server confirmed its latest content. */

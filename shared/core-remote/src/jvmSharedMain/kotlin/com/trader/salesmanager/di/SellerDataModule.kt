@@ -1,5 +1,9 @@
 package com.trader.salesmanager.di
 
+import kotlinx.coroutines.flow.map
+import com.trader.core.domain.model.SyncStatus
+import com.trader.salesmanager.sales.outbox.Corrections
+import com.trader.salesmanager.sales.SaleNumbers
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.manager.EmployeeSessionManager
 import com.trader.core.data.remote.ChatService
@@ -51,6 +55,7 @@ import com.trader.core.domain.repository.StockRepository
 import com.trader.core.domain.repository.TransactionRepository
 import com.trader.core.domain.usecase.GetDashboardAnalyticsUseCase
 import com.trader.core.sync.SyncCoordinator
+import com.trader.core.sync.SendingOrder
 import com.trader.core.sync.SyncStatusObserver
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -65,6 +70,12 @@ import com.trader.core.util.ConnectivityStatus
  * the live source; the fallback exists only for standalone construction in tests.
  */
 private const val NO_PINNED_MERCHANT = ""
+
+/** The network can be there and the server not, and nobody tells the application when that is over. */
+private const val LONGEST_PAUSE_MILLIS = 60_000L
+
+/** For a row that no other device of the shop knows yet. Beyond what any of them counts to, and exact in every JSON reader. */
+private fun distantId() = kotlin.random.Random.nextLong(1L shl 31, 1L shl 53)
 
 /**
  * The seller's data layer, the same on every platform. The platform module provides the AppDatabase, the settings
@@ -128,7 +139,9 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
     single {
         com.trader.core.data.repository.RemoteWriteJournal(get())
     }
-    single { com.trader.core.sync.SendingOrder() }
+    single { SendingOrder() }
+    single { Corrections(get(), get<DataStore<Preferences>>()) }
+    single { SaleNumbers(get(), get<DataStore<Preferences>>()) }
     single<ActivationRepository> {
         ActivationRepositoryImpl(
             get<DataStore<Preferences>>(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get(),
@@ -151,23 +164,26 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
     single<FreeRegistration> { FreeRegistrationImpl(get(), get<AppDatabase>().saleOutboxDao(), get(), { get<DeviceIdentity>() }, get()) }
     single { val activation = get<ActivationRepository>(); val quota = get<FreeQuota>()
         com.trader.salesmanager.sales.SaleCommands(get(), authorizedMerchant = { activation.getMerchantCode() },
-            allowNewSale = { merchant -> if (FreeUse.isFree(merchant)) quota.requireRoom() }) }
+            allowNewSale = { merchant -> if (FreeUse.isFree(merchant)) quota.requireRoom() }, numbers = get(), corrections = get()) }
     single<com.trader.core.domain.repository.SaleActions> { get<com.trader.salesmanager.sales.SaleCommands>() }
     single<com.trader.salesmanager.sales.outbox.OutboxTransport> { com.trader.salesmanager.sales.outbox.FirebaseOutboxTransport() }
     single { val activation = get<ActivationRepository>()
-        com.trader.salesmanager.sales.outbox.OutboxDispatcher(get(), get(), activation.observeMerchantCode(), { activation.getMerchantCode() }, order = get()) }
+        com.trader.salesmanager.sales.outbox.OutboxDispatcher(get(), get(), activation.observeMerchantCode(), { activation.getMerchantCode() }, order = get(),
+            numbers = get(), corrections = get(), longestPauseMillis = LONGEST_PAUSE_MILLIS) }
     single<CustomerRepository> {
         val sales = inject<TransactionRepository>()
-        CustomerRepositoryImpl(get(), get(), get(), get(), journal = get(), sendMovedSales = { sales.value.syncPendingTransactions() })
+        CustomerRepositoryImpl(get(), get(), get(), get(), journal = get(), sendMovedSales = { sales.value.syncPendingTransactions() },
+            newId = ::distantId)
     }
     single<TransactionRepository> {
-        TransactionRepositoryImpl(get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get())
+        TransactionRepositoryImpl(get(), get(), get(), get(), get(), get(), get(), get(), get(), outboxDatabase = get(), numbers = get(),
+            takenBack = get<SendingOrder>().takenBack)
     }
     single<PaymentMethodRepository> {
-        PaymentMethodRepositoryImpl(get(), get(), get(), get(), get(), journal = get())
+        PaymentMethodRepositoryImpl(get(), get(), get(), get(), get(), journal = get(), newId = ::distantId)
     }
     single<CashBoxRepository> {
-        CashBoxRepositoryImpl(get(), get(), get(), get(), get(), get(), order = get())
+        CashBoxRepositoryImpl(get(), get(), get(), get(), get(), get(), order = get(), corrections = get())
     }
     single<ChatRepository> {
         ChatRepositoryImpl(get())
@@ -176,7 +192,7 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
         MerchantStatusRepositoryImpl()
     }
     single<ProductRepository> {
-        ProductRepositoryImpl(get(), get(), get(), get(), get<ConnectivityStatus>(), useOutboxFence = true, order = get())
+        ProductRepositoryImpl(get(), get(), get(), get(), get<ConnectivityStatus>(), useOutboxFence = true, order = get(), corrections = get())
     }
     single<LowStockAlertRepository> {
         LowStockAlertRepositoryImpl(get(), get(), get())
@@ -192,7 +208,8 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
             NO_PINNED_MERCHANT,
             outboxDatabase = get(),
             activation = get(),
-            order = get()
+            order = get(),
+            corrections = get()
         )
     }
     single<InvoiceItemRepository> {
@@ -202,7 +219,8 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
             get(),
             NO_PINNED_MERCHANT,
             outboxDatabase = get(),
-            activation = get()
+            activation = get(),
+            takenBack = get<SendingOrder>().takenBack
         )
     }
     single<InventoryRepository> {
@@ -211,13 +229,14 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
             get(),
             get(),
             get(),
-            get()
+            get(),
+            corrections = get<Corrections>()
         )
     }
     single<ReturnRepository> {
         val commands = get<com.trader.salesmanager.sales.SaleCommands>()
         ReturnRepositoryImpl(get(), get(), get(), get(), NO_PINNED_MERCHANT, get(), get(),
-            outboxJournal = commands::journalReturn)
+            outboxJournal = commands::journalReturn, takenBack = get<SendingOrder>().takenBack)
     }
     single<com.trader.core.domain.repository.SessionRepository> {
         com.trader.core.data.repository.SessionRepositoryImpl(get())
@@ -247,6 +266,8 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
     }
 
     single {
+        val dispatcher = get<com.trader.salesmanager.sales.outbox.OutboxDispatcher>()
+        val activation = get<ActivationRepository>()
         SyncCoordinator(
             networkMonitor = get(),
             stockRepository = get(),
@@ -254,7 +275,9 @@ val sellerDataModule: Module get() = module { // a new one for each graph: a mod
             cashBoxRepository = get(),
             transactionRepository = get(),
             returnRepository = get(),
-            queued = get<AppDatabase>().saleOutboxDao().observeOutstanding()
+            queued = get<AppDatabase>().saleOutboxDao().observeOutstanding(),
+            sendQueued = { dispatcher.hurry(activation.getMerchantCode()) },
+            waiting = get<SyncStatusObserver>().unsyncedItems.map { items -> items.any { it.syncStatus != SyncStatus.CONFLICT } }
         )
     }
 

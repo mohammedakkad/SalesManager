@@ -1,5 +1,6 @@
 package com.trader.core.data.repository
 
+import com.trader.salesmanager.sales.outbox.Corrections
 import com.trader.core.data.local.dao.ProductDao
 import com.trader.core.data.local.dao.StockMovementDao
 import com.trader.core.data.local.entity.toEntity
@@ -26,7 +27,9 @@ class StockRepositoryImpl(
     private val outboxDatabase: com.trader.core.data.local.db.AppDatabase? = null,
     private val activation: com.trader.core.domain.repository.ActivationRepository? = null,
     private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val order: SendingOrder = SendingOrder()
+    private val order: SendingOrder = SendingOrder(),
+    /** With it several devices work in the shop, and every change without a sale goes through the queue. */
+    private val corrections: Corrections? = null
 ) : StockRepository {
 
     override fun getMovementsForProduct(productId: String, unitId: String): Flow<List<StockMovement>> =
@@ -61,6 +64,7 @@ class StockRepositoryImpl(
     override suspend fun syncPendingMovements() {
         val merchantId = activation?.getMerchantCode() ?: this.merchantId
         if (activation != null && (merchantId.isBlank() || activation.getMerchantCode() != merchantId)) return
+        if (corrections != null) return corrections.adoptEarlierOnes(merchantId)
         if (outboxDatabase?.saleOutboxDao()?.hasOutstandingFor(merchantId) == true) return
         movementDao.getPending().forEach { entity ->
             if (activation != null && entity.merchantId != merchantId) return@forEach
@@ -140,10 +144,12 @@ class StockRepositoryImpl(
         require(delta.isFinite()) { "Stock adjustment must be finite" }
         val callerTransaction = outboxDatabase?.isInTransaction() == true
         suspend fun persistMovement(): StockMovement {
+            val unit = if (corrections == null) null else productDao.getUnit(unitId)
             val currentQty = productDao.getQuantity(unitId) ?: 0.0
             val sum = currentQty + delta
             require(currentQty.isFinite() && sum.isFinite()) { "Stock quantity must remain finite" }
-            val newQty = sum.coerceAtLeast(0.0)
+            // Two devices can sell the last piece at the same time. What is missing then stays missing until it is counted.
+            val newQty = if (delta > 0) sum else maxOf(sum, minOf(currentQty, 0.0))
             productDao.updateQuantity(unitId, newQty)
             val movement = StockMovement(
                 id = UUID.randomUUID().toString(),
@@ -156,8 +162,10 @@ class StockRepositoryImpl(
                 syncStatus = SyncStatus.PENDING
             )
             movementDao.insert(movement.toEntity())
+            if (relatedTransactionId == null) unit?.let { corrections?.stock(merchantId, it, movement.toEntity()) }
             return movement
         }
+        corrections?.adoptEarlierOnes(merchantId)
         // Seller supplies this database: serialize the read/modify/ledger write,
         // including standalone manual adjustments. Existing caller transactions nest.
         val movement = if (outboxDatabase != null) {
@@ -166,7 +174,7 @@ class StockRepositoryImpl(
             persistMovement()
         }
 
-        if (!callerTransaction) syncScope.launch {
+        if (!callerTransaction && corrections == null) syncScope.launch {
             if (activation != null && (merchantId.isBlank() || activation.getMerchantCode() != merchantId)) return@launch
             if (outboxDatabase?.saleOutboxDao()?.hasOutstandingFor(merchantId) == true || relatedTransactionId?.let { outboxDatabase?.saleOutboxDao()?.manages(it) } == true) return@launch
             runCatching { remote.uploadMovement(merchantId, movement) }

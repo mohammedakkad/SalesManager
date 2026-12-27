@@ -36,6 +36,12 @@ interface CashBoxMovementDao {
     @Query("UPDATE cash_box_movements SET syncStatus = 'SYNCED' WHERE id = :id")
     suspend fun markSynced(id: String)
 
+    @Query("DELETE FROM cash_box_movements WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE cash_box_movements SET relatedTransactionId = :new WHERE relatedTransactionId = :old")
+    suspend fun renumber(old: Long, new: Long)
+
     @Query("DELETE FROM cash_box_movements WHERE cashBoxId = :cashBoxId")
     suspend fun deleteByCashBoxId(cashBoxId: String)
 

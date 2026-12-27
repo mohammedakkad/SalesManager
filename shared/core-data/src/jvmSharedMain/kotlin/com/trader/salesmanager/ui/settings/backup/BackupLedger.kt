@@ -1,5 +1,8 @@
 package com.trader.salesmanager.ui.settings.backup
 
+import com.trader.salesmanager.sales.outbox.OutboxDispatcher
+import com.trader.salesmanager.sales.outbox.Corrections
+import com.trader.salesmanager.sales.outbox.ConditionalProtocol
 import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.db.reserveTransactionIds
@@ -77,10 +80,16 @@ class BackupLedger(
         if (currentMerchant != null) require(merchantId.isNotBlank()) { "Merchant session ended" }
         database.inTransaction {
             val knownEvents = database.saleOutboxDao().all().associateBy { it.eventId }
+            // A counted stock or box is no sale: like the rows themselves, it may be older or missing in the backup.
+            val knownSales = knownEvents.filterValues { it.eventType != ConditionalProtocol.CORRECTION }
             val restoredEvents = payload.saleOutbox.orEmpty().associateBy { it.eventId }
             fun identity(event: com.trader.core.data.local.entity.SaleOutboxEntity) = event.copy(state="PENDING",retryCount=0,nextAttemptAt=0,
                 leaseOwner=null,leaseExpiresAt=null,updatedAt=0,acknowledgedAt=null,remoteReceipt=null,lastError=null)
-            require(knownEvents.all { (id,event) -> restoredEvents[id]?.let { identity(it)==identity(event) } == true }) {
+            // The same event before or after an update of the application, or before its sale got another number.
+            fun sameInAnotherForm(left: com.trader.core.data.local.entity.SaleOutboxEntity, right: com.trader.core.data.local.entity.SaleOutboxEntity) =
+                (left.payloadVersion != right.payloadVersion || left.aggregateId != right.aggregateId) &&
+                    identity(left.copy(payloadVersion=right.payloadVersion,aggregateId=right.aggregateId,payload=right.payload)) == identity(right)
+            require(knownSales.all { (id,event) -> restoredEvents[id]?.let { identity(it)==identity(event) || sameInAnotherForm(it,event) } == true }) {
                 "Backup would discard or rewrite known sale synchronization history; reconcile before restoring"
             }
             val latest = payload.saleOutbox.orEmpty().groupBy { it.merchantId to it.aggregateId }.mapValues { (_,events) -> events.maxOf { it.aggregateRevision } }
@@ -172,7 +181,9 @@ class BackupLedger(
             payload.saleOutbox.orEmpty().forEach { event ->
                 val known = knownEvents[event.eventId]
                 val conflict = event.state=="CONFLICTING" || known?.state=="CONFLICTING"
-                val historicalAck = event.aggregateRevision != latest[event.merchantId to event.aggregateId] &&
+                // What it did to the stock and the money was taken back before the backup was made. It must not be tried again.
+                val gaveWay = event.state=="ACKNOWLEDGED" && event.remoteReceipt==OutboxDispatcher.SUPERSEDED
+                val historicalAck = gaveWay || event.aggregateRevision != latest[event.merchantId to event.aggregateId] &&
                     (event.state=="ACKNOWLEDGED" || known?.state=="ACKNOWLEDGED")
                 val state = when { conflict -> "CONFLICTING"; historicalAck -> "ACKNOWLEDGED"; else -> "PENDING" }
                 database.saleOutboxDao().insert(event.copy(leaseOwner=null,leaseExpiresAt=null,state=state,
@@ -188,6 +199,7 @@ class BackupLedger(
             if (highestId > 0) database.reserveTransactionIds(highestId)
             transactionDao.recalculateHasItems()
         }
+        Corrections.restored()
     }
 
     private companion object { const val HIGHEST_ID = 1L shl 53 }

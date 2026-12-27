@@ -1,5 +1,10 @@
 package com.trader.core.data.remote.contract
 
+import android.app.Application
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.firestore.FirebaseFirestore
 import com.trader.core.data.remote.DesktopFirebase
 import com.trader.core.data.remote.DesktopFirebaseConfig
 import java.io.File
@@ -56,7 +61,7 @@ class Relay(private val port: Int, private val target: Int) {
                 // The RTDB handshake names the emulator's own port; without this the SDK reconnects around the relay.
                 if (rewrite) {
                     val at = String(buffer, 0, count, Charsets.ISO_8859_1).indexOf("127.0.0.1:$RTDB")
-                    if (at >= 0) "$RTDB_RELAY".toByteArray().copyInto(buffer, at + "127.0.0.1:".length)
+                    if (at >= 0) "$port".toByteArray().copyInto(buffer, at + "127.0.0.1:".length)
                 }
                 to.getOutputStream().write(buffer, 0, count)
                 to.getOutputStream().flush()
@@ -66,6 +71,12 @@ class Relay(private val port: Int, private val target: Int) {
             runCatching { from.close() }; runCatching { to.close() }
         }
     }
+}
+
+/** What one device uses to reach the server: its own SDK objects with their own cache, and its own network that can fail alone. */
+class Connection(val database: FirebaseDatabase, val firestore: FirebaseFirestore, private val relays: List<Relay>) {
+    fun cut() = relays.forEach { it.cut() }
+    fun restore() = relays.forEach { it.restore() }
 }
 
 /** The "other device": talks to the emulators directly as their administrator, bypassing relay and rules. */
@@ -110,5 +121,24 @@ object Emulator {
             DesktopFirebaseConfig(PROJECT, "1:1:android:1", "fake-key", "http://127.0.0.1:$RTDB_RELAY?ns=$NAMESPACE"),
             directory, firestoreEmulator = "127.0.0.1" to FIRESTORE_RELAY,
         )
+    }
+
+    /** The SDK of the application, once [startSdk] was called. */
+    val first by lazy { Connection(FirebaseDatabase.getInstance(), FirebaseFirestore.getInstance(), listOf(rtdbRelay, firestoreRelay)) }
+
+    /** Another SDK in the same process: nothing of the first one's connection or cache reaches it. */
+    val second by lazy { another("second", 19200, 18280) }
+    val third by lazy { another("third", 19300, 18380) }
+
+    private fun another(name: String, rtdbRelay: Int, firestoreRelay: Int): Connection {
+        val relays = listOf(Relay(rtdbRelay, RTDB), Relay(firestoreRelay, FIRESTORE)).onEach { it.restore() }
+        val app = FirebaseApp.initializeApp(
+            Application(),
+            FirebaseOptions.Builder().setProjectId(PROJECT).setApplicationId("1:1:android:$name").setApiKey("fake-key")
+                .setDatabaseUrl("http://127.0.0.1:$rtdbRelay?ns=$NAMESPACE").build(),
+            name,
+        )
+        val firestore = FirebaseFirestore.getInstance(app).apply { useEmulator("127.0.0.1", firestoreRelay) }
+        return Connection(FirebaseDatabase.getInstance(app).apply { setPersistenceEnabled(true) }, firestore, relays)
     }
 }

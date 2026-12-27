@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
@@ -31,7 +32,8 @@ class ReturnRepositoryImpl(
     private val activationRepo: ActivationRepository, // ✅ Added for Realtime Sync
     private val sync: FirebaseSyncService,
     private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val outboxJournal: (suspend (ReturnInvoice, List<ReturnItem>, suspend () -> ReturnInvoice) -> ReturnInvoice)? = null
+    private val outboxJournal: (suspend (ReturnInvoice, List<ReturnItem>, suspend () -> ReturnInvoice) -> ReturnInvoice)? = null,
+    private val takenBack: Flow<*> = emptyFlow<Unit>()
 ) : ReturnRepository {
 
     private val dao = db.returnDao()
@@ -48,6 +50,8 @@ class ReturnRepositoryImpl(
                 .distinctUntilChanged()
                 .collectLatest { code ->
                     if (code.isBlank() || (outboxJournal == null && code != merchantId)) return@collectLatest
+                    if (outboxJournal != null) return@collectLatest sync.observeReturnInvoices(code).recoverSellerRealtime()
+                        .receiveEach(db.saleOutboxDao().observeOutstanding(), takenBack) { receive(code, it) }
                     sync.observeReturnInvoices(code).recoverSellerRealtime().collect { remoteReturns ->
                         val remoteIds = remoteReturns.map { it.first.id }.toSet()
 
@@ -55,7 +59,6 @@ class ReturnRepositoryImpl(
                         remoteReturns.forEach { (invoice, items) ->
                             try {
                               db.inTransaction {
-                                if (outboxJournal != null && db.saleOutboxDao().manages(invoice.originalTransactionId)) return@inTransaction
                                 dao.mergeRemoteReturn(
                                     invoice.copy(syncStatus = SyncStatus.SYNCED).toEntity(),
                                     items.map { it.toEntity() }
@@ -70,16 +73,30 @@ class ReturnRepositoryImpl(
 
                         // 2. Cleanup locally deleted remote records
                         val localIds = dao.getAllReturnIds()
-                        localIds.forEach { localId -> db.inTransaction {
-                            val aggregateId = dao.getById(localId)?.originalTransactionId
-                            if (outboxJournal == null || aggregateId == null || !db.saleOutboxDao().manages(aggregateId)) {
-                                if (localId !in remoteIds) dao.deleteReturnInvoiceById(localId)
-                            }
-                        } }
+                        localIds.forEach { localId -> if (localId !in remoteIds) dao.deleteReturnInvoiceById(localId) }
 
                     }
                 }
         }
+    }
+
+    /** True: some belong to a sale with a queued change, and have to be looked at again. */
+    private suspend fun receive(code: String, list: List<Pair<ReturnInvoice, List<ReturnItem>>>): Boolean = db.inTransaction {
+        if (sync.isOutdated(list)) return@inTransaction false
+        val waiting = db.saleOutboxDao().queued(code).mapTo(HashSet()) { it.aggregateId }
+        val here = dao.getAllInvoicesOnce().associateBy { it.id }
+        var later = false
+        list.forEach { (invoice, items) ->
+            val row = invoice.copy(syncStatus = SyncStatus.SYNCED).toEntity()
+            when {
+                invoice.originalTransactionId in waiting -> later = true
+                row != here[row.id] -> dao.mergeRemoteReturn(row, items.map { it.toEntity() })
+            }
+        }
+        val there = list.mapTo(HashSet()) { it.first.id }
+        here.values.filter { it.id !in there && it.originalTransactionId !in waiting && it.syncStatus == SyncStatus.SYNCED.name }
+            .forEach { dao.deleteReturnInvoiceById(it.id) }
+        later
     }
 
     override suspend fun processReturn(

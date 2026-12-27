@@ -1,5 +1,7 @@
 package com.trader.core.data.remote
 
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.trader.core.domain.free.FreeUse
@@ -9,8 +11,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.tasks.await
 
-class ProductFirestoreService : ProductRemote {
-    private val db = FirebaseFirestore.getInstance()
+class ProductFirestoreService(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) : ProductRemote {
     private fun merchantRef(merchantId: String) =
     db.collection("merchants").document(merchantId)
 
@@ -36,6 +37,36 @@ class ProductFirestoreService : ProductRemote {
         // A transaction fails without a connection. A plain write would wait on the disk and arrive after later sales,
         // with the stock from before them.
         answered { db.runTransaction { it.set(row, unit.toMap()); true }.await() }
+    }
+
+    /**
+     * The product and the details of its units in one step. The stock belongs to every device of the shop and arrives with
+     * the sales and corrections, so [units] bring theirs only where the server does not have the unit. Returns the stock
+     * that the server has.
+     */
+    suspend fun uploadProductWithUnits(merchantId: String, product: Product, units: List<ProductUnit>): Map<String, Double> {
+        if (FreeUse.isFree(merchantId)) return units.associate { it.id to it.quantityInStock }
+        val row = merchantRef(merchantId).collection("products").document(product.id)
+        val rows = units.associateWith { unitsRef(merchantId, product.id).document(it.id) }
+        return answered {
+            db.runTransaction { transaction ->
+                val there = rows.mapValues { (_, document) -> transaction.get(document) }
+                there.forEach { (unit, now) ->
+                    if (now.exists()) transaction.update(now.reference, unit.toMap() - "quantityInStock") else transaction.set(now.reference, unit.toMap())
+                }
+                transaction.set(row, product.toMap())
+                there.entries.associate { (unit, now) -> unit.id to (now.getDouble("quantityInStock") ?: unit.quantityInStock) }
+            }.await()
+        }
+    }
+
+    /** The other devices watch the products, not each of their units. */
+    suspend fun deleteUnits(merchantId: String, productId: String, unitIds: Collection<String>) {
+        if (FreeUse.isFree(merchantId)) return
+        db.batch().apply {
+            unitIds.forEach { delete(unitsRef(merchantId, productId).document(it)) }
+            update(merchantRef(merchantId).collection("products").document(productId), "updatedAt", FieldValue.increment(1))
+        }.commit().await()
     }
 
     override suspend fun deleteProduct(merchantId: String, productId: String) {
@@ -124,10 +155,19 @@ class ProductFirestoreService : ProductRemote {
     // ✅ جلب وحدات منتج معين من subcollection
     override suspend fun fetchUnitsForProduct(merchantId: String, productId: String): List<ProductUnit> {
         if (FreeUse.isFree(merchantId)) return emptyList()
-        val documents = unitsRef(merchantId, productId).get().await().documents
+        return units(unitsRef(merchantId, productId).get().await())
+    }
+
+    /** Never from the disk: the stock there is from the last time that somebody asked. */
+    suspend fun fetchCurrentUnits(merchantId: String, productId: String): List<ProductUnit> {
+        if (FreeUse.isFree(merchantId)) return emptyList()
+        return units(answered { unitsRef(merchantId, productId).get(Source.SERVER).await() })
+    }
+
+    private fun units(rows: QuerySnapshot): List<ProductUnit> {
         // Reject a malformed monetary/stock snapshot as a whole. Dropping only one
         // unit could make reconciliation interpret that missing row as a deletion.
-        return documents.mapNotNull { doc ->
+        return rows.documents.mapNotNull { doc ->
             val d = doc.data ?: return@mapNotNull null
             val parent = d["productId"] as? String ?: return@mapNotNull null
             fun number(field: String): Double {

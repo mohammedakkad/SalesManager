@@ -58,11 +58,17 @@ interface ProductDao {
     @Query("DELETE FROM products WHERE id = :id")
     suspend fun deleteProduct(id: String)
 
+    @Query("SELECT COUNT(*) FROM products WHERE syncStatus = 'PENDING'")
+    fun observePendingCount(): Flow<Int>
+
     @Query("SELECT * FROM products WHERE syncStatus = 'PENDING'")
     suspend fun getPendingProducts(): List<ProductEntity>
 
     @Query("UPDATE products SET syncStatus = 'SYNCED' WHERE id = :id")
     suspend fun markProductSynced(id: String)
+
+    @Query("UPDATE products SET syncStatus = 'PENDING' WHERE id = :id")
+    suspend fun markProductPending(id: String)
 
     /** The server has [snapshot] now. A row that was changed while it was sent still waits. */
     @Transaction
@@ -131,6 +137,14 @@ interface ProductDao {
 
     @Query("UPDATE product_units SET quantityInStock = :qty, updatedAt = :now, syncStatus = 'PENDING' WHERE id = :unitId")
     suspend fun updateQuantity(unitId: String, qty: Double, now: Long = currentTimeMillis())
+
+    /** As the server has it, with what is still queued here. The row was not changed on this device, so its time stays. */
+    @Query("UPDATE product_units SET quantityInStock = :quantity, syncStatus = :status WHERE id = :unitId")
+    suspend fun receiveQuantity(unitId: String, quantity: Double, status: String)
+
+    /** Every sent change of its stock raises the product on the server by one: this one was made here, there is nothing to fetch. */
+    @Query("UPDATE products SET updatedAt = updatedAt + 1 WHERE id = :productId AND syncStatus = 'SYNCED'")
+    suspend fun countOwnChange(productId: String)
 
     @Query("SELECT quantityInStock FROM product_units WHERE id = :unitId")
     suspend fun getQuantity(unitId: String): Double?

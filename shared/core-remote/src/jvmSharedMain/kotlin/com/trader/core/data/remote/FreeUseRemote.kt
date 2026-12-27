@@ -1,5 +1,6 @@
 package com.trader.core.data.remote
 
+import kotlinx.coroutines.flow.conflate
 import com.trader.core.domain.free.FreeUse
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.ProducerScope
@@ -12,4 +13,4 @@ import kotlinx.coroutines.flow.flow
  * deleted", so that listener stays silent instead.
  */
 internal fun <T> listenTo(merchant: String, block: suspend ProducerScope<T>.() -> Unit): Flow<T> =
-    if (FreeUse.isFree(merchant)) flow { awaitCancellation() } else callbackFlow(block)
+    if (FreeUse.isFree(merchant)) flow { awaitCancellation() } else callbackFlow(block).conflate() // each value is the whole state

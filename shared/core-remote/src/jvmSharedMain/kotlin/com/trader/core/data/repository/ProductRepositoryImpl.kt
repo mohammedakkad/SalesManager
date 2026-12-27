@@ -1,5 +1,14 @@
 package com.trader.core.data.repository
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Semaphore
+import java.util.concurrent.atomic.AtomicBoolean
+import com.trader.salesmanager.sales.outbox.unitPath
+import com.trader.salesmanager.sales.outbox.receiveStock
+import com.trader.salesmanager.sales.outbox.exactSum
+import com.trader.salesmanager.sales.outbox.WaitingChanges
+import com.trader.salesmanager.sales.outbox.Corrections
 import com.trader.core.data.local.dao.ProductDao
 import com.trader.core.data.local.dao.ProductWithUnitsRelation
 import com.trader.core.data.local.entity.toEntity
@@ -30,10 +39,13 @@ class ProductRepositoryImpl(
     private val networkMonitor: ConnectivityStatus,
     private val useOutboxFence: Boolean = false,
     private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val order: SendingOrder = SendingOrder()
+    private val order: SendingOrder = SendingOrder(),
+    /** With it several devices work in the shop: a new quantity goes through the queue, and what others change arrives. */
+    private val corrections: Corrections? = null
 ) : ProductRepository {
 
     private val removed = RemovedRows<String>()
+    private val waitingChanges = WaitingChanges(database)
 
     init {
         startRealtimeSync()
@@ -54,6 +66,12 @@ class ProductRepositoryImpl(
         if (useOutboxFence) syncScope.launch {
             database.saleOutboxDao().observeOutstanding().map { it == 0 }.distinctUntilChanged().drop(1).filter { it }.collect { syncPendingProducts() }
         }
+        // The network can be there before the server is, and then nothing tells that sending works again.
+        if (corrections != null) syncScope.launch {
+            dao.observePendingCount().distinctUntilChanged().collectLatest { count ->
+                while (count > 0) { delay(RETRY_MILLIS); syncPendingProducts() }
+            }
+        }
     }
 
     private fun startRealtimeSync() {
@@ -64,6 +82,7 @@ class ProductRepositoryImpl(
                 code ->
                 if (code.isBlank()) return@collectLatest
                 removed.startOver()
+                if (corrections != null) return@collectLatest receiveAll(code, corrections)
                 remote.observeProducts(code).recoverSellerRealtime().collect {
                     remoteProducts ->
                   coroutineScope {
@@ -103,6 +122,52 @@ class ProductRepositoryImpl(
                 }
             }
         }
+    }
+
+    private suspend fun receiveAll(code: String, corrections: Corrections) {
+        corrections.adoptEarlierOnes(code)
+        val reading = Semaphore(8)
+        remote.observeProducts(code).recoverSellerRealtime().receiveEach(database.saleOutboxDao().observeOutstanding()) { list ->
+            val waits = AtomicBoolean()
+            coroutineScope {
+                list.forEach { product -> launch { reading.withPermit { if (!receive(code, product)) waits.set(true) } } }
+            }
+            waits.get()
+        }
+    }
+
+    /**
+     * Every change of a product or its stock gives the product another time, so an equal one means that there is nothing
+     * new. The stock is what the server has together with what is still queued here. False: it has to be looked at again.
+     */
+    private suspend fun receive(code: String, product: Product): Boolean {
+        if (dao.getById(product.id)?.product?.updatedAt == product.updatedAt) return true
+        val before = database.inTransaction { waitingChanges.of(code) }
+        val units = try {
+            remote.fetchCurrentUnits(code, product.id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
+        var taken = true
+        removed.receive(product.id) { database.inTransaction {
+            if (activationRepo.getMerchantCode() != code) return@inTransaction
+            val waiting = waitingChanges.of(code)
+            if (!waiting.isStill(before) || units.any { waiting.isUnsure(unitPath(product.id, it.id)) }) { taken = false; return@inTransaction }
+            val local = dao.getById(product.id)?.product
+            when {
+                // Its new name or price is on the way and will replace what the server has. Only the stock is newer there.
+                local?.syncStatus == SyncStatus.PENDING.name -> units.forEach { database.receiveStock(it.id, it.quantityInStock, waiting) }
+                units.isNotEmpty() -> database.upsertProductWithUnitsAndClean(product.toEntity(), units.map {
+                    it.copy(quantityInStock = exactSum(it.quantityInStock, waiting.stock[it.id] ?: 0.0),
+                        syncStatus = if (it.id in waiting.stock) SyncStatus.PENDING else SyncStatus.SYNCED).toEntity()
+                })
+                // An earlier version of the application sends the product first. Its units follow without another sign.
+                local == null -> { dao.insertProduct(product.copy(updatedAt = 0).toEntity()); taken = false }
+            }
+        } }
+        return taken
     }
 
     private suspend fun merchantId(): String = activationRepo.getMerchantCode()
@@ -184,20 +249,26 @@ class ProductRepositoryImpl(
             )
         }
 
-        database.upsertProductWithUnitsAndClean(
-            productToSave.toEntity(),
-            unitsToSave.map {
-                it.toEntity()
-            }
-        )
+        corrections?.adoptEarlierOnes(mid)
+        database.inTransaction {
+            val before = if (corrections == null) emptyList() else dao.getUnitsForProduct(id)
+            database.upsertProductWithUnitsAndClean(
+                productToSave.toEntity(),
+                unitsToSave.map {
+                    it.toEntity()
+                }
+            )
+            before.forEach { corrections?.stock(mid, it, null) }
+        }
 
         // ✅ كل صف يُعلَّم كمتزامن فور رفعه، فيختفي badge "جاري مزامنة" دون انتظار البقية
         syncInBackground(mid) {
             sendProduct(mid, id)
-            unitsToSave.forEach { sendUnit(mid, it.id) }
+            if (corrections == null) unitsToSave.forEach { sendUnit(mid, it.id) }
         }
         if (deletedUnitIds.isNotEmpty()) deleteInBackground(mid) {
-            deletedUnitIds.forEach {
+            if (corrections != null) remote.deleteUnits(mid, id, deletedUnitIds)
+            else deletedUnitIds.forEach {
                 unitId ->
                 try {
                     remote.deleteUnit(mid, unitId, id)
@@ -264,20 +335,36 @@ class ProductRepositoryImpl(
     override suspend fun syncPendingProducts() {
         val mid = merchantId()
         if (mid.isEmpty()) return
-        if (useOutboxFence && database.saleOutboxDao().hasOutstandingFor(mid)) return
+        if (useOutboxFence && corrections == null && database.saleOutboxDao().hasOutstandingFor(mid)) return
 
         dao.getPendingProducts().forEach {
             try { sendProduct(mid, it.id) } catch (_: Exception) {}
         }
+        if (corrections != null) return
         dao.getPendingUnits().forEach {
             try { sendUnit(mid, it.id) } catch (_: Exception) {}
         }
     }
 
     private suspend fun sendProduct(merchant: String, id: String) = send(merchant) {
+        if (corrections != null) return@send sendProductWithUnits(merchant, id)
         val row = dao.getById(id)?.product ?: return@send
         remote.uploadProduct(merchant, row.toDomain().copy(syncStatus = SyncStatus.SYNCED))
         dao.finishProductUpload(row)
+    }
+
+    private suspend fun sendProductWithUnits(merchant: String, id: String) {
+        val (row, waiting) = database.inTransaction { dao.getById(id) to waitingChanges.of(merchant) }
+        if (row == null || row.product.syncStatus == SyncStatus.SYNCED.name) return
+        // Whoever has a new unit first tells the server its stock without what is still queued.
+        val stock = remote.uploadProductWithUnits(merchant, row.product.toDomain().copy(syncStatus = SyncStatus.SYNCED), row.units.map {
+            it.toDomain().copy(quantityInStock = exactSum(it.quantityInStock, -(waiting.stock[it.id] ?: 0.0)), syncStatus = SyncStatus.SYNCED)
+        })
+        database.inTransaction {
+            dao.finishProductUpload(row.product)
+            val left = waitingChanges.of(merchant)
+            if (left.isStill(waiting)) stock.forEach { (unit, quantity) -> database.receiveStock(unit, quantity, left) }
+        }
     }
 
     private suspend fun sendUnit(merchant: String, id: String) = send(merchant) {
@@ -286,9 +373,12 @@ class ProductRepositoryImpl(
         dao.finishUnitUpload(row)
     }
 
-    /** What is not sent keeps waiting in its row, for [syncPendingProducts]. */
+    /**
+     * What is not sent keeps waiting in its row, for [syncPendingProducts]. Without [corrections] the row brings the whole
+     * stock, and has to wait for the queued sales.
+     */
     private suspend fun send(merchant: String, row: suspend () -> Unit) = order.alone {
-        if (!useOutboxFence || (merchantId() == merchant && !database.saleOutboxDao().hasOutstandingFor(merchant))) row()
+        if (!useOutboxFence || (merchantId() == merchant && (corrections != null || !database.saleOutboxDao().hasOutstandingFor(merchant)))) row()
     }
 
     private fun syncInBackground(merchant: String, block: suspend () -> Unit) {
@@ -317,4 +407,6 @@ class ProductRepositoryImpl(
             it.toDomain()
         }
     )
+
+    private companion object { const val RETRY_MILLIS = 30_000L }
 }

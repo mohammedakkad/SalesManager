@@ -18,7 +18,8 @@ class InventoryRepositoryImpl(
     private val productDao: ProductDao,
     private val stockRepo: StockRepository,
     private val merchant: MerchantContext,
-    private val database: AppDatabase
+    private val database: AppDatabase,
+    private val corrections: CorrectionGroup? = null
 ) : InventoryRepository {
 
     override fun getActiveSession(): Flow<InventorySession?> =
@@ -66,7 +67,12 @@ class InventoryRepositoryImpl(
         inventoryDao.updateSessionItem(stored.copy(actualQuantity = item.actualQuantity))
     }
 
-    override suspend fun finishSession(sessionId: String) = database.inTransaction {
+    /** The whole count reaches the server in one piece. */
+    override suspend fun finishSession(sessionId: String) {
+        if (corrections == null) finish(sessionId) else corrections.together(merchant.currentCode()) { finish(sessionId) }
+    }
+
+    private suspend fun finish(sessionId: String) = database.inTransaction {
         val session = ownedSession(sessionId)
         if (session.status == InventoryStatus.FINISHED.name) return@inTransaction
         require(session.status == InventoryStatus.IN_PROGRESS.name) { "Invalid inventory session status" }

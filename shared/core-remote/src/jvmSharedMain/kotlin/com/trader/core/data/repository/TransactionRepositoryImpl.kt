@@ -1,5 +1,7 @@
 package com.trader.core.data.repository
 
+import com.trader.salesmanager.sales.SaleNumbers
+import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.db.isInTransaction
 import com.trader.core.data.local.dao.*
@@ -15,7 +17,6 @@ import com.trader.core.domain.repository.TransactionRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import com.trader.core.domain.model.SyncStatus
-import kotlinx.coroutines.delay
 
 
 class TransactionRepositoryImpl(
@@ -29,7 +30,9 @@ class TransactionRepositoryImpl(
     private val cashBoxRepo: CashBoxRepository,
     private val returnDao: ReturnDao,
     private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val outboxDatabase: com.trader.core.data.local.db.AppDatabase? = null
+    private val outboxDatabase: AppDatabase? = null,
+    private val numbers: SaleNumbers? = null,
+    private val takenBack: Flow<*> = emptyFlow<Unit>()
 ) : TransactionRepository {
 
 
@@ -44,37 +47,93 @@ class TransactionRepositoryImpl(
      *      then starts the realtime Firebase listener.
      * If the user deactivates (code → ""), the sync collector is cancelled automatically.
      */
-    private suspend fun localFence(body: suspend () -> Unit) {
-        if (outboxDatabase == null) body() else outboxDatabase.inTransaction { body() }
-    }
-
     private fun startRealtimeSync() {
         syncScope.launch {
             activationRepo.observeMerchantCode().distinctUntilChanged().collectLatest { merchant ->
                 if (merchant.isBlank()) return@collectLatest
+                if (outboxDatabase != null) return@collectLatest receiveAll(merchant, outboxDatabase)
                 sync.observeTransactions(merchant).recoverSellerRealtime().collect { list ->
-                    list.forEach { remote -> localFence {
-                        if (outboxDatabase?.saleOutboxDao()?.manages(remote.id) != true) {
-                            val existing = transactionDao.getTransactionById(remote.id)
-                            if (existing == null || existing.syncStatus == SyncStatus.SYNCED.name) {
-                                try { transactionDao.insertTransaction(TransactionEntity.fromDomain(remote.copy(syncStatus = SyncStatus.SYNCED))) }
-                                catch (missingParent: android.database.sqlite.SQLiteConstraintException) { /* A later customer snapshot can resolve this. */ }
-                            }
+                    list.forEach { remote ->
+                        val existing = transactionDao.getTransactionById(remote.id)
+                        if (existing == null || existing.syncStatus == SyncStatus.SYNCED.name) {
+                            try { transactionDao.insertTransaction(TransactionEntity.fromDomain(remote.copy(syncStatus = SyncStatus.SYNCED))) }
+                            catch (missingParent: android.database.sqlite.SQLiteConstraintException) { /* A later customer snapshot can resolve this. */ }
                         }
-                    } }
+                    }
                     val remoteIds = list.map { it.id }.toSet()
-                    transactionDao.getAllIds().filter { it !in remoteIds }.forEach { id -> localFence {
-                        if (outboxDatabase?.saleOutboxDao()?.manages(id) != true) {
-                            val local = transactionDao.getTransactionById(id)
-                            if (local?.syncStatus == SyncStatus.SYNCED.name) {
-                                if (outboxDatabase != null) transactionDao.markConflicting(id)
-                                else deleteTransactionLocally(local.enrich(), syncRemote = false)
-                            }
-                        }
-                    } }
+                    transactionDao.getAllIds().filter { it !in remoteIds }.forEach { id ->
+                        val local = transactionDao.getTransactionById(id)
+                        if (local?.syncStatus == SyncStatus.SYNCED.name) deleteTransactionLocally(local.enrich(), syncRemote = false)
+                    }
                 }
             }
         }
+    }
+
+    /** A sale that waits for its customer is taken over once the customer is here, one with a queued change once that is sent. */
+    private suspend fun receiveAll(merchant: String, database: AppDatabase) = coroutineScope {
+        launch { removeOldLines(merchant, database) }
+        val again = merge(database.saleOutboxDao().observeOutstanding(), database.customerDao().getAllCustomers())
+        sync.observeTransactions(merchant).recoverSellerRealtime().receiveEach(again, takenBack) { list -> receive(merchant, database, list) }
+    }
+
+    /** Another device can take every line out of a sale. The list of all lines does not show that, because old sales are missing in it. */
+    private suspend fun removeOldLines(merchant: String, database: AppDatabase) {
+        val lines = database.invoiceItemDao()
+        val kept = HashSet<Long>()
+        lines.observeSalesWithOldLines().distinctUntilChanged().collectLatest { sales ->
+            var left = sales - kept
+            while (left.isNotEmpty()) {
+                left = left.filter { sale ->
+                    val without = try { sync.isSaleWithoutLines(merchant, sale) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { false }
+                    if (without == false) return@filter true // another change is on the way
+                    if (without == null) kept += sale else database.inTransaction {
+                        val row = transactionDao.getTransactionById(sale)
+                        if (row?.syncStatus == SyncStatus.SYNCED.name && !row.hasItems && database.saleOutboxDao().queued(merchant).none { it.aggregateId == sale }) lines.deleteForTransaction(sale)
+                    }
+                    false
+                }
+                if (left.isNotEmpty()) delay(30_000)
+            }
+        }
+    }
+
+    private suspend fun receive(merchant: String, database: AppDatabase, list: List<Transaction>): Boolean {
+        var later = false
+        val gone = database.inTransaction {
+            if (sync.isOutdated(list)) return@inTransaction emptyList()
+            val waiting = database.saleOutboxDao().queued(merchant).mapTo(HashSet()) { it.aggregateId }
+            val here = transactionDao.getAllOnce().associateBy { it.id }
+            val customers = customerDao.getAllOnce().mapTo(HashSet()) { it.id }
+            numbers?.received(merchant, list.map { it.id }.filter { it !in here && it !in waiting })
+            list.forEach { remote ->
+                val local = here[remote.id]
+                if (remote.id in waiting) { later = true; return@forEach }
+                val row = TransactionEntity.fromDomain(remote.copy(syncStatus = SyncStatus.SYNCED))
+                // One that was missing on the server is there again.
+                if (row == local || (local != null && local.syncStatus != SyncStatus.SYNCED.name && local.syncStatus != SyncStatus.CONFLICT.name)) return@forEach
+                if (row.customerId in customers) transactionDao.insertTransaction(row) else later = true
+            }
+            val there = list.mapTo(HashSet()) { it.id }
+            here.values.filter { it.id !in there && it.id !in waiting && it.syncStatus == SyncStatus.SYNCED.name }
+        }
+        gone.forEach { sale ->
+            // Only a deletion leaves a trace. Anything else is a loss on the server, and must not be repeated here.
+            val deleted = try { sync.isDeletedSale(merchant, sale.id) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { later = true; return@forEach }
+            database.inTransaction {
+                if (transactionDao.getTransactionById(sale.id) != sale || database.saleOutboxDao().queued(merchant).any { it.aggregateId == sale.id }) return@inTransaction
+                if (!deleted) return@inTransaction transactionDao.markConflicting(sale.id)
+                // The other device gave the goods and the money back, and both arrive as any stock and money do.
+                returnDao.deleteForTransaction(sale.id)
+                database.invoiceItemDao().deleteForTransaction(sale.id)
+                transactionDao.deleteById(sale.id)
+            }
+        }
+        return later
     }
 
     private suspend fun code() = activationRepo.getMerchantCode()

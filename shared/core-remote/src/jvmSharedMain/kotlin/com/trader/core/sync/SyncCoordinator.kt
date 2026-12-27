@@ -1,5 +1,8 @@
 package com.trader.core.sync
 
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
 import android.util.Log
 import com.trader.core.domain.repository.CashBoxRepository
 import com.trader.core.domain.repository.InvoiceItemRepository
@@ -37,7 +40,12 @@ class SyncCoordinator(
     private val returnRepository: ReturnRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** Number of queued sales. Corrected boxes, counted stock and moved sales wait until they are sent. */
-    private val queued: Flow<Int> = emptyFlow()
+    private val queued: Flow<Int> = emptyFlow(),
+    /** Sends the queued sales now, without the pause after an earlier failure. */
+    private val sendQueued: suspend () -> Unit = {},
+    /** Something is there that could be sent. */
+    private val waiting: Flow<Boolean> = emptyFlow(),
+    private val retryMillis: Long = 30_000
 ) : PendingSync {
     // SupervisorJob: فشل coroutine واحدة لا يُلغي الأخريات
 
@@ -58,6 +66,12 @@ class SyncCoordinator(
         scope.launch {
             queued.map { it == 0 }.distinctUntilChanged().drop(1).filter { it }.collect { syncAll() }
         }
+        // The network can be there before the server is, and then nothing tells that sending works again.
+        scope.launch {
+            combine(networkMonitor.isOnlineFlow, waiting) { online, some -> online && some }.distinctUntilChanged().collectLatest { retry ->
+                while (retry) { delay(retryMillis); syncAll() }
+            }
+        }
     }
 
     /**
@@ -66,6 +80,10 @@ class SyncCoordinator(
      * كل مهمة في coroutine مستقلة — فشل إحداهما لا يوقف الأخرى.
      */
     override suspend fun syncAll() {
+        scope.launch {
+            runCatching { sendQueued() }
+                .onFailure { Log.e("SyncCoordinator", "sendQueued failed", it) }
+        }
         scope.launch {
             runCatching { stockRepository.syncPendingMovements() }
                 .onFailure { Log.e("SyncCoordinator", "syncPendingMovements failed", it) }

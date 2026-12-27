@@ -1,5 +1,7 @@
 package com.trader.core.data.repository
 
+import com.trader.core.domain.model.SyncStatus
+import com.trader.core.data.local.db.AppDatabase
 import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.db.isInTransaction
 import com.trader.core.data.local.dao.InvoiceItemDao
@@ -10,6 +12,7 @@ import com.trader.core.data.remote.FirebaseSyncService
 import com.trader.core.domain.model.InvoiceItem
 import com.trader.core.domain.repository.InvoiceItemRepository
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
@@ -24,8 +27,9 @@ class InvoiceItemRepositoryImpl(
     private val remote: ProductFirestoreService,
     private val sync: FirebaseSyncService,
     private val merchantId: String,
-    private val outboxDatabase: com.trader.core.data.local.db.AppDatabase? = null,
-    private val activation: com.trader.core.domain.repository.ActivationRepository? = null
+    private val outboxDatabase: AppDatabase? = null,
+    private val activation: com.trader.core.domain.repository.ActivationRepository? = null,
+    private val takenBack: Flow<*> = emptyFlow<Unit>()
 ) : InvoiceItemRepository {
 
 
@@ -42,19 +46,35 @@ class InvoiceItemRepositoryImpl(
             (activation?.observeMerchantCode() ?: kotlinx.coroutines.flow.flowOf(merchantId))
                 .collectLatest { code ->
                     if (code.isBlank() || (activation == null && code != merchantId)) return@collectLatest
+                    if (outboxDatabase != null) return@collectLatest sync.observeInvoiceItems(code).recoverSellerRealtime()
+                        .receiveEach(outboxDatabase.saleOutboxDao().observeOutstanding(), takenBack) { receive(code, outboxDatabase, it) }
                     sync.observeInvoiceItems(code).recoverSellerRealtime().collect { items ->
                         items.forEach { item ->
                             if (activation != null && activation.getMerchantCode() != code) return@forEach
-                            if (outboxDatabase == null) dao.insertAll(listOf(item.toEntity()))
-                            else outboxDatabase.inTransaction {
-                                if (!outboxDatabase.saleOutboxDao().manages(item.transactionId)) dao.insertAll(listOf(item.toEntity()))
-                            }
+                            dao.insertAll(listOf(item.toEntity()))
                         }
                     }
                 }
           } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
           catch (error: Exception) { android.util.Log.e("InvoiceSync", "Legacy invoice listener stopped: ${error.javaClass.simpleName}") }
         }
+    }
+
+    /** True: some lines belong to a sale with a queued change, and have to be looked at again. */
+    private suspend fun receive(code: String, database: AppDatabase, list: List<InvoiceItem>): Boolean = database.inTransaction {
+        if ((activation != null && activation.getMerchantCode() != code) || sync.isOutdated(list)) return@inTransaction false
+        val waiting = database.saleOutboxDao().queued(code).mapTo(HashSet()) { it.aggregateId }
+        val here = dao.getAllOnce().associateBy { it.id }
+        val (queued, others) = list.partition { it.transactionId in waiting }
+        dao.insertAll(others.map { it.copy(syncStatus = SyncStatus.SYNCED).toEntity() }.filter { it != here[it.id] })
+        // A sale that another device edited has new lines instead of the old ones. One without any line on the server is
+        // from a time when only this device kept them. A sale can also be removed while an older list of lines is on the way.
+        val there = list.mapTo(HashSet()) { it.id }
+        val sales = others.mapTo(HashSet()) { it.transactionId }
+        val known = database.transactionDao().getAllIds().toHashSet() + waiting
+        here.values.filter { (it.transactionId in sales || it.transactionId !in known) && it.id !in there && it.syncStatus == SyncStatus.SYNCED.name }
+            .forEach { dao.deleteById(it.id) }
+        queued.isNotEmpty()
     }
 
     override suspend fun saveItems(items: List<InvoiceItem>) {

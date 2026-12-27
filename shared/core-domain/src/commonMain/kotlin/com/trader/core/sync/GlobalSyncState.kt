@@ -12,7 +12,9 @@ data class UnsyncedItem(
     val id: String,
     val type: UnsyncedItemType,
     val label: String,
-    val syncStatus: SyncStatus
+    val syncStatus: SyncStatus,
+    /** What the merchant has to know about it. */
+    val note: String? = null,
 )
 
 enum class UnsyncedItemType {

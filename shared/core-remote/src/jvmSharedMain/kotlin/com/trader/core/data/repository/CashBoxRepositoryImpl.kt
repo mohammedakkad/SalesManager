@@ -1,5 +1,8 @@
 package com.trader.core.data.repository
 
+import com.trader.salesmanager.sales.outbox.exactSum
+import com.trader.salesmanager.sales.outbox.WaitingChanges
+import com.trader.salesmanager.sales.outbox.Corrections
 import com.trader.core.data.local.db.inTransaction
 import com.trader.core.data.local.db.isInTransaction
 import com.trader.core.data.local.dao.CashBoxDao
@@ -34,10 +37,13 @@ class CashBoxRepositoryImpl(
     private val sync: FirebaseSyncService,
     private val activationRepo: ActivationRepository,
     private val syncScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val order: SendingOrder = SendingOrder()
+    private val order: SendingOrder = SendingOrder(),
+    /** With it several devices work in the shop: corrected money goes through the queue, and what others change arrives. */
+    private val corrections: Corrections? = null
 ) : CashBoxRepository {
 
     private val boxMutex = Mutex()
+    private val waitingChanges = WaitingChanges(database)
 
     init {
         startRealtimeSync()
@@ -54,6 +60,7 @@ class CashBoxRepositoryImpl(
                     if (merchantCode.isBlank()) return@collectLatest
                     // No server will ever send these boxes with their owner.
                     if (FreeUse.isFree(merchantCode)) boxMutex.withLock { dao.claimUnused(merchantCode) }
+                    if (corrections != null) return@collectLatest receiveAll(merchantCode, corrections)
                     coroutineScope {
                         launch {
                             sync.observeCashBoxes(merchantCode).recoverSellerRealtime().collect { list ->
@@ -91,6 +98,53 @@ class CashBoxRepositoryImpl(
                     }
                 }
         }
+    }
+
+    private suspend fun receiveAll(merchantCode: String, corrections: Corrections) = coroutineScope {
+        corrections.adoptEarlierOnes(merchantCode)
+        val queue = database.saleOutboxDao().observeOutstanding()
+        launch { sync.observeCashBoxes(merchantCode).recoverSellerRealtime().receiveEach(queue) { receiveBoxes(merchantCode, it) } }
+        launch { sync.observeCashBoxMovements(merchantCode).recoverSellerRealtime().receiveEach(queue) { receiveMovements(merchantCode, it) } }
+        Unit
+    }
+
+    /** The money is what the server has together with what is still queued here. True: some have to be looked at again. */
+    private suspend fun receiveBoxes(merchantCode: String, list: List<CashBox>): Boolean = database.inTransaction {
+        if (sync.isOutdated(list)) false else takeBoxes(merchantCode, list)
+    }
+
+    private suspend fun takeBoxes(merchantCode: String, list: List<CashBox>): Boolean {
+        val waiting = waitingChanges.of(merchantCode)
+        var later = false
+        list.forEach { remote ->
+            if (waiting.isUnsure("cash_boxes/${remote.id}")) { later = true; return@forEach }
+            val local = dao.getById(remote.id)
+            val queued = waiting.money[remote.id]
+            // Its payment method got another name here, and the server does not know it yet.
+            val renamed = local != null && queued == null && local.syncStatus != SyncStatus.SYNCED.name && local.paymentMethodName != remote.paymentMethodName
+            val row = CashBoxEntity.fromDomain(remote.copy(merchantId = merchantCode,
+                syncStatus = if (queued != null || renamed) SyncStatus.PENDING else SyncStatus.SYNCED))
+            val counted = if (queued != null && remote.initialBalanceSetAt == null) local else null
+            val received = row.copy(
+                currentBalance = exactSum(row.currentBalance, queued ?: 0.0),
+                paymentMethodName = if (renamed) local.paymentMethodName else row.paymentMethodName,
+                initialBalance = counted?.initialBalance ?: row.initialBalance,
+                initialBalanceSetAt = counted?.initialBalanceSetAt ?: row.initialBalanceSetAt)
+            if (received != local) dao.upsert(received)
+        }
+        return later
+    }
+
+    private suspend fun receiveMovements(merchantCode: String, list: List<CashBoxMovement>): Boolean = database.inTransaction {
+        if (sync.isOutdated(list)) return@inTransaction false
+        val here = movementDao.getAllOnce().associateBy { it.id }
+        var later = false
+        movementDao.insertAll(list.mapNotNull { remote ->
+            val row = CashBoxMovementEntity.fromDomain(remote.copy(merchantId = merchantCode, syncStatus = SyncStatus.SYNCED))
+            val local = here[row.id]
+            if (local != null && local.syncStatus != SyncStatus.SYNCED.name) { later = true; null } else row.takeIf { it != local }
+        })
+        later
     }
 
     private fun startAutoCreation() {
@@ -190,14 +244,21 @@ class CashBoxRepositoryImpl(
             syncStatus = SyncStatus.PENDING.name
         )
 
-        database.recordCashBoxBalanceChange(
-            boxId = boxId,
-            delta = delta,
-            absoluteBalance = absoluteBalance,
-            updatedAt = now,
-            movement = movement,
-            markAsInitial = markAsInitial
-        )
+        val merchantCode = if (corrections != null && relatedTransactionId == null) code().ifBlank { null } else null
+        merchantCode?.let { corrections?.adoptEarlierOnes(it) }
+        database.inTransaction {
+            val before = dao.getById(boxId)
+            database.recordCashBoxBalanceChange(
+                boxId = boxId,
+                delta = delta,
+                absoluteBalance = absoluteBalance,
+                updatedAt = now,
+                movement = movement,
+                markAsInitial = markAsInitial
+            )
+            if (merchantCode != null && before != null) corrections?.money(merchantCode, before, movementId)
+        }
+        if (merchantCode != null) return movementId
 
         pushBoxAsync(boxId)
         pushMovementAsync(movementId)
@@ -216,6 +277,7 @@ class CashBoxRepositoryImpl(
         if (database.saleOutboxDao().hasOutstandingFor(merchantCode)) return@alone
         val entity = dao.getById(boxId) ?: return@alone
         if (entity.merchantId.isNotBlank() && entity.merchantId != merchantCode) return@alone
+        if (corrections != null) return@alone sendDetails(merchantCode, entity)
         runCatching {
             // Set up here without an answer from the server: it must not replace the money that is already there.
             val there = if (entity.isUntouched()) sync.fetchCashBox(merchantCode, boxId) else null
@@ -230,6 +292,21 @@ class CashBoxRepositoryImpl(
             }
     }
 
+    /** No sale waits now, so what the server answers is all that there is. */
+    private suspend fun sendDetails(merchantCode: String, entity: CashBoxEntity) {
+        if (entity.syncStatus == SyncStatus.SYNCED.name) return
+        try {
+            val there = sync.uploadCashBox(merchantCode, entity.toDomain())
+            database.inTransaction {
+                if (dao.getById(entity.id) == entity && !database.saleOutboxDao().hasOutstandingFor(merchantCode)) takeBoxes(merchantCode, listOf(there))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (dao.getById(entity.id) == entity) dao.markFailed(entity.id)
+        }
+    }
+
     private suspend fun CashBoxEntity.isUntouched() =
         currentBalance == 0.0 && initialBalanceSetAt == null && movementDao.getByCashBoxId(id).first().isEmpty()
 
@@ -242,6 +319,7 @@ class CashBoxRepositoryImpl(
     }
 
     private suspend fun sendMovement(merchantCode: String, movementId: String) = order.alone {
+        if (corrections != null) return@alone
         val queue = database.saleOutboxDao()
         if (queue.hasOutstandingFor(merchantCode)) return@alone
         val entity = movementDao.getById(movementId) ?: return@alone
@@ -322,7 +400,7 @@ class CashBoxRepositoryImpl(
             deltas.merge(newPaymentMethodId, newAmount, Double::plus)
         }
 
-        boxMutex.withLock {
+        suspend fun apply() {
             val changes = deltas.filterValues { it != 0.0 }
             // Provisioning may fetch a remote box; keep network I/O outside the Room transaction.
             changes.keys.forEach { ensureBoxExists(it) }
@@ -341,6 +419,8 @@ class CashBoxRepositoryImpl(
                 }
             }
         }
+        // Nobody else writes during a transaction. Whoever holds the lock would wait for its end, and it for the lock.
+        if (database.isInTransaction()) apply() else boxMutex.withLock { apply() }
         // A standalone caller owns this commit; an outer sale/return transaction owns its outbox dispatch.
         if (!database.isInTransaction()) recorded.forEach { (boxId, movementId) ->
             pushBoxAsync(boxId)

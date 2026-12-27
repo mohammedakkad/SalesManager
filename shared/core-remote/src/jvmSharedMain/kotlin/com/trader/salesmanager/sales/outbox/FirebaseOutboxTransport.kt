@@ -11,16 +11,18 @@ import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Two independently atomic conditional phases. A receipt in ONE backend is not full delivery. */
+/** Two independently atomic conditional phases, for an event of version 1. A receipt in ONE backend is not full delivery. */
 class FirebaseOutboxTransport(
     private val firestore:FirebaseFirestore=FirebaseFirestore.getInstance(),
     private val realtime:FirebaseDatabase=FirebaseDatabase.getInstance()
 ):OutboxTransport {
+    private val shared=SharedShopDelivery(firestore,realtime)
     override suspend fun deliver(event:SaleOutboxEntity):RemoteDelivery {
         if (FreeUse.isFree(event.merchantId)) return RemoteDelivery.Applied("local") // there is nowhere to send it
         val payload=try { ConditionalProtocol.payload(event) } catch(invalid:Exception) {
             return RemoteDelivery.Conflict("INVALID_OR_UNSUPPORTED_PAYLOAD")
         }
+        if(event.payloadVersion==ConditionalProtocol.SHARED) return shared.deliver(event,payload)
         try {
             firestorePhase(event,payload.changes.filter { it.backend=="FIRESTORE" })
         } catch(error:Exception) {

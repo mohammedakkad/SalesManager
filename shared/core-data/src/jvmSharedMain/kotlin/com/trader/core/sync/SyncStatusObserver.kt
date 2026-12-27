@@ -1,5 +1,8 @@
 package com.trader.core.sync
 
+import kotlinx.coroutines.flow.flowOf
+import com.trader.salesmanager.sales.outbox.ConditionalProtocol
+import com.trader.core.data.local.entity.SaleOutboxEntity
 import com.trader.core.util.format.AppNumberFormat
 import com.trader.core.data.local.dao.CashBoxDao
 import com.trader.core.data.local.dao.CashBoxMovementDao
@@ -90,14 +93,34 @@ class SyncStatusObserver(
     }
 
     private val allUnsyncedItems: Flow<List<UnsyncedItem>> = combine(legacyUnsyncedItems,
-        outboxDao?.observeUnacknowledged() ?: kotlinx.coroutines.flow.flowOf(emptyList())) { legacy, events ->
-        legacy + events.map { event -> UnsyncedItem("outbox:${event.eventId}", UnsyncedItemType.TRANSACTION,
-            "مزامنة عملية #${event.aggregateId}", when(event.state) {
+        outboxDao?.observeUnacknowledged() ?: flowOf(emptyList()),
+        outboxDao?.observeSuperseded() ?: flowOf(emptyList())) { legacy, events, superseded ->
+        superseded.map { event -> UnsyncedItem("superseded:${event.eventId}", event.itemType(), event.title(), SyncStatus.CONFLICT, event.whatHappened()) } +
+            legacy + events.map { event -> UnsyncedItem("outbox:${event.eventId}", event.itemType(), "مزامنة ${event.title()}", when(event.state) {
                 "CONFLICTING" -> SyncStatus.CONFLICT
                 "FAILED" -> SyncStatus.FAILED
                 else -> SyncStatus.PENDING
             }) }
     }
+
+    private fun SaleOutboxEntity.isCorrection() = eventType == ConditionalProtocol.CORRECTION
+    private fun SaleOutboxEntity.itemType() = if (isCorrection()) UnsyncedItemType.STOCK_MOVEMENT else UnsyncedItemType.TRANSACTION
+    private fun SaleOutboxEntity.title() = if (isCorrection()) "تصحيح يدوي" else "عملية #$aggregateId"
+
+    /** Which change of this device did not count, with its amount, because another device came first. */
+    private fun SaleOutboxEntity.whatHappened(): String {
+        val other = if (lastError.orEmpty().endsWith("DELETED")) "حذف جهاز آخر هذه العملية قبلك" else "غيّر جهاز آخر هذه العملية قبلك"
+        val payload = runCatching { ConditionalProtocol.parse(payload) }.getOrNull()
+        fun amount(value: Double?) = value?.let { " (${AppNumberFormat.number(it, "%.2f")})" }.orEmpty()
+        return when (eventType) {
+            "RETURN" -> "لم يُسجَّل المرتجع${amount(payload?.changes?.firstOrNull { it.path.startsWith("return_invoices/") }?.after?.get("totalRefund")?.let { it as? Number }?.toDouble())}: $other"
+            "DELETE" -> "لم تُحذف العملية: $other"
+            ConditionalProtocol.CORRECTION -> "لم يُحفظ الرصيد الافتتاحي${amount(payload?.local?.boxes?.firstOrNull()?.initialBalance)}: سجّله جهاز آخر قبلك"
+            else -> "لم يُحفظ تعديلك${amount(payload?.local?.transaction?.amount)}: $other"
+        }
+    }
+
+    override suspend fun markReviewed() { outboxDao?.forgetSuperseded() }
 
     override val globalSyncState: Flow<GlobalSyncState> = combine(
         allUnsyncedItems,
