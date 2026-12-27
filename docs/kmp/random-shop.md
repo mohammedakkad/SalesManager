@@ -73,6 +73,4 @@ MANY_DEVICES_SEEDS=3,4,5 MANY_DEVICES_STEPS=80 firebase emulators:exec --project
 
 ## What it does not cover
 
-- A connection that breaks while a sale is being sent from several devices. The test avoids it because a box can then count a sale
-  twice, see "Two devices" in `progress.md`. `MANY_DEVICES_BREAK=anywhere` breaks it there as well.
 - The list of old stock movements, which stays on the device that made them.

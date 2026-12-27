@@ -383,14 +383,14 @@ connection. How it works, what decides and the limits: "Version 2" in `docs/qa/s
 Tests: `SharedShopQueueTest` (the queue), `SharedShopContractTest` (two devices), `ManyDevicesContractTest` (three devices, random,
 connections that break, applications that are closed and started again); see `docs/kmp/random-shop.md`.
 
-Results on 2026-12-27: 1,596 automatic tests (1,432 Android and shared, 124 desktop, 40 against the Firebase emulators), 0 failed. The
-three devices also ran 8 cases of 60 steps. With connections that break in the middle of sending they need the field below;
-with a trial of it the last 18 cases in a row were right. On GitHub, commit `db5cfd6`: 10 of 11 jobs passed; on Android 7 no device
-test had started after 12 minutes, as once before (`951fcad`). Not verified: a phone and a merchant's computer on the live server.
+Each box on the server remembers the last event of each device (`_applied`), so that money whose answer was lost is not counted again.
+The owner approved this field on 2026-12-27: "What a box remembers" in `docs/qa/stage11-server-contract.md`.
 
-**Open: a cash box can count one sale twice** if the answer to it is lost *and* another device changes the same box *before* this one
-asks again. Closing it needs a new field in the boxes on the server, so it waits for the owner. Also open: **the queue keeps every
-event for ever**, also in the backup, where it is four fifths of the size.
+Results on 2026-12-27: 1,598 automatic tests (1,433 Android and shared, 124 desktop, 41 against the Firebase emulators), 0 failed. The
+three devices now lose their connection at any moment, also in the middle of sending; 8 cases of 80 steps, 0 failed, among them the
+one that showed the money counted twice before. Not verified: a phone and a merchant's computer on the live server.
+
+**Open: the queue keeps every event for ever**, also in the backup, where it is four fifths of the size.
 
 ### K10 — Admin app (same pattern, after the seller is complete)
 - [ ] K10.1 Plan the admin moves by reusing K2–K9; this task only produces the task list in `progress.md`.  
